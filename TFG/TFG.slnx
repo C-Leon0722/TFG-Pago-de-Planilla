@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="ApiBackend/ApiBackend.csproj" />
+  <Project Path="Aplicacion/Aplicacion.csproj" />
+  <Project Path="Dominio/Dominio.csproj" />
+  <Project Path="Infrastructura/Infrastructura.csproj" />
+</Solution>

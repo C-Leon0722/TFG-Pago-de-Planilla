@@ -1,0 +1,165 @@
+﻿{
+   "CodeGenerationMode": 6,
+   "ContextClassName": "TFGContext",
+   "ContextNamespace": null,
+   "FilterSchemas": false,
+   "IncludeConnectionString": false,
+   "IrregularWords": null,
+   "MinimumProductVersion": "2.6.1224",
+   "ModelNamespace": null,
+   "OutputContextPath": null,
+   "OutputPath": "Entidades",
+   "PluralRules": null,
+   "PreserveCasingWithRegex": true,
+   "ProjectRootNamespace": "Dominio",
+   "Schemas": null,
+   "SelectedHandlebarsLanguage": 2,
+   "SelectedToBeGenerated": 2,
+   "SingularRules": null,
+   "T4TemplatePath": null,
+   "Tables": [
+      {
+         "Name": "[dbo].[Account]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[AccountCredential]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[AccountToken]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[AguinaldoRecord]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[Attendance]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[Company]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[DeductionType]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[Department]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[EarningType]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[Employee]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[EmployeeDeduction]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[EmploymentContract]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[Holiday]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[JobPosition]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[LeaveAttachment]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[LeaveRequest]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[LeaveType]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[OvertimeEntry]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[OvertimeRequest]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[PayrollCalendar]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[PayrollPeriod]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[PayrollRun]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[Payslip]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[PayslipDeduction]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[PayslipEarning]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[Person]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[Role]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[Termination]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[WorkSchedule]",
+         "ObjectType": 0
+      }
+   ],
+   "UiHint": null,
+   "UncountableWords": null,
+   "UseAsyncStoredProcedureCalls": true,
+   "UseBoolPropertiesWithoutDefaultSql": false,
+   "UseDatabaseNames": false,
+   "UseDatabaseNamesForRoutines": true,
+   "UseDateOnlyTimeOnly": true,
+   "UseDbContextSplitting": false,
+   "UseDecimalDataAnnotationForSprocResult": true,
+   "UseFluentApiOnly": true,
+   "UseHandleBars": false,
+   "UseHierarchyId": false,
+   "UseInflector": true,
+   "UseInternalAccessModifiersForSprocsAndFunctions": false,
+   "UseLegacyPluralizer": false,
+   "UseManyToManyEntity": false,
+   "UseNoDefaultConstructor": false,
+   "UseNoNavigations": false,
+   "UseNoObjectFilter": false,
+   "UseNodaTime": false,
+   "UseNullableReferences": false,
+   "UsePrefixNavigationNaming": false,
+   "UseSchemaFolders": false,
+   "UseSchemaNamespaces": false,
+   "UseSpatial": false,
+   "UseT4": false,
+   "UseT4Split": false
+}
