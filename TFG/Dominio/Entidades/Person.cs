@@ -23,8 +23,6 @@ public partial class Person
     [Encrypted]
     public string Phone { get; set; }
 
-    public DateTime? EmailVerifiedAt { get; set; }
-
     public DateTime CreatedAt { get; set; }
 
     public DateTime? UpdatedAt { get; set; }
@@ -33,6 +31,7 @@ public partial class Person
 
     public string DeletedBy { get; set; }
 
+    
     public virtual ICollection<Account> Accounts { get; set; } = new List<Account>();
 
     public virtual ICollection<Employee> Employees { get; set; } = new List<Employee>();

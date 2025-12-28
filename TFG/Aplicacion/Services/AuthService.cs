@@ -1,4 +1,5 @@
 ﻿using Aplicacion.DTOs.Login;
+using Aplicacion.DTOs.User;
 using Dominio.Entidades;
 using Infrastructura.Contexto;
 using Infrastructura.Security;
@@ -22,7 +23,7 @@ namespace Aplicacion.Services
             _jwt = jwt;
         }
 
-        public async Task<LoginResponse> LoginAsync(LoginDTO dto)
+        public async Task<LoginResponse> Login(LoginDTO dto)
         {
             if (dto is null)
                 throw new ArgumentException("Payload requerido");
@@ -80,7 +81,7 @@ namespace Aplicacion.Services
             };
         }
 
-        public async Task<RefreshResponseDTO> RefreshAsync(string refreshToken)
+        public async Task<RefreshResponseDTO> Refresh(string refreshToken)
         {
             var now = DateTime.UtcNow;
 
@@ -112,7 +113,7 @@ namespace Aplicacion.Services
             };
         }
 
-        public async Task LogoutAsync(string refreshToken)
+        public async Task Logout(string refreshToken)
         {
             var token = await _db.AccountTokens.SingleOrDefaultAsync(t => t.RefreshToken == refreshToken);
 
@@ -123,6 +124,30 @@ namespace Aplicacion.Services
             token.TokenVersion++;
 
             await _db.SaveChangesAsync();
+        }
+
+        public async Task<UserBasicInformation> GetMe(string accountUuid)
+        {
+            var account = await _db.Accounts
+                .Include(a => a.PersonUu)
+                .Include(a => a.RoleUu)
+                .AsNoTracking()
+                .SingleOrDefaultAsync(a => a.Uuid.ToString() == accountUuid);
+
+            if (account is null)
+                throw new KeyNotFoundException("Cuenta no encontrada");
+
+            if (account.Status != "ACTIVE")
+                throw new UnauthorizedAccessException("Cuenta inactiva");
+
+            return new UserBasicInformation
+            {
+                Uuid = account.Uuid,
+                FullName = $"{account.PersonUu!.FirstName} {account.PersonUu.LastName}",
+                Email = account.PersonUu.Email,
+                PhoneNumber = account.PersonUu.Phone,
+                RoleName = account.RoleUu!.Name
+            };
         }
     }
 }

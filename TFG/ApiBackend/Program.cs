@@ -13,6 +13,8 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
+using ApiBackend.Endpoints;
+using ApiBackend.Endpoints.Security;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -332,6 +334,14 @@ else
 #endregion
 
 #region === Endpoints ===
+
+app.MapAuthEndpoints();
+
+app.MapAccountEndpoints();
+
+app.MapPersonEndpoints();
+
+app.MapCompanyEndpoints();
 
 #endregion
 

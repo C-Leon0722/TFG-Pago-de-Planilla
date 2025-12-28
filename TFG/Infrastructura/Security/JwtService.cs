@@ -27,11 +27,13 @@ public class JwtService
         {
             // Identidad principal
             new(JwtRegisteredClaimNames.Sub, account.Uuid.ToString()),
-            new("accountUuid", account.Uuid.ToString()),
+            new("AccountUuid", account.Uuid.ToString()),
+            new("NationalId",  account.PersonUu!.NationalId),
             new(ClaimTypes.Email, account.PersonUu!.Email),
             new(ClaimTypes.Role, account.RoleUu!.Name),
             new("RoleLevel", account.RoleUu.Level.ToString()),
-            new("tokenVersion", accountToken.TokenVersion.ToString()),
+            new("RefreshToken", account.AccountTokens.RefreshToken),
+            new("TokenVersion", accountToken.TokenVersion.ToString()),
             new(JwtRegisteredClaimNames.Jti, Guid.CreateVersion7().ToString())
         };
 
