@@ -1,8 +1,12 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Aplicacion.DTOs.User;
 using Dominio.Entidades;
+using Dominio.Enums;
 using Infrastructura.Contexto;
+using Infrastructura.Extensions;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.OpenApi;
+using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 namespace ApiBackend.Endpoints;
 
 public static class RoleEndpoints
@@ -27,37 +31,45 @@ public static class RoleEndpoints
         })
         .WithName("GetRoleByUuid");
 
-        group.MapPut("/{uuid}", async Task<Results<Ok, NotFound>> (Guid uuid, Role role, TFGContext db) =>
+        group.MapPut("/{uuid}", async Task<Results<Ok, NotFound>> (Guid uuid, UpsertRoleDTO role, TFGContext db) =>
         {
             var affected = await db.Roles
                 .Where(model => model.Uuid == uuid)
                 .ExecuteUpdateAsync(setters => setters
-                    .SetProperty(m => m.Uuid, role.Uuid)
                     .SetProperty(m => m.Name, role.Name)
                     .SetProperty(m => m.Level, role.Level)
                     .SetProperty(m => m.Status, role.Status)
-                    .SetProperty(m => m.CreatedAt, role.CreatedAt)
-                    .SetProperty(m => m.UpdatedAt, role.UpdatedAt)
-                    .SetProperty(m => m.DeletedAt, role.DeletedAt)
-                    .SetProperty(m => m.DeletedBy, role.DeletedBy)
+                    .SetProperty(m => m.UpdatedAt, DateTime.UtcNow)
                     );
             return affected == 1 ? TypedResults.Ok() : TypedResults.NotFound();
         })
         .WithName("UpdateRole");
 
-        group.MapPost("/", async (Role role, TFGContext db) =>
+        group.MapPost("/", async (UpsertRoleDTO role, TFGContext db) =>
         {
-            db.Roles.Add(role);
+            var newRole = new Role
+            {
+                Uuid = Guid.CreateVersion7(),
+                Name = role.Name,
+                Level = role.Level,
+                Status = role.Status,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            db.Roles.Add(newRole);
             await db.SaveChangesAsync();
-            return TypedResults.Created($"/api/Role/{role.Uuid}",role);
+            return TypedResults.Created($"/api/role/{newRole.Uuid}", newRole);
         })
         .WithName("CreateRole");
 
-        group.MapDelete("/{uuid}", async Task<Results<Ok, NotFound>> (Guid uuid, TFGContext db) =>
+        group.MapDelete("/{uuid}", async Task<Results<Ok, NotFound>> (Guid uuid, ClaimsPrincipal principal, TFGContext db) =>
         {
             var affected = await db.Roles
                 .Where(model => model.Uuid == uuid)
-                .ExecuteDeleteAsync();
+                .ExecuteUpdateAsync(setter =>  setter
+                    .SetProperty(m => m.DeletedAt, DateTime.UtcNow)
+                    .SetProperty(m => m.DeletedBy, principal.GetPersonId())
+                    .SetProperty(m => m.Status, EntitiesStatus.Deleted));
             return affected == 1 ? TypedResults.Ok() : TypedResults.NotFound();
         })
         .WithName("DeleteRole");

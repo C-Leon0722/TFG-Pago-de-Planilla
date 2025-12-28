@@ -1,5 +1,6 @@
 ﻿using Aplicacion.DTOs.Companies;
 using Dominio.Entidades;
+using Dominio.Enums;
 using Infrastructura.Contexto;
 using Infrastructura.Extensions;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -29,14 +30,13 @@ public static class CompanyEndpoints
                     ? TypedResults.Ok(model)
                     : TypedResults.NotFound();
         })
-        .WithName("GetCompanyById");
+        .WithName("GetCompanyByUuid");
 
         group.MapPut("/{uuid}", async Task<Results<Ok, NotFound>> (Guid uuid, UpsertCompanyDTO company, TFGContext db) =>
         {
             var affected = await db.Companies
                 .Where(model => model.Uuid == uuid)
                 .ExecuteUpdateAsync(setters => setters
-                    .SetProperty(m => m.Uuid, company.Uuid)
                     .SetProperty(m => m.Name, company.Name)
                     .SetProperty(m => m.LegalId, company.LegalId)
                     .SetProperty(m => m.CountryCode, company.CountryCode)
@@ -71,7 +71,7 @@ public static class CompanyEndpoints
                 .Where(model => model.Uuid == uuid)
                 .ExecuteUpdateAsync( setters => setters
                     .SetProperty(m => m.DeletedAt, DateTime.UtcNow)
-                    .SetProperty(m => m.Status, "Deleted")
+                    .SetProperty(m => m.Status, EntitiesStatus.Deleted)
                     .SetProperty(m => m.DeletedBy, principal.GetPersonId())
                 );
             return affected == 1 ? TypedResults.Ok() : TypedResults.NotFound();

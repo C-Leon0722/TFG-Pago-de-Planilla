@@ -10,5 +10,6 @@ namespace Dominio.Enums
         public const string Inactive = "INACTIVE";
         public const string Pending = "PENDING";
         public const string Suspended = "SUSPENDED";
+        public const string Deleted = "DELETED";
     }
 }

@@ -8,8 +8,6 @@ namespace Aplicacion.DTOs.Companies
 {
     public class UpsertCompanyDTO
     {
-        public Guid Uuid { get; set; }
-
         public required string Name { get; set; }
 
         public string? LegalId { get; set; }

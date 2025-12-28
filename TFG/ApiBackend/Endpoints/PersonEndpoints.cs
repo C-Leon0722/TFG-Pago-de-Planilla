@@ -35,7 +35,6 @@ public static class PersonEndpoints
             var affected = await db.People
                 .Where(model => model.Uuid == uuid)
                 .ExecuteUpdateAsync(setters => setters
-                    .SetProperty(m => m.Uuid, person.Uuid)
                     .SetProperty(m => m.NationalId, person.NationalId)
                     .SetProperty(m => m.FirstName, person.FirstName)
                     .SetProperty(m => m.LastName, person.LastName)
@@ -51,7 +50,7 @@ public static class PersonEndpoints
         {
             var newPerson = new Person
             {
-                Uuid = person.Uuid,
+                Uuid = Guid.CreateVersion7(),
                 NationalId = person.NationalId,
                 FirstName = person.FirstName,
                 LastName = person.LastName,
@@ -61,7 +60,7 @@ public static class PersonEndpoints
             };
             db.People.Add(newPerson);
             await db.SaveChangesAsync();
-            return TypedResults.Created($"/api/Person/{newPerson.Uuid}",person);
+            return TypedResults.Created($"/api/person/{newPerson.Uuid}",person);
         })
         .WithName("CreatePerson");
 

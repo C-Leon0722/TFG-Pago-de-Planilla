@@ -345,6 +345,10 @@ app.MapCompanyEndpoints();
 
 app.MapRoleEndpoints();
 
+app.MapJobPositionEndpoints();
+
+app.MapDepartmentEndpoints();
+
 #endregion
 
 

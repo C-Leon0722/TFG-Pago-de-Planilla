@@ -25,7 +25,7 @@ public static class AccountEndpoints
                     ? TypedResults.Ok(model)
                     : TypedResults.NotFound();
         })
-        .WithName("GetAccountById");
+        .WithName("GetAccountByUuid");
 
         group.MapPut("/{uuid}", async Task<Results<Ok, NotFound>> (Guid uuid, Account account, TFGContext db) =>
         {
