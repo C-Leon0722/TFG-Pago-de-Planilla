@@ -34,7 +34,7 @@ namespace Infrastructura.Extensions
             return uuid;
         }
 
-        public static Guid GetPersonId(this ClaimsPrincipal user)
+        public static string GetPersonId(this ClaimsPrincipal user)
         {
             if (user == null)
                 throw new ArgumentNullException(nameof(user));
@@ -47,10 +47,8 @@ namespace Infrastructura.Extensions
             if (string.IsNullOrWhiteSpace(value))
                 throw new UnauthorizedAccessException("Id no presente en el token.");
 
-            if (!Guid.TryParse(value, out var id))
-                throw new UnauthorizedAccessException("id inválido.");
 
-            return id;
+            return value;
         }
     }
 }

@@ -343,6 +343,8 @@ app.MapPersonEndpoints();
 
 app.MapCompanyEndpoints();
 
+app.MapRoleEndpoints();
+
 #endregion
 
 

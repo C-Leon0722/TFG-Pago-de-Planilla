@@ -1,9 +1,11 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Aplicacion.DTOs.Companies;
 using Dominio.Entidades;
 using Infrastructura.Contexto;
+using Infrastructura.Extensions;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.OpenApi;
-using Aplicacion.DTOs.Companies;
+using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 namespace ApiBackend.Endpoints;
 
 public static class CompanyEndpoints
@@ -63,13 +65,14 @@ public static class CompanyEndpoints
         })
         .WithName("CreateCompany");
 
-        group.MapDelete("/{uuid}", async Task<Results<Ok, NotFound>> (Guid uuid, TFGContext db) =>
+        group.MapDelete("/{uuid}", async Task<Results<Ok, NotFound>> (Guid uuid, ClaimsPrincipal principal, TFGContext db) =>
         {
             var affected = await db.Companies
                 .Where(model => model.Uuid == uuid)
                 .ExecuteUpdateAsync( setters => setters
-                    .SetProperty(m => m.DeletedAt, DateTime.UtcNow
-                    
+                    .SetProperty(m => m.DeletedAt, DateTime.UtcNow)
+                    .SetProperty(m => m.Status, "Deleted")
+                    .SetProperty(m => m.DeletedBy, principal.GetPersonId())
                 );
             return affected == 1 ? TypedResults.Ok() : TypedResults.NotFound();
         })

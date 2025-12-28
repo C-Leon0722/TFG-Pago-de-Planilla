@@ -71,7 +71,7 @@ public static class PersonEndpoints
                 .Where(model => model.Uuid == uuid)
                 .ExecuteUpdateAsync(setters => setters
                     .SetProperty(m => m.DeletedAt, DateTime.UtcNow)
-                    .SetProperty(m => m.DeletedBy, principal.GetPersonId().ToString())
+                    .SetProperty(m => m.DeletedBy, principal.GetPersonId())
                     );
             return affected == 1 ? TypedResults.Ok() : TypedResults.NotFound();
         })
