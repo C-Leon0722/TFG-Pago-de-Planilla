@@ -5,7 +5,7 @@ using System.Text;
 
 namespace Aplicacion.DTOs.Companies
 {
-    public class UpsertDeparmentDTO
+    public class UpsertDepartmentDTO
     {
         public Guid CompanyUuid { get; set; }
 

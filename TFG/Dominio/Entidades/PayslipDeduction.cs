@@ -2,6 +2,7 @@
 #nullable disable
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace Dominio.Entidades;
 
@@ -15,7 +16,9 @@ public partial class PayslipDeduction
 
     public decimal Amount { get; set; }
 
+    [JsonIgnore]
     public virtual DeductionType DeductionTypeUu { get; set; }
 
+    [JsonIgnore]
     public virtual Payslip PayslipUu { get; set; }
 }

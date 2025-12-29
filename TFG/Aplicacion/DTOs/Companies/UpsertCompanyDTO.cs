@@ -10,7 +10,7 @@ namespace Aplicacion.DTOs.Companies
     {
         public required string Name { get; set; }
 
-        public string? LegalId { get; set; }
+        public required string LegalId { get; set; }
 
         public required string CountryCode { get; set; }
 

@@ -2,6 +2,7 @@
 #nullable disable
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace Dominio.Entidades;
 
@@ -25,5 +26,6 @@ public partial class Termination
 
     public DateTime? UpdatedAt { get; set; }
 
+    [JsonIgnore]
     public virtual Employee EmployeeUu { get; set; }
 }

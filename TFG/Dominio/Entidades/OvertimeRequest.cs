@@ -2,6 +2,7 @@
 #nullable disable
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace Dominio.Entidades;
 
@@ -27,7 +28,9 @@ public partial class OvertimeRequest
 
     public string DeletedBy { get; set; }
 
+    [JsonIgnore]
     public virtual Employee EmployeeUu { get; set; }
 
+    [JsonIgnore]
     public virtual ICollection<OvertimeEntry> OvertimeEntries { get; set; } = new List<OvertimeEntry>();
 }

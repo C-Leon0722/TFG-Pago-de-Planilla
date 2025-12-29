@@ -1,4 +1,8 @@
-﻿using ApiBackend.Utils.OpenApi;
+﻿using ApiBackend.Endpoints;
+using ApiBackend.Endpoints.Security;
+using ApiBackend.Utils.OpenApi;
+using Aplicacion.Services;
+using Aplicacion.UseCases;
 using Infrastructura.Contexto;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics;
@@ -13,8 +17,8 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
-using ApiBackend.Endpoints;
-using ApiBackend.Endpoints.Security;
+using TransportistAPI.Infrastructure.Security;
+using TrasportistAPI.Endpoints.Health;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -254,6 +258,17 @@ builder.Services.AddControllers()
 
 builder.Services.AddEndpointsApiExplorer();
 
+
+
+#endregion
+
+#region Services DI
+
+builder.Services.AddScoped<AuthService>(); 
+builder.Services.AddScoped<CompanyUseCase>();
+builder.Services.AddScoped<ValidationService>();
+builder.Services.AddScoped<JwtService>();
+
 #endregion
 
 var app = builder.Build();
@@ -334,6 +349,8 @@ else
 #endregion
 
 #region === Endpoints ===
+
+app.MapHealthEndpoints();
 
 app.MapAuthEndpoints();
 

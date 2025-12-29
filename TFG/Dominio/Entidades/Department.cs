@@ -2,6 +2,7 @@
 #nullable disable
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace Dominio.Entidades;
 
@@ -23,7 +24,9 @@ public partial class Department
 
     public string DeletedBy { get; set; }
 
+    [JsonIgnore]
     public virtual Company CompanyUu { get; set; }
 
+    [JsonIgnore]
     public virtual ICollection<Employee> Employees { get; set; } = new List<Employee>();
 }

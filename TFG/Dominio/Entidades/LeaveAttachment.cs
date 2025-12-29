@@ -2,6 +2,7 @@
 #nullable disable
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace Dominio.Entidades;
 
@@ -27,5 +28,6 @@ public partial class LeaveAttachment
 
     public string DeletedBy { get; set; }
 
+    [JsonIgnore]
     public virtual LeaveRequest LeaveRequestUu { get; set; }
 }

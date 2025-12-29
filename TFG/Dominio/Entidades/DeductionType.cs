@@ -2,6 +2,7 @@
 #nullable disable
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace Dominio.Entidades;
 
@@ -23,7 +24,9 @@ public partial class DeductionType
 
     public string DeletedBy { get; set; }
 
+    [JsonIgnore]
     public virtual ICollection<EmployeeDeduction> EmployeeDeductions { get; set; } = new List<EmployeeDeduction>();
 
+    [JsonIgnore]
     public virtual ICollection<PayslipDeduction> PayslipDeductions { get; set; } = new List<PayslipDeduction>();
 }

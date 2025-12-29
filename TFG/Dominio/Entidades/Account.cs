@@ -2,6 +2,7 @@
 #nullable disable
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace Dominio.Entidades;
 
@@ -27,15 +28,22 @@ public partial class Account
 
     public string DeletedBy { get; set; }
 
+    [JsonIgnore]
     public virtual AccountCredential AccountCredential { get; set; }
 
-    public virtual AccountToken AccountTokens { get; set; } 
+    [JsonIgnore]
+    public virtual AccountToken AccountTokens { get; set; }
 
+    [JsonIgnore]
     public virtual Company CompanyUu { get; set; }
 
+    [JsonIgnore]
     public virtual Employee EmployeeUu { get; set; }
 
+    [JsonIgnore]
     public virtual Person PersonUu { get; set; }
 
+    [JsonIgnore]
     public virtual Role RoleUu { get; set; }
+
 }

@@ -2,6 +2,7 @@
 #nullable disable
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace Dominio.Entidades;
 
@@ -29,7 +30,9 @@ public partial class PayrollPeriod
 
     public string DeletedBy { get; set; }
 
+    [JsonIgnore]
     public virtual PayrollCalendar CalendarUu { get; set; }
 
+    [JsonIgnore]
     public virtual ICollection<PayrollRun> PayrollRuns { get; set; } = new List<PayrollRun>();
 }

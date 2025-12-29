@@ -2,6 +2,7 @@
 #nullable disable
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace Dominio.Entidades;
 
@@ -11,7 +12,7 @@ public partial class Company
 
     public string Name { get; set; }
 
-    public string LegalId { get; set; }
+    public string? LegalId { get; set; }
 
     public string CountryCode { get; set; }
 
@@ -25,15 +26,21 @@ public partial class Company
 
     public string DeletedBy { get; set; }
 
+    [JsonIgnore]
     public virtual ICollection<Account> Accounts { get; set; } = new List<Account>();
 
+    [JsonIgnore]
     public virtual ICollection<Department> Departments { get; set; } = new List<Department>();
 
+    [JsonIgnore]
     public virtual ICollection<Employee> Employees { get; set; } = new List<Employee>();
 
+    [JsonIgnore]
     public virtual ICollection<Holiday> Holidays { get; set; } = new List<Holiday>();
 
+    [JsonIgnore]
     public virtual ICollection<JobPosition> JobPositions { get; set; } = new List<JobPosition>();
 
+    [JsonIgnore]
     public virtual ICollection<PayrollCalendar> PayrollCalendars { get; set; } = new List<PayrollCalendar>();
 }

@@ -3,6 +3,7 @@
 using SoftFluent.ComponentModel.DataAnnotations;
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace Dominio.Entidades;
 
@@ -31,8 +32,9 @@ public partial class Person
 
     public string DeletedBy { get; set; }
 
-    
+    [JsonIgnore]
     public virtual ICollection<Account> Accounts { get; set; } = new List<Account>();
 
+    [JsonIgnore]
     public virtual ICollection<Employee> Employees { get; set; } = new List<Employee>();
 }

@@ -197,7 +197,6 @@ public partial class TFGContext : DbContext
                 .IsFixedLength();
             entity.Property(e => e.DeletedBy).HasMaxLength(100);
             entity.Property(e => e.LegalId)
-                .IsRequired()
                 .HasMaxLength(50);
             entity.Property(e => e.Name)
                 .IsRequired()

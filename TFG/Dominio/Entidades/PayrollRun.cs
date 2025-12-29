@@ -1,4 +1,6 @@
-﻿namespace Dominio.Entidades;
+﻿using System.Text.Json.Serialization;
+
+namespace Dominio.Entidades;
 
 public partial class PayrollRun
 {
@@ -20,7 +22,9 @@ public partial class PayrollRun
 
     public string? DeletedBy { get; set; }
 
+    [JsonIgnore]
     public virtual ICollection<Payslip> Payslips { get; set; } = new List<Payslip>();
 
-    public virtual PayrollPeriod PeriodUu { get; set; }
+    [JsonIgnore]
+    public virtual PayrollPeriod? PeriodUu { get; set; }
 }

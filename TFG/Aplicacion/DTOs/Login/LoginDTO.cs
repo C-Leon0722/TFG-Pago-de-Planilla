@@ -8,9 +8,9 @@ namespace Aplicacion.DTOs.Login
         public required string Password { get; set; }
 
         [JsonIgnore]
-        public required string IpAddress { get; set; }
+        public string? IpAddress { get; set; }
 
         [JsonIgnore]
-        public required string UserAgent { get; set; }
+        public string? UserAgent { get; set; }
     }
 }

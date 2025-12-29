@@ -2,6 +2,7 @@
 #nullable disable
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace Dominio.Entidades;
 
@@ -21,5 +22,6 @@ public partial class EarningType
 
     public string DeletedBy { get; set; }
 
+    [JsonIgnore]
     public virtual ICollection<PayslipEarning> PayslipEarnings { get; set; } = new List<PayslipEarning>();
 }

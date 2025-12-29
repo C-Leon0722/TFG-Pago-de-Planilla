@@ -3,6 +3,7 @@
 using SoftFluent.ComponentModel.DataAnnotations;
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace Dominio.Entidades;
 
@@ -28,5 +29,6 @@ public partial class AccountCredential
 
     public string DeletedBy { get; set; }
 
+    [JsonIgnore]
     public virtual Account AccountUu { get; set; }
 }

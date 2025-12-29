@@ -2,6 +2,7 @@
 #nullable disable
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace Dominio.Entidades;
 
@@ -23,5 +24,6 @@ public partial class AguinaldoRecord
 
     public DateOnly? PaidAt { get; set; }
 
+    [JsonIgnore]
     public virtual Employee EmployeeUu { get; set; }
 }

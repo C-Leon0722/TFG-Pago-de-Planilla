@@ -2,6 +2,7 @@
 #nullable disable
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace Dominio.Entidades;
 
@@ -17,5 +18,6 @@ public partial class OvertimeEntry
 
     public string RateType { get; set; }
 
+    [JsonIgnore]
     public virtual OvertimeRequest OvertimeRequestUu { get; set; }
 }

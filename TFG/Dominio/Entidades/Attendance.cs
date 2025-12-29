@@ -2,6 +2,7 @@
 #nullable disable
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace Dominio.Entidades;
 
@@ -29,5 +30,6 @@ public partial class Attendance
 
     public string DeletedBy { get; set; }
 
+    [JsonIgnore]
     public virtual Employee EmployeeUu { get; set; }
 }
