@@ -28,15 +28,15 @@ namespace Aplicacion.UseCases
                 .FirstOrDefaultAsync(model => model.Uuid == uuid);
         }
 
-        public async Task<Department> CreateDepartment(UpsertDepartmentDTO companyDTO) 
+        public async Task<Department> CreateDepartment(UpsertDepartmentDTO departmentDTO) 
         {
 
             var newDepartment = new Department
             {
                 Uuid = Guid.CreateVersion7(),
-                Name = companyDTO.Name,
-                CompanyUuid = companyDTO.CompanyUuid,
-                Status = companyDTO.Status,
+                Name = departmentDTO.Name,
+                CompanyUuid = departmentDTO.CompanyUuid,
+                Status = departmentDTO.Status,
                 CreatedAt = DateTime.UtcNow,
             };
 
@@ -46,14 +46,14 @@ namespace Aplicacion.UseCases
             return newDepartment;
         }
 
-        public async Task<bool> UpdateDepartment(Guid uuid, UpsertDepartmentDTO companyDTO)
+        public async Task<bool> UpdateDepartment(Guid uuid, UpsertDepartmentDTO departmentDTO)
         {
             var affected = await _db.Departments
                 .Where(model => model.Uuid == uuid)
                 .ExecuteUpdateAsync(setters => setters
-                    .SetProperty(m => m.Name, companyDTO.Name)
-                    .SetProperty(m => m.CompanyUuid, companyDTO.CompanyUuid)
-                    .SetProperty(m => m.Status, companyDTO.Status)
+                    .SetProperty(m => m.Name, departmentDTO.Name)
+                    .SetProperty(m => m.CompanyUuid, departmentDTO.CompanyUuid)
+                    .SetProperty(m => m.Status, departmentDTO.Status)
                     .SetProperty(m => m.UpdatedAt, DateTime.UtcNow)
                     );
 

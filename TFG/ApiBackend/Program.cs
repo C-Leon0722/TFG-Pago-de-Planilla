@@ -268,6 +268,13 @@ builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<CompanyUseCase>();
 builder.Services.AddScoped<ValidationService>();
 builder.Services.AddScoped<JwtService>();
+builder.Services.AddScoped<AccountUseCase>();
+builder.Services.AddScoped<PersonUseCase>();
+builder.Services.AddScoped<RoleUseCase>();
+builder.Services.AddScoped<JobPositionUseCase>();
+builder.Services.AddScoped<DepartmentUseCase>();
+builder.Services.AddScoped<EmployeeUseCase>();
+
 
 #endregion
 
@@ -365,6 +372,8 @@ app.MapRoleEndpoints();
 app.MapJobPositionEndpoints();
 
 app.MapDepartmentEndpoints();
+
+app.MapEmployeeEndpoints();
 
 #endregion
 

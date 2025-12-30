@@ -1,84 +1,53 @@
 ﻿using Aplicacion.DTOs.Companies;
-using Aplicacion.Services;
+using Aplicacion.UseCases;
 using Dominio.Entidades;
-using Dominio.Enums;
-using Infrastructura.Contexto;
-using Infrastructura.Extensions;
 using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.AspNetCore.OpenApi;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 namespace ApiBackend.Endpoints;
 
 public static class JobPositionEndpoints
 {
-    public static void MapJobPositionEndpoints (this IEndpointRouteBuilder routes)
+    public static void MapJobPositionEndpoints(this IEndpointRouteBuilder routes)
     {
-        var group = routes.MapGroup("/api/jobPosition").WithTags(nameof(JobPosition));
+        var group = routes.MapGroup("/api/JobPosition").WithTags(nameof(JobPosition));
 
-        group.MapGet("/", async (TFGContext db) =>
+        group.MapGet("/", async (JobPositionUseCase app) =>
         {
-            return await db.JobPositions.ToListAsync();
+            return await app.GetAllJobPositions();
         })
         .WithName("GetAllJobPositions");
 
-        group.MapGet("/{uuid}", async Task<Results<Ok<JobPosition>, NotFound>> (Guid uuid, TFGContext db) =>
+        group.MapGet("/{uuid}", async Task<Results<Ok<JobPosition>, NotFound>> (Guid uuid, JobPositionUseCase app) =>
         {
-            return await db.JobPositions.AsNoTracking()
-                .FirstOrDefaultAsync(model => model.Uuid == uuid)
-                is JobPosition model
-                    ? TypedResults.Ok(model)
-                    : TypedResults.NotFound();
+            return await app.GetJobPositionByUuid(uuid) is JobPosition model ? TypedResults.Ok(model) : TypedResults.NotFound();
         })
         .WithName("GetJobPositionByUuid");
 
-        group.MapPut("/{uuid}", async Task<Results<Ok, NotFound, BadRequest<string>>> (Guid uuid, UpsertJobPositionDTO jobPosition, ValidationService validationService, TFGContext db) =>
+        group.MapPut("/{uuid}", async Task<Results<Ok, NotFound>> (Guid uuid, UpsertJobPositionDTO department, JobPositionUseCase app) =>
         {
-            if (!validationService.CompanyExists(jobPosition.CompanyUuid))
-                return TypedResults.BadRequest("The specified CompanyUuid does not exist.");
+            var success = await app.UpdateJobPosition(uuid, department);
 
-            var affected = await db.JobPositions
-                .Where(model => model.Uuid == uuid)
-                .ExecuteUpdateAsync(setters => setters
-                    .SetProperty(m => m.CompanyUuid, jobPosition.CompanyUuid)
-                    .SetProperty(m => m.Name, jobPosition.Name)
-                    .SetProperty(m => m.Status, jobPosition.Status)
-                    .SetProperty(m => m.UpdatedAt, DateTime.UtcNow)
-                    );
-            return affected == 1 ? TypedResults.Ok() : TypedResults.NotFound();
+            return success ? TypedResults.Ok() : TypedResults.NotFound();
         })
         .WithName("UpdateJobPosition");
 
-        group.MapPost("/", async Task<Results<BadRequest<string>, Created<JobPosition>>>(UpsertJobPositionDTO jobPosition, ValidationService validationService, TFGContext db) =>
+        group.MapPost("/", async (UpsertJobPositionDTO department, JobPositionUseCase app) =>
         {
-            if(!validationService.CompanyExists(jobPosition.CompanyUuid))
-                return TypedResults.BadRequest("The specified CompanyUuid does not exist.");
+            var newJobPosition = await app.CreateJobPosition(department);
 
-            var newJobPosition = new JobPosition
-            {
-                Uuid = Guid.CreateVersion7(),
-                CompanyUuid = jobPosition.CompanyUuid,
-                Name = jobPosition.Name,
-                Status = jobPosition.Status,
-                CreatedAt = DateTime.UtcNow
-            };
-
-            db.JobPositions.Add(newJobPosition);
-            await db.SaveChangesAsync();
             return TypedResults.Created($"/api/JobPosition/{newJobPosition.Uuid}", newJobPosition);
         })
         .WithName("CreateJobPosition");
 
-        group.MapDelete("/{uuid}", async Task<Results<Ok, NotFound>> (Guid uuid, ClaimsPrincipal principal, TFGContext db) =>
+        group.MapDelete("/{uuid}", async Task<Results<Ok, NotFound, BadRequest>> (Guid uuid, ClaimsPrincipal principal, JobPositionUseCase app) =>
         {
-            var affected = await db.JobPositions
-                .Where(model => model.Uuid == uuid)
-                .ExecuteUpdateAsync(setter => setter
-                    .SetProperty(r => r.DeletedAt, DateTime.UtcNow)
-                    .SetProperty(r => r.Status, EntitiesStatus.Deleted)
-                    .SetProperty(r => r.DeletedBy, principal.GetPersonId()));
+            if (principal == null)
+                return TypedResults.BadRequest();
 
-            return affected == 1 ? TypedResults.Ok() : TypedResults.NotFound();
+            var success = await app.DeleteJobPosition(uuid, principal);
+
+            return success ? TypedResults.Ok() : TypedResults.NotFound();
         })
         .WithName("DeleteJobPosition");
     }

@@ -1,66 +1,63 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Aplicacion.DTOs.User;
+using Aplicacion.UseCases;
 using Dominio.Entidades;
 using Infrastructura.Contexto;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.OpenApi;
+using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 namespace ApiBackend.Endpoints;
 
 public static class AccountEndpoints
 {
-    public static void MapAccountEndpoints (this IEndpointRouteBuilder routes)
+    public static void MapAccountEndpoints(this IEndpointRouteBuilder routes)
     {
-        var group = routes.MapGroup("/api/account").WithTags(nameof(Account));
+        var group = routes.MapGroup("/api/Account").WithTags(nameof(Account));
 
-        group.MapGet("/", async (TFGContext db) =>
+        group.MapGet("/", async (AccountUseCase app) =>
         {
-            return await db.Accounts.ToListAsync();
+            return await app.GetAllAccounts();
         })
         .WithName("GetAllAccounts");
 
-        group.MapGet("/{uuid}", async Task<Results<Ok<Account>, NotFound>> (Guid uuid, TFGContext db) =>
+        group.MapGet("/{uuid}", async Task<Results<Ok<Account>, NotFound>> (Guid uuid, AccountUseCase app) =>
         {
-            return await db.Accounts.AsNoTracking()
-                .FirstOrDefaultAsync(model => model.Uuid == uuid)
-                is Account model
-                    ? TypedResults.Ok(model)
-                    : TypedResults.NotFound();
+            return await app.GetAccountByUuid(uuid) is Account model ? TypedResults.Ok(model) : TypedResults.NotFound();
         })
         .WithName("GetAccountByUuid");
 
-        group.MapPut("/{uuid}", async Task<Results<Ok, NotFound>> (Guid uuid, Account account, TFGContext db) =>
+        group.MapPut("/{uuid}", async Task<Results<Ok, NotFound>> (Guid uuid, UpdateAccountDTO account, AccountUseCase app) =>
         {
-            var affected = await db.Accounts
-                .Where(model => model.Uuid == uuid)
-                .ExecuteUpdateAsync(setters => setters
-                    .SetProperty(m => m.Uuid, account.Uuid)
-                    .SetProperty(m => m.CompanyUuid, account.CompanyUuid)
-                    .SetProperty(m => m.PersonUuid, account.PersonUuid)
-                    .SetProperty(m => m.RoleUuid, account.RoleUuid)
-                    .SetProperty(m => m.EmployeeUuid, account.EmployeeUuid)
-                    .SetProperty(m => m.Status, account.Status)
-                    .SetProperty(m => m.CreatedAt, account.CreatedAt)
-                    .SetProperty(m => m.UpdatedAt, account.UpdatedAt)
-                    .SetProperty(m => m.DeletedAt, account.DeletedAt)
-                    .SetProperty(m => m.DeletedBy, account.DeletedBy)
-                    );
-            return affected == 1 ? TypedResults.Ok() : TypedResults.NotFound();
+            var success = await app.UpdateAccount(uuid, account);
+
+            return success ? TypedResults.Ok() : TypedResults.NotFound();
         })
         .WithName("UpdateAccount");
 
-        group.MapPost("/", async (Account account, TFGContext db) =>
+        group.MapPut("/password/{uuid}", async Task<Results<Ok, NotFound>> (Guid uuid, string password, AccountUseCase app) =>
         {
-            db.Accounts.Add(account);
-            await db.SaveChangesAsync();
-            return TypedResults.Created($"/api/Account/{account.Uuid}",account);
+            var success = await app.UpdatePassword(uuid, password);
+
+            return success ? TypedResults.Ok() : TypedResults.NotFound();
+        })
+        .WithName("UpdateAccountPassword");
+
+        group.MapPost("/", async (CreateAccountDTO account, AccountUseCase app) =>
+        {
+            var newAccount = await app.CreateAccount(account);
+
+            return TypedResults.Created($"/api/Account/{newAccount.Uuid}", newAccount);
         })
         .WithName("CreateAccount");
 
-        group.MapDelete("/{uuid}", async Task<Results<Ok, NotFound>> (Guid uuid, TFGContext db) =>
+        group.MapDelete("/{uuid}", async Task<Results<Ok, NotFound, BadRequest>> (Guid uuid, ClaimsPrincipal principal, AccountUseCase app) =>
         {
-            var affected = await db.Accounts
-                .Where(model => model.Uuid == uuid)
-                .ExecuteDeleteAsync();
-            return affected == 1 ? TypedResults.Ok() : TypedResults.NotFound();
+            if (principal == null)
+                return TypedResults.BadRequest();
+
+            var success = await app.DeleteAccount(uuid, principal);
+
+            return success ? TypedResults.Ok() : TypedResults.NotFound();
         })
         .WithName("DeleteAccount");
     }

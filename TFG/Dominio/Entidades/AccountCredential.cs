@@ -19,7 +19,6 @@ public partial class AccountCredential
     [Encrypted]
     public byte[] Salt { get; set; }
 
-    public DateTime? PasswordUpdatedAt { get; set; }
 
     public DateTime CreatedAt { get; set; }
 
