@@ -66,6 +66,18 @@ namespace Aplicacion.UseCases
             return affected == 1;
         }
 
+        public async Task<bool> UpdateEmployeeStatus( Guid uuid, string status)
+        {
+            var affected = await _db.Employees
+                .Where(e => e.Uuid == uuid && e.DeletedAt == null)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(e => e.Status, status)
+                    .SetProperty(e => e.UpdatedAt, DateTime.UtcNow)
+                );
+
+            return affected == 1;
+        }
+
         public async Task<bool> DeleteEmployee(Guid uuid, ClaimsPrincipal principal) 
         {
             var affected = await _db.Employees

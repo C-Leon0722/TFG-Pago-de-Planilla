@@ -81,7 +81,6 @@ builder.Services.AddAuthentication(options =>
     };
     options.Events = new JwtBearerEvents
     {
-        // ✅ AGREGAR: Soporte para SignalR (token via query string)
         OnMessageReceived = context =>
         {
             var accessToken = context.Request.Query["access_token"];
@@ -98,7 +97,7 @@ builder.Services.AddAuthentication(options =>
         OnTokenValidated = async context =>
         {
             var sub = context.Principal!.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
-            var verStr = context.Principal.FindFirst("tokenVersion")?.Value;
+            var verStr = context.Principal.FindFirst("TokenVersion")?.Value;
 
             if (!Guid.TryParse(sub, out var userId) || !int.TryParse(verStr, out var verFromToken))
             {
@@ -114,7 +113,7 @@ builder.Services.AddAuthentication(options =>
                 var db = context.HttpContext.RequestServices.GetRequiredService<TFGContext>();
 
                 int? verFromDb = await db.AccountTokens.AsNoTracking()
-                    .Where(u => u.AccountUu.Uuid == userId)
+                    .Where(u => u.AccountUu!.Uuid == userId)
                     .Select(u => (int?)u.TokenVersion)
                     .SingleOrDefaultAsync(context.HttpContext.RequestAborted);
 

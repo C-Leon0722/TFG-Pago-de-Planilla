@@ -65,11 +65,10 @@ namespace Infrastructura.Security
         {
             var argon2 = new Argon2id(Encoding.UTF8.GetBytes(passwordToVerify));
 
-            // Set the parameters
             argon2.Salt = saltWord;
-            argon2.DegreeOfParallelism = 3; // Number of threads
-            argon2.MemorySize = 15625;      // Amount of memory (in KiB)
-            argon2.Iterations = 3;          // Number of iterations
+            argon2.DegreeOfParallelism = 5; // Number of threads
+            argon2.MemorySize = 15628;      // Amount of memory (in KiB)
+            argon2.Iterations = 5;          // Number of iterations
 
             // Encode the password
             byte[] passwordBytes = Encoding.UTF8.GetBytes(passwordToVerify);

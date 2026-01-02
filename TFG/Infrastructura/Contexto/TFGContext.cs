@@ -1,5 +1,7 @@
 ﻿using Dominio.Entidades;
+using Infrastructura.Security;
 using Microsoft.EntityFrameworkCore;
+using SoftFluent.EntityFrameworkCore.DataEncryption;
 
 namespace Infrastructura.Contexto;
 

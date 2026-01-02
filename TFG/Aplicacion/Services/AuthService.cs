@@ -4,6 +4,7 @@ using Dominio.Entidades;
 using Infrastructura.Contexto;
 using Infrastructura.Security;
 using Microsoft.EntityFrameworkCore;
+using System;
 using System.Net;
 using System.Security.Principal;
 using TransportistAPI.Infrastructure.Security;
@@ -29,10 +30,10 @@ namespace Aplicacion.Services
                 throw new ArgumentException("Payload requerido");
 
             var account = await _db.Accounts
-                .Include(a => a.RoleUu)
                 .Include(a => a.PersonUu)
                 .Include(a => a.AccountTokens)
-                .SingleOrDefaultAsync(a =>
+                .Include(a => a.AccountCredential)
+                .FirstOrDefaultAsync(a =>
                     a.PersonUu.Email.ToLower() == dto.Email.ToLower().Trim());
 
             if (account is null)
@@ -47,32 +48,39 @@ namespace Aplicacion.Services
             if (account.Status != "ACTIVE")
                 throw new UnauthorizedAccessException("Cuenta inactiva");
 
-            // 🔑 crear refresh token
+            //crear refresh token
             var refreshToken = _jwt.GenerateRefreshToken();
 
-            var accountToken = new AccountToken
-            {
-                Uuid = Guid.CreateVersion7(),
-                AccountUuid = account.Uuid,
-                RefreshToken = refreshToken,
-                RefreshTokenExpiration = DateTime.UtcNow.AddDays(14),
-                TokenVersion = 1,
-                Ip = dto.IpAddress,
-                Device = dto.UserAgent,
-                CreatedAt = DateTime.UtcNow
-            };
 
-            _db.AccountTokens.Add(accountToken);
-            await _db.SaveChangesAsync();
+            var affected = await _db.AccountTokens
+                .Where(model => model.Uuid == account.AccountTokens.Uuid)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(m => m.RefreshToken, refreshToken)
+                    .SetProperty(m => m.RefreshTokenExpiration, DateTime.UtcNow.AddDays(14))
+                    .SetProperty(m => m.TokenVersion, account.AccountTokens.TokenVersion + 1)
+                    .SetProperty(m => m.Ip, dto.IpAddress)
+                    .SetProperty(m => m.Device, dto.UserAgent)
+                    );
+            _db.SaveChanges();
+
+
+
+            account = await _db.Accounts
+                .Include(a => a.RoleUu)
+                .Include(a => a.PersonUu)
+                .Include(a => a.AccountTokens)
+                .Include(a => a.AccountCredential)
+                .SingleOrDefaultAsync(a =>
+                    a.PersonUu.Email.ToLower() == dto.Email.ToLower().Trim());
 
             var (accessToken, expires) =
-                _jwt.CreateAccessToken(account, accountToken);
+                _jwt.CreateAccessToken(account!);
 
             return new LoginResponse
             {
                 AccessToken = accessToken,
                 AccessTokenExpiration = expires,
-                UserName = $"{account.PersonUu.FirstName} {account.PersonUu.LastName}",
+                UserName = $"{account!.PersonUu.FirstName} {account.PersonUu.LastName}",
                 RoleUuid = account.RoleUuid,
                 RefreshToken = refreshToken,
                 AccountUuid = account.Uuid,
@@ -87,7 +95,7 @@ namespace Aplicacion.Services
 
             var token = await _db.AccountTokens
                 .Include(t => t.AccountUu)
-                    .ThenInclude(a => a.RoleUu)
+                    .ThenInclude(a => a!.RoleUu)
                 .SingleOrDefaultAsync(t =>
                     t.RefreshToken == refreshToken &&
                     t.RefreshTokenExpiration > now &&
@@ -103,7 +111,7 @@ namespace Aplicacion.Services
             await _db.SaveChangesAsync();
 
             var (accessToken, expires) =
-                _jwt.CreateAccessToken(token.AccountUu!, token);
+                _jwt.CreateAccessToken(token.AccountUu!);
 
             return new RefreshResponseDTO
             {

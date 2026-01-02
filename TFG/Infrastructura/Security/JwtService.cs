@@ -17,7 +17,7 @@ public class JwtService
     }
 
 
-    public (string Token, DateTime Expires) CreateAccessToken(Account account, AccountToken accountToken)
+    public (string Token, DateTime Expires) CreateAccessToken(Account account)
     {
         var jwt = _config.GetSection("Jwt");
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt["SecretKey"]!));
@@ -32,8 +32,8 @@ public class JwtService
             new(ClaimTypes.Email, account.PersonUu!.Email),
             new(ClaimTypes.Role, account.RoleUu!.Name),
             new("RoleLevel", account.RoleUu.Level.ToString()),
-            new("RefreshToken", account.AccountTokens.RefreshToken),
-            new("TokenVersion", accountToken.TokenVersion.ToString()),
+            new("RefreshToken", account.AccountTokens.RefreshToken!),
+            new("TokenVersion", (account.AccountTokens.TokenVersion + 1).ToString()),
             new(JwtRegisteredClaimNames.Jti, Guid.CreateVersion7().ToString())
         };
 

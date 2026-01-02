@@ -16,7 +16,7 @@ public partial class Account
 
     public Guid RoleUuid { get; set; }
 
-    public Guid? EmployeeUuid { get; set; }
+    public Guid EmployeeUuid { get; set; }
 
     public string Status { get; set; }
 

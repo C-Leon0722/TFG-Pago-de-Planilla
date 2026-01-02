@@ -14,7 +14,7 @@ namespace Aplicacion.DTOs.User
 
         public Guid RoleUuid { get; set; }
 
-        public Guid? EmployeeUuid { get; set; }
+        public Guid EmployeeUuid { get; set; }
 
         public required string Password { get; set; }
 
