@@ -1,8 +1,11 @@
-﻿using Microsoft.IdentityModel.JsonWebTokens;
+﻿using Infrastructura.Contexto;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.JsonWebTokens;
 using System;
 using System.Collections.Generic;
 using System.Security.Claims;
 using System.Text;
+using System.Threading.Tasks;
 
 namespace Infrastructura.Extensions
 {
@@ -10,6 +13,7 @@ namespace Infrastructura.Extensions
     {
         private const string AccountUuidClaim = "AccountUuid";
         private const string PersonIdClaim = "PersonId";
+        private const string EmployeeUuidClaim = "EmployeeUuid";
 
         /// <summary>
         /// Obtiene el UUID del Account desde el JWT.
@@ -32,6 +36,25 @@ namespace Infrastructura.Extensions
                 throw new UnauthorizedAccessException("AccountUuid inválido.");
 
             return uuid;
+        }
+
+        public static Guid GetEmployeeUuid(this ClaimsPrincipal user) 
+        {
+            if (user == null)
+                throw new ArgumentNullException(nameof(user));
+
+            var value =
+                user.FindFirst(EmployeeUuidClaim)?.Value
+                ?? user.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                ?? user.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
+
+            if (string.IsNullOrWhiteSpace(value))
+                throw new UnauthorizedAccessException("EmployeeUuid no presente en el token.");
+
+            if (!Guid.TryParse(value, out var uuidAccount))
+                throw new UnauthorizedAccessException("EmployeeUuid inválido.");
+
+            return uuidAccount;
         }
 
         public static string GetPersonId(this ClaimsPrincipal user)

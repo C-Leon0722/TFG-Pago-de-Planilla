@@ -1,5 +1,6 @@
 ﻿using Aplicacion.DTOs.Employee.LeaveRequested;
 using Aplicacion.UseCases;
+using Dominio.Entidades;
 using Infrastructura.Extensions;
 using Microsoft.AspNetCore.Http.HttpResults;
 using System.Security.Claims;
@@ -14,53 +15,70 @@ public static class LeaveRequestEndpoints
             .MapGroup("/api/leave-requests")
             .WithTags("LeaveRequests");
 
-        // =========================================================
-        // 👤 EMPLOYEE
-        // =========================================================
 
-        // Solicitar vacaciones / permiso / incapacidad
-        group.MapPost("/", async (CreateLeaveRequestDTO dto, ClaimsPrincipal principal, LeaveRequestUseCase app
-        ) =>
+        // Solicitar vacaciones
+        group.MapPost("/vacation", async (CreateLeaveRequestDTO dto, ClaimsPrincipal principal, LeaveRequestUseCase app) =>
         {
-            var employeeUuid = principal.GetAccountUuid();
+            var employeeUuid = principal.GetEmployeeUuid();
 
-            var success = await app.RequestLeave(employeeUuid, dto);
+            var success = await app.RequestVacations(employeeUuid, dto);
 
             return success ? Results.Ok() : Results.BadRequest("No se pudo crear la solicitud");
         })
-        .WithName("RequestLeave");
+        .WithName("RequestVacations");
+
+        // Solicitar incapacidad
+        group.MapPost("/incapacity", async ( CreateLeaveRequestIncapacityDTO dto, ClaimsPrincipal principal, LeaveRequestUseCase app) =>
+        {
+            var employeeUuid = principal.GetEmployeeUuid();
+
+            var success = await app.RequestIncapacity(employeeUuid, dto);
+
+            return success ? Results.Ok() : Results.BadRequest("Solicitud de incapacidad inválida");
+        });
 
         // Ver mis solicitudes
-        group.MapGet("/mine", async ( ClaimsPrincipal principal,LeaveRequestUseCase app ) =>
+        group.MapGet("/mine", async (ClaimsPrincipal principal, Guid? leaveTypeUuid ,LeaveRequestUseCase app ) =>
         {
-            var employeeUuid = principal.GetAccountUuid();
-            var data = await app.GetEmployeeRequests(employeeUuid);
+            var employeeUuid = principal.GetEmployeeUuid();
+
+            List<LeaveRequest> data;
+
+            if (leaveTypeUuid is null) 
+            {
+                data = await app.GetEmployeeRequests(employeeUuid);
+            }
+            else 
+            {
+                data = await app.GetEmployeeRequests(employeeUuid, leaveTypeUuid.Value);
+            }               
 
             return Results.Ok(data);
         })
         .WithName("GetMyLeaveRequests");
 
-        // =========================================================
-        // 👔 JEFATURA / RRHH
-        // =========================================================
-
         // Ver solicitudes de la empresa
-        group.MapGet("/company", async (ClaimsPrincipal principal, LeaveRequestUseCase app
-        ) =>
+        group.MapGet("/company", async (Guid companyUuid, Guid ? leaveTypeUuid, LeaveRequestUseCase app ) =>
         {
-            var companyUuid = principal.GetAccountUuid();
-            var data = await app.GetByCompany(companyUuid);
+
+            List<LeaveRequest> data;
+            if (leaveTypeUuid is not null) 
+            {
+                data = await app.GetByCompany(companyUuid, leaveTypeUuid.Value);
+            }
+            else 
+            {
+                data = await app.GetByCompany(companyUuid);
+            }
 
             return Results.Ok(data);
         })
         .WithName("GetCompanyLeaveRequests");
 
+        #region approve/reject
+
         // Aprobar solicitud
-        group.MapPatch("/{uuid:guid}/approve", async (
-            Guid uuid,
-            ClaimsPrincipal principal,
-            LeaveRequestUseCase app
-        ) =>
+        group.MapPatch("/{uuid:guid}/approve", async ( Guid uuid, ClaimsPrincipal principal, LeaveRequestUseCase app) =>
         {
             var success = await app.Approve(uuid, principal);
 
@@ -80,5 +98,7 @@ public static class LeaveRequestEndpoints
                 : Results.NotFound();
         })
         .WithName("RejectLeaveRequest");
+
+        #endregion
     }
 }

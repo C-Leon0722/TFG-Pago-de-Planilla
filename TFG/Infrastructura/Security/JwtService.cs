@@ -28,6 +28,7 @@ public class JwtService
             // Identidad principal
             new(JwtRegisteredClaimNames.Sub, account.Uuid.ToString()),
             new("AccountUuid", account.Uuid.ToString()),
+            new("EmployeeUuid", account.EmployeeUuid.ToString()),
             new("NationalId",  account.PersonUu!.NationalId),
             new(ClaimTypes.Email, account.PersonUu!.Email),
             new(ClaimTypes.Role, account.RoleUu!.Name),

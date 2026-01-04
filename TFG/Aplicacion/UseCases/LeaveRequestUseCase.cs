@@ -1,4 +1,5 @@
-﻿using Aplicacion.DTOs.Employee.LeaveRequested;
+﻿using Aplicacion.DTOs.Employee;
+using Aplicacion.DTOs.Employee.LeaveRequested;
 using Dominio.Entidades;
 using Dominio.Enums;
 using Infrastructura.Contexto;
@@ -17,18 +18,71 @@ namespace Aplicacion.UseCases
             _db = db;
         }
 
+        #region Incapacities
 
-
-        public async Task<bool> RequestLeave( Guid acountUuid, CreateLeaveRequestDTO dto)
+        public async Task<bool> RequestIncapacity( Guid employeeUuid, CreateLeaveRequestIncapacityDTO dto)
         {
-            var employeeUuid = await _db.Accounts
-                .AsNoTracking()
-                .Where(a => 
-                    a.Uuid == acountUuid &&
-                    a.DeletedAt == null)
-                .Select(a => a.EmployeeUuid)
-                .FirstOrDefaultAsync();
+            if (dto.Attachments == null || dto.Attachments.Count == 0)
+                return false;
 
+            var leaveType = await _db.LeaveTypes
+                .FirstOrDefaultAsync(lt =>
+                    lt.Uuid == dto.LeaveTypeUuid &&
+                    lt.Code == "INC" &&
+                    lt.DeletedAt == null);
+
+            if (leaveType is null)
+                return false;
+
+            if (!await ValidateEmployee(employeeUuid))
+                return false;
+
+            if (await HasOverlap(employeeUuid, dto.StartDate, dto.EndDate))
+                return false;
+
+            var totalDays = CalculateDays(dto.StartDate, dto.EndDate);
+
+            var request = new LeaveRequest
+            {
+                Uuid = Guid.CreateVersion7(),
+                EmployeeUuid = employeeUuid,
+                LeaveTypeUuid = dto.LeaveTypeUuid,
+                StartDate = dto.StartDate,
+                EndDate = dto.EndDate,
+                TotalDays = totalDays,
+                Reason = dto.Reason,
+                Status = EntitiesStatus.Pending,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            _db.LeaveRequests.Add(request);
+
+            foreach (var file in dto.Attachments)
+            {
+                var attachment = new LeaveAttachment
+                {
+                    Uuid = Guid.CreateVersion7(),
+                    LeaveRequestUuid = request.Uuid,
+                    FileName = file.FileName,
+                    ContentType = file.ContentType,
+                    ContentBase64 = file.ContentBase64,
+                    CreatedAt = DateTime.UtcNow
+                };
+
+                _db.LeaveAttachments.Add(attachment);
+            }
+
+            await _db.SaveChangesAsync();
+            return true;
+        }
+
+
+        #endregion
+
+        #region Vacations
+
+        public async Task<bool> RequestVacations (Guid employeeUuid, CreateLeaveRequestDTO dto)
+        {
             if (dto.EndDate < dto.StartDate)
                 return false;
 
@@ -68,18 +122,11 @@ namespace Aplicacion.UseCases
             return true;
         }
 
-        public async Task<List<LeaveRequest>> GetEmployeeRequests(Guid employeeUuid)
-        {
-            return await _db.LeaveRequests
-                .AsNoTracking()
-                .Where(lr =>
-                    lr.EmployeeUu.Account!.Uuid == employeeUuid &&
-                    lr.DeletedAt == null)
-                .OrderByDescending(lr => lr.CreatedAt)
-                .ToListAsync();
-        }
+        #endregion
 
-        public async Task<bool> Approve(Guid leaveRequestUuid, ClaimsPrincipal principal)
+        #region Approve, Reject
+
+        public async Task<bool> Approve (Guid leaveRequestUuid, ClaimsPrincipal principal)
         {
             var request = await _db.LeaveRequests
                 .FirstOrDefaultAsync(lr =>
@@ -98,7 +145,7 @@ namespace Aplicacion.UseCases
             return true;
         }
 
-        public async Task<bool> Reject( Guid leaveRequestUuid, string reason, ClaimsPrincipal principal)
+        public async Task<bool> Reject (Guid leaveRequestUuid, string reason, ClaimsPrincipal principal)
         {
             var request = await _db.LeaveRequests
                 .FirstOrDefaultAsync(lr =>
@@ -118,7 +165,50 @@ namespace Aplicacion.UseCases
             return true;
         }
 
-        public async Task<List<LeaveRequest>> GetByCompany(Guid companyUuid)
+        #endregion
+
+        #region Getters
+
+        /// <summary>
+        /// Obtiene todas las solicitudes de un empleado
+        /// </summary>
+        /// <param name="employeeUuid"></param>
+        /// <returns></returns>
+        public async Task<List<LeaveRequest>> GetEmployeeRequests(Guid employeeUuid)
+        {
+            return await _db.LeaveRequests
+                .AsNoTracking()
+                .Where(lr =>
+                    lr.EmployeeUuid == employeeUuid &&
+                    lr.DeletedAt == null)
+                
+                .OrderByDescending(lr => lr.CreatedAt)
+                .ToListAsync();
+        }
+
+        /// <summary>
+        /// Obtiene todas las solicitudes de un empleado por tipo de solicitud
+        /// </summary>
+        /// <param name="employeeUuid"></param>
+        /// <returns></returns>
+        public async Task<List<LeaveRequest>> GetEmployeeRequests(Guid employeeUuid, Guid leaveRequestType)
+        {
+            return await _db.LeaveRequests
+                .AsNoTracking()
+                .Where(lr =>
+                    lr.EmployeeUuid == employeeUuid &&
+                    lr.DeletedAt == null)
+                .Where(lr => lr.LeaveTypeUuid == leaveRequestType)
+                .OrderByDescending(lr => lr.CreatedAt)
+                .ToListAsync();
+        }
+
+        /// <summary>
+        /// Obtiene todas las solicitudes de una empresa
+        /// </summary>
+        /// <param name="companyUuid"></param>
+        /// <returns></returns>
+        public async Task<List<LeaveRequest>> GetByCompany (Guid companyUuid)
         {
             return await _db.LeaveRequests
                 .AsNoTracking()
@@ -130,12 +220,93 @@ namespace Aplicacion.UseCases
                 .ToListAsync();
         }
 
+        /// <summary>
+        /// Obtiene todas las solicitudes de una empresa
+        /// </summary>
+        /// <param name="companyUuid"></param>
+        /// <returns></returns>
+        public async Task<List<LeaveRequest>> GetByCompany (Guid companyUuid, Guid leaveRequestType)
+        {
+            return await _db.LeaveRequests
+                .AsNoTracking()
+                .Include(lr => lr.EmployeeUu)
+                .Where(lr =>
+                    lr.EmployeeUu.CompanyUuid == companyUuid &&
+                    lr.DeletedAt == null)
+                .OrderByDescending(lr => lr.CreatedAt)
+                .ToListAsync();
+        }
 
+        /// <summary>
+        /// Obtiene las vacaciones disponibles de un empleado
+        /// </summary>
+        /// <param name="employeeUuid"></param>
+        /// <returns></returns>
+        public async Task<VacationsDTO> GetVacationBalance(Guid employeeUuid)
+        {
+            var employee = await _db.Employees
+                .AsNoTracking()
+                .FirstOrDefaultAsync(e =>
+                    e.Uuid == employeeUuid &&
+                    e.DeletedAt == null);
+
+            if (employee is null)
+                return new VacationsDTO();
+
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var daysWorked = today.DayNumber - employee.HireDate.DayNumber;
+
+            if (daysWorked < 0)
+                daysWorked = 0;
+
+            var earnedDays = (decimal)daysWorked / 365m * 14m;
+
+            earnedDays = Math.Round(earnedDays, 2);
+
+            var usedDays = await _db.LeaveRequests
+                .Where(lr =>
+                    lr.EmployeeUuid == employeeUuid &&
+                    lr.Status == EntitiesStatus.Approved &&
+                    lr.DeletedAt == null &&
+                    _db.LeaveTypes.Any(lt =>
+                        lt.Uuid == lr.LeaveTypeUuid &&
+                        lt.Code == "VAC"))
+                .SumAsync(lr => lr.TotalDays);
+
+            var availableDays = earnedDays - usedDays;
+            if (availableDays < 0)
+                availableDays = 0;
+
+            return new VacationsDTO
+            {
+                EarnedDays = earnedDays,
+                UsedDays = usedDays,
+                AvailableDays = Math.Round(availableDays, 2)
+            };
+        }
+
+        #endregion
+
+        #region Helpers
+
+        /// <summary>
+        /// Calcula las días totales entre dos fechas, incluyendo ambos extremos
+        /// </summary>
+        /// <param name="start"></param>
+        /// <param name="end"></param>
+        /// <returns></returns>
         private static decimal CalculateDays(DateOnly start, DateOnly end)
         {
             return (end.DayNumber - start.DayNumber) + 1;
         }
 
+        /// <summary>
+        /// Valida que no haya solapamiento de fechas con otras solicitudes aprobadas
+        /// </summary>
+        /// <param name="employeeUuid"></param>
+        /// <param name="start"></param>
+        /// <param name="end"></param>
+        /// <returns></returns>
         private async Task<bool> HasOverlap( Guid employeeUuid,  DateOnly start, DateOnly end)
         {
             return await _db.LeaveRequests.AnyAsync(lr =>
@@ -146,6 +317,11 @@ namespace Aplicacion.UseCases
                 end >= lr.StartDate);
         }
 
+        /// <summary>
+        /// Valida que el empleado exista y esté activo
+        /// </summary>
+        /// <param name="employeeUuid"></param>
+        /// <returns></returns>
         private async Task<bool> ValidateEmployee(Guid employeeUuid)
         {
             return await _db.Employees.AnyAsync(e =>
@@ -153,5 +329,8 @@ namespace Aplicacion.UseCases
                 e.Status == EntitiesStatus.Active &&
                 e.DeletedAt == null);
         }
+
+        #endregion
+
     }
 }

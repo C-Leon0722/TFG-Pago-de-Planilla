@@ -273,6 +273,9 @@ builder.Services.AddScoped<RoleUseCase>();
 builder.Services.AddScoped<JobPositionUseCase>();
 builder.Services.AddScoped<DepartmentUseCase>();
 builder.Services.AddScoped<EmployeeUseCase>();
+builder.Services.AddScoped<LeaveRequestUseCase>();
+builder.Services.AddScoped<LeaveTypeUseCase>();
+
 
 
 #endregion
@@ -373,6 +376,10 @@ app.MapJobPositionEndpoints();
 app.MapDepartmentEndpoints();
 
 app.MapEmployeeEndpoints();
+
+app.MapLeaveRequestEndpoints();
+
+app.MapLeaveTypeEndpoints();
 
 #endregion
 
