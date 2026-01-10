@@ -70,7 +70,6 @@ namespace Infrastructura.Extensions
             if (string.IsNullOrWhiteSpace(value))
                 throw new UnauthorizedAccessException("Id no presente en el token.");
 
-
             return value;
         }
     }

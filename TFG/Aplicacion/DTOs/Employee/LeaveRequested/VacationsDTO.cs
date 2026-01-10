@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Text;
 
-namespace Aplicacion.DTOs.Employee
+namespace Aplicacion.DTOs.Employee.LeaveRequested
 {
     public class VacationsDTO
     {

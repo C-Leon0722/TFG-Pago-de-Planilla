@@ -73,5 +73,22 @@ namespace Aplicacion.UseCases
             return affected == 1;
         }
 
+
+        public async Task CreateIfNotExists(string name, int level)
+        {
+            var exists = await _db.Roles.AnyAsync(e => e.Name == name);
+            if (exists) return;
+
+            _db.Roles.Add(new Role
+            {
+                Uuid = Guid.CreateVersion7(),
+                Name = name,
+                Level = level,
+                CreatedAt = DateTime.UtcNow
+            });
+
+            await _db.SaveChangesAsync();
+        }
+
     }
 }

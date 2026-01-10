@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/Elementos de la solución/">
+    <File Path="Graph1.dgml" />
+  </Folder>
   <Project Path="ApiBackend/ApiBackend.csproj" />
   <Project Path="Aplicacion/Aplicacion.csproj" />
   <Project Path="Dominio/Dominio.csproj" />

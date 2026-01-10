@@ -100,5 +100,33 @@ public static class LeaveRequestEndpoints
         .WithName("RejectLeaveRequest");
 
         #endregion
+
+        #region Incapacities Documents
+
+        group.MapGet("/{leaveRequestUuid:guid}/attachments", async ( Guid leaveRequestUuid, LeaveRequestUseCase app) =>
+        {
+            var attachments = await app.GetAttachments(leaveRequestUuid);
+            return Results.Ok(attachments);
+        })
+        .WithName("GetLeaveRequestAttachments");
+
+        group.MapGet("/attachments/{attachmentUuid:guid}/download", async ( Guid attachmentUuid, LeaveRequestUseCase app) =>
+        {
+            var attachment = await app.GetAttachmentFile(attachmentUuid);
+
+            if (attachment is null)
+                return Results.NotFound();
+
+            var fileBytes = Convert.FromBase64String(attachment.ContentBase64);
+
+            return Results.File(
+                fileBytes,
+                attachment.ContentType,
+                attachment.FileName
+            );
+        })
+        .WithName("DownloadLeaveAttachment");
+
+        #endregion
     }
 }

@@ -1,6 +1,7 @@
 ﻿using ApiBackend.Endpoints;
 using ApiBackend.Endpoints.Security;
 using ApiBackend.Utils.OpenApi;
+using Aplicacion.Seeds;
 using Aplicacion.Services;
 using Aplicacion.UseCases;
 using Infrastructura.Contexto;
@@ -275,6 +276,7 @@ builder.Services.AddScoped<DepartmentUseCase>();
 builder.Services.AddScoped<EmployeeUseCase>();
 builder.Services.AddScoped<LeaveRequestUseCase>();
 builder.Services.AddScoped<LeaveTypeUseCase>();
+builder.Services.AddScoped<OvertimeUseCase>();
 
 
 
@@ -363,8 +365,6 @@ app.MapHealthEndpoints();
 
 app.MapAuthEndpoints();
 
-app.MapAccountEndpoints();
-
 app.MapPersonEndpoints();
 
 app.MapCompanyEndpoints();
@@ -383,6 +383,11 @@ app.MapLeaveTypeEndpoints();
 
 #endregion
 
+//using (var scope = app.Services.CreateScope())
+//{
+//    var seed = scope.ServiceProvider.GetRequiredService<SystemSeedUseCase>();
+//    await seed.SeedAll();
+//}
 
 app.Run();
 

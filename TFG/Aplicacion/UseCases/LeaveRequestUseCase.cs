@@ -1,5 +1,4 @@
-﻿using Aplicacion.DTOs.Employee;
-using Aplicacion.DTOs.Employee.LeaveRequested;
+﻿using Aplicacion.DTOs.Employee.LeaveRequested;
 using Dominio.Entidades;
 using Dominio.Enums;
 using Infrastructura.Contexto;
@@ -76,6 +75,31 @@ namespace Aplicacion.UseCases
             return true;
         }
 
+        public async Task<List<LeaveAttachmentResponseDTO>> GetAttachments(Guid leaveRequestUuid)
+        {
+            return await _db.LeaveAttachments
+                .AsNoTracking()
+                .Where(a =>
+                    a.LeaveRequestUuid == leaveRequestUuid &&
+                    a.DeletedAt == null)
+                .Select(a => new LeaveAttachmentResponseDTO
+                {
+                    Uuid = a.Uuid,
+                    FileName = a.FileName,
+                    ContentType = a.ContentType,
+                    CreatedAt = a.CreatedAt
+                })
+                .ToListAsync();
+        }
+
+        public async Task<LeaveAttachment?> GetAttachmentFile(Guid attachmentUuid)
+        {
+            return await _db.LeaveAttachments
+                .AsNoTracking()
+                .FirstOrDefaultAsync(a =>
+                    a.Uuid == attachmentUuid &&
+                    a.DeletedAt == null);
+        }
 
         #endregion
 
