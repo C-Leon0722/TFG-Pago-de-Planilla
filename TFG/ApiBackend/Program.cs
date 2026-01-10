@@ -389,6 +389,13 @@ app.MapLeaveTypeEndpoints();
 //    await seed.SeedAll();
 //}
 
+//if (app.Environment.IsDevelopment())
+//{
+//    using var scope = app.Services.CreateScope();
+//    var demoSeed = scope.ServiceProvider.GetRequiredService<DemoDataSeedUseCase>();
+//    await demoSeed.SeedDemo();
+//}
+
 app.Run();
 
 
