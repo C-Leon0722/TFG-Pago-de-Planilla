@@ -106,6 +106,40 @@ namespace Aplicacion.UseCases
         }
 
 
+        public async Task<WorkSchedule> CreateIfNotExists(string name, decimal weeklyHours, TimeOnly start, TimeOnly end, string? notes = null)
+        {
+            var exists = await _db.WorkSchedules.AnyAsync(w => w.Name == name);
+            if (exists)
+                return await _db.WorkSchedules.FirstAsync(w => w.Name == name);
+
+            var schedule = new WorkSchedule
+            {
+                Uuid = Guid.CreateVersion7(),
+                Name = name,
+                WeeklyHours = weeklyHours,
+                DayStart = start,
+                DayEnd = end,
+                Notes = notes,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            _db.WorkSchedules.Add(schedule);
+            await _db.SaveChangesAsync();
+
+            return schedule;
+        }
+
+        /// <summary>
+        /// metodo para obtener un horario por su nombre
+        /// </summary>
+        /// <param name="name"></param>
+        /// <returns></returns>
+        public async Task<WorkSchedule> GetByName(string name)
+        {
+            return await _db.WorkSchedules
+                .FirstAsync(w => w.Name == name);
+        }
+
         /// <summary>
         /// Valida los datos del DTO
         /// </summary>

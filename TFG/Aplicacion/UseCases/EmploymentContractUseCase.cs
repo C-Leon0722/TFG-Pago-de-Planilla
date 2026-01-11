@@ -41,7 +41,7 @@ namespace Aplicacion.UseCases
                     c.DeletedAt == null);
         }
 
-        public async Task<EmploymentContract> Create(UpsertEmploymentContractDTO dto, ClaimsPrincipal principal)
+        public async Task<EmploymentContract> Create(UpsertEmploymentContractDTO dto)
         {
             Validate(dto);
 

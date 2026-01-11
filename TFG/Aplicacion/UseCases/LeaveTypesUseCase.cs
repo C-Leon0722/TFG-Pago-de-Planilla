@@ -75,5 +75,26 @@ namespace Aplicacion.UseCases
             return affected == 1;
         }
 
+        public async Task CreateIfNotExists(string code, string name, bool countsAsWork, string paidPolicy)
+        {
+            var exists = await _db.LeaveTypes
+                .AnyAsync(l => l.Code == code && l.DeletedAt == null);
+
+            if (exists)
+                return;
+
+            var entity = new LeaveType
+            {
+                Uuid = Guid.CreateVersion7(),
+                Code = code,
+                Name = name,
+                CountsAsWork = countsAsWork,
+                PaidPolicy = paidPolicy,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            _db.LeaveTypes.Add(entity);
+            await _db.SaveChangesAsync();
+        }
     }
 }

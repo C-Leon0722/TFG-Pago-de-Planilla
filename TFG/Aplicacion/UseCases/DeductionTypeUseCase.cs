@@ -1,5 +1,4 @@
 ﻿using Aplicacion.DTOs;
-using Aplicacion.DTOs.DeductionType;
 using Dominio.Entidades;
 using Infrastructura.Contexto;
 using Infrastructura.Extensions;
@@ -113,6 +112,16 @@ namespace Aplicacion.UseCases
             await _db.SaveChangesAsync();
         }
 
+
+        public async Task<DeductionType> GetByCode(string code)
+        {             
+            var deductionType = await _db.DeductionTypes
+                .AsNoTracking()
+                .FirstOrDefaultAsync(d => d.Code == code && d.DeletedAt == null);
+            if (deductionType == null)
+                throw new KeyNotFoundException("Tipo de deducción no encontrado");
+            return deductionType;
+        }
 
         private static void Validate(UpsertDeductionTypeDTO dto)
         {

@@ -309,6 +309,16 @@ namespace Aplicacion.UseCases
             };
         }
 
+        public async Task<Guid?> GetLeaveTypeUuidByCode(string code)
+        {
+            var leaveType = await _db.LeaveTypes
+                .AsNoTracking()
+                .FirstOrDefaultAsync(lt =>
+                    lt.Code == code &&
+                    lt.DeletedAt == null);
+            return leaveType?.Uuid;
+        }
+
         #endregion
 
         #region Helpers
