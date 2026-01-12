@@ -5,7 +5,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
 
-namespace TransportistAPI.Infrastructure.Security;
+namespace Infrastructura.Security;
 
 public class JwtService
 {

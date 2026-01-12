@@ -1,14 +1,9 @@
 ﻿using Aplicacion.DTOs.Login;
 using Aplicacion.DTOs.User;
-using Dominio.Entidades;
 using Infrastructura.Contexto;
 using Infrastructura.Security;
 using Microsoft.EntityFrameworkCore;
-using System;
-using System.Net;
-using System.Security.Principal;
-using TransportistAPI.Infrastructure.Security;
-using static System.Net.WebRequestMethods;
+
 
 namespace Aplicacion.Services
 {

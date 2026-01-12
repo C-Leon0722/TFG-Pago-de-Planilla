@@ -1,7 +1,5 @@
 ﻿using ApiBackend.Endpoints;
-using ApiBackend.Endpoints.Security;
 using ApiBackend.Utils.OpenApi;
-using Aplicacion.Seeds;
 using Aplicacion.Services;
 using Aplicacion.UseCases;
 using Infrastructura.Contexto;
@@ -19,7 +17,6 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using TransportistAPI.Infrastructure.Security;
-using TrasportistAPI.Endpoints.Health;
 
 
 var builder = WebApplication.CreateBuilder(args);

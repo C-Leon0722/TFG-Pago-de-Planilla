@@ -3,7 +3,7 @@ using Aplicacion.UseCases;
 using Dominio.Entidades;
 using Dominio.Enums;
 
-namespace Aplicacion.Seeds
+namespace Aplicacion.Pruebas
 {
     public class SystemSeedUseCase
     {

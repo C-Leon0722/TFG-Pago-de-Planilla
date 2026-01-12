@@ -14,7 +14,7 @@ using System.Text;
 using TransportistAPI.Infrastructure.Security;
 
 
-namespace ApiBackend.Endpoints.Security;
+namespace ApiBackend.Endpoints;
 
 public static class AuthEndpoints
 {

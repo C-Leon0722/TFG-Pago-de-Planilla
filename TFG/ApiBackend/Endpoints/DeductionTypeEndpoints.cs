@@ -1,5 +1,4 @@
 ﻿using Aplicacion.DTOs;
-using Aplicacion.DTOs.DeductionType;
 using Aplicacion.UseCases;
 using Dominio.Entidades;
 using System.Security.Claims;

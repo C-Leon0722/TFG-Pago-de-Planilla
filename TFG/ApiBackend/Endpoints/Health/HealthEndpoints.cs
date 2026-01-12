@@ -1,7 +1,7 @@
 ﻿
 using Infrastructura.Contexto;
 
-namespace TrasportistAPI.Endpoints.Health
+namespace ApiBackend.Endpoints
 {
     public static class HealthEndpoints
     {

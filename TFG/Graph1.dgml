@@ -1,8 +1,436 @@
-﻿<DirectedGraph xmlns="http://schemas.microsoft.com/vs/2009/dgml">
+﻿<?xml version="1.0" encoding="utf-8"?>
+<DirectedGraph ButterflyMode="True" Layout="Sugiyama" NeighborhoodDistance="1" xmlns="http://schemas.microsoft.com/vs/2009/dgml">
   <Nodes>
+    <Node Id="ApiBackend" Bounds="13859.4827222554,6587.10386267078,722.306412193651,654.064338281252" ErrorMessage="Se detectó un nodo al que no se hace referencia: ApiBackend (ApiBackend)" Group="Expanded" IsUnreferenced="True" Label="ApiBackend" />
+    <Node Id="ApiBackend.Endpoints.AccountEndpoints" Category="CodeSchema_Class" Bounds="14223.7435797956,6723.1134071745,137.370000000003,26" Label="AccountEndpoints" />
+    <Node Id="ApiBackend.Endpoints.AttendanceEndpoints" Category="CodeSchema_Class" Bounds="14263.6809430769,6835.1134071745,154.59,26" Label="AttendanceEndpoints" />
+    <Node Id="ApiBackend.Endpoints.AuthEndpoints" Category="CodeSchema_Class" Bounds="14046.3888271915,6667.1134071745,119.253333333334,26" Label="AuthEndpoints" />
+    <Node Id="ApiBackend.Endpoints.CompanyEndpoints" Category="CodeSchema_Class" Bounds="13899.4837165144,6779.1134071745,144.419999999998,26" Label="CompanyEndpoints" />
+    <Node Id="ApiBackend.Endpoints.DeductionTypeEndpoints" Category="CodeSchema_Class" Bounds="14295.6025771915,6947.1134071745,173.513333333332,26" Label="DeductionTypeEndpoints" />
+    <Node Id="ApiBackend.Endpoints.DepartmentEndpoints" Category="CodeSchema_Class" Bounds="13899.4838011498,6891.1134071745,157.426666666666,26" Label="DepartmentEndpoints" />
+    <Node Id="ApiBackend.Endpoints.EarningTypeEndpoints" Category="CodeSchema_Class" Bounds="14086.9104482852,6891.1134071745,158.533333333333,26" Label="EarningTypeEndpoints" />
+    <Node Id="ApiBackend.Endpoints.EmployeeDeductionEndpoints" Category="CodeSchema_Class" Bounds="14105.446242556,7003.1134071745,200.506666666668,26" Label="EmployeeDeductionEndpoints" />
+    <Node Id="ApiBackend.Endpoints.EmployeeEndpoints" Category="CodeSchema_Class" Bounds="14073.9025576602,6779.1134071745,145.623333333333,26" Label="EmployeeEndpoints" />
+    <Node Id="ApiBackend.Endpoints.EmploymentContractEndpoints" Category="CodeSchema_Class" Bounds="14335.9561253685,7003.1134071745,205.746666666666,26" Label="EmploymentContractEndpoints" />
+    <Node Id="ApiBackend.Endpoints.HealthEndpoints" Category="CodeSchema_Class" Bounds="14195.642381879,6667.1134071745,128.533333333333,26" Label="HealthEndpoints" />
+    <Node Id="ApiBackend.Endpoints.HolidayEndpoints" Category="CodeSchema_Class" Bounds="14059.5335407331,6723.1134071745,134.209999999999,26" Label="HolidayEndpoints" />
+    <Node Id="ApiBackend.Endpoints.JobPositionEndpoints" Category="CodeSchema_Class" Bounds="14079.345897504,6835.1134071745,154.333333333332,26" Label="JobPositionEndpoints" />
+    <Node Id="ApiBackend.Endpoints.LeaveRequestEndpoints" Category="CodeSchema_Class" Bounds="13899.5727790144,6947.17639545575,166.32,26" Label="LeaveRequestEndpoints" />
+    <Node Id="ApiBackend.Endpoints.LeaveTypeEndpoints" Category="CodeSchema_Class" Bounds="14249.5276292748,6779.1134071745,148.686666666668,26" Label="LeaveTypeEndpoints" />
+    <Node Id="ApiBackend.Endpoints.OvertimeEndpoints" Category="CodeSchema_Class" Bounds="14391.1134495873,6723.1134071745,142.696666666667,26" Label="OvertimeEndpoints" />
+    <Node Id="ApiBackend.Endpoints.PayrollCalendarEndpoints" Category="CodeSchema_Class" Bounds="13899.4830459415,7003.11487201825,175.963333333333,26" Label="PayrollCalendarEndpoints" />
+    <Node Id="ApiBackend.Endpoints.PayrollPeriodEndpoints" Category="CodeSchema_Class" Bounds="14275.443351931,6891.1134071745,162.836666666666,26" Label="PayrollPeriodEndpoints" />
+    <Node Id="ApiBackend.Endpoints.PayrollRunEndpoints" Category="CodeSchema_Class" Bounds="13899.4837295352,6835.1134071745,149.863333333335,26" Label="PayrollRunEndpoints" />
+    <Node Id="ApiBackend.Endpoints.PayslipEndpoints" Category="CodeSchema_Class" Bounds="13899.4836579206,6723.1134071745,130.049999999999,26" Label="PayslipEndpoints" />
+    <Node Id="ApiBackend.Endpoints.PersonEndpoints" Category="CodeSchema_Class" Bounds="14354.176711306,6667.1134071745,129.506666666668,26" Label="PersonEndpoints" />
+    <Node Id="ApiBackend.Endpoints.RoleEndpoints" Category="CodeSchema_Class" Bounds="13899.4835472435,6667.1134071745,116.906666666666,26" Label="RoleEndpoints" />
+    <Node Id="ApiBackend.Endpoints.WorkScheduleEndpoints" Category="CodeSchema_Class" Bounds="14095.8061253685,6947.1134071745,169.796666666669,26" Label="WorkScheduleEndpoints" />
+    <Node Id="ApiBackend.Utils.OpenApi.BearerSecuritySchemeTransformer" Category="CodeSchema_Class" Bounds="13899.483710004,7119.11487201825,221.573333333334,26" Label="BearerSecuritySchemeTransformer" />
+    <Node Id="ApiBackend.Utils.OpenApi.RequireAuthOperationTransformer" Category="CodeSchema_Class" Bounds="13899.483742556,7175.11487201825,223.306666666667,26" Label="RequireAuthOperationTransformer" />
+    <Node Id="Aplicacion" Bounds="13165.409800722,7357.63337977626,1831.623515625,1006.00248828125" ErrorMessage="El nodo &quot;Aplicacion&quot; tiene un valor de central de 2." Group="Expanded" Hub="2" IsHubContainer="True" IsStronglyConnected="True" Label="Aplicacion" />
+    <Node Id="Aplicacion.DTOs.Companies.UpsertCompanyDTO" Category="CodeSchema_Class" Bounds="13699.3546749045,7937.6325005354,149.110000000001,26" Label="UpsertCompanyDTO" />
+    <Node Id="Aplicacion.DTOs.Companies.UpsertDepartmentDTO" Category="CodeSchema_Class" Bounds="13699.35475954,8049.6325005354,162.116666666669,26" Label="UpsertDepartmentDTO" />
+    <Node Id="Aplicacion.DTOs.Companies.UpsertJobPositionDTO" Category="CodeSchema_Class" Bounds="13699.3535746441,7993.6325005354,159.023333333334,26" Label="UpsertJobPositionDTO" />
+    <Node Id="Aplicacion.DTOs.Companies.UpsertLeaveTypeDTO" Category="CodeSchema_Class" Bounds="13878.464993915,7937.6325005354,153.376666666667,26" Label="UpsertLeaveTypeDTO" />
+    <Node Id="Aplicacion.DTOs.Employee.Attendances.AttendanceDTO" Category="CodeSchema_Class" Bounds="13629.7186137066,7517.6325005354,124.373333333333,26" Label="AttendanceDTO" />
+    <Node Id="Aplicacion.DTOs.Employee.Attendances.AttendanceDTOExtensions" Category="CodeSchema_Class" Bounds="13629.7184704775,7573.6325005354,179.996666666666,26" Label="AttendanceDTOExtensions" />
+    <Node Id="Aplicacion.DTOs.Employee.LeaveRequested.CreateLeaveAttachmentDTO" Category="CodeSchema_Class" Bounds="13245.4152022483,7573.6325005354,189.82,26" Label="CreateLeaveAttachmentDTO" />
+    <Node Id="Aplicacion.DTOs.Employee.LeaveRequested.CreateLeaveRequestDTO" Category="CodeSchema_Class" Bounds="13389.2852933941,7517.6325005354,170.433333333334,26" Label="CreateLeaveRequestDTO" />
+    <Node Id="Aplicacion.DTOs.Employee.LeaveRequested.CreateLeaveRequestIncapacityDTO" Category="CodeSchema_Class" Bounds="13245.4183663108,7685.6325005354,223.549999999999,26" Label="CreateLeaveRequestIncapacityDTO" />
+    <Node Id="Aplicacion.DTOs.Employee.LeaveRequested.LeaveAttachmentResponseDTO" Category="CodeSchema_Class" Bounds="13245.418307717,7629.6325005354,205.93,26" Label="LeaveAttachmentResponseDTO" />
+    <Node Id="Aplicacion.DTOs.Employee.LeaveRequested.VacationsDTO" Category="CodeSchema_Class" Bounds="13245.41725954,7517.6325005354,113.866666666669,26" Label="VacationsDTO" />
+    <Node Id="Aplicacion.DTOs.Employee.Overtime.RequestOvertimeDTO" Category="CodeSchema_Class" Bounds="13245.414212665,7801.6325005354,154.876666666667,26" Label="RequestOvertimeDTO" />
+    <Node Id="Aplicacion.DTOs.Employee.UpsertEmployeeDTO" Category="CodeSchema_Class" Bounds="13450.2950004254,7761.6325005354,150.313333333335,26" Label="UpsertEmployeeDTO" />
+    <Node Id="Aplicacion.DTOs.Employee.UpsertEmployeeDeductionDTO" Category="CodeSchema_Class" Bounds="13450.2898571962,7817.6325005354,205.196666666667,26" Label="UpsertEmployeeDeductionDTO" />
+    <Node Id="Aplicacion.DTOs.Employee.UpsertEmploymentContractDTO" Category="CodeSchema_Class" Bounds="13685.49163454,7817.6325005354,210.436666666665,26" Label="UpsertEmploymentContractDTO" />
+    <Node Id="Aplicacion.DTOs.Employee.UpsertWorkScheduleDTO" Category="CodeSchema_Class" Bounds="13630.60725954,7761.6325005354,174.486666666668,26" Label="UpsertWorkScheduleDTO" />
+    <Node Id="Aplicacion.DTOs.Holidays.UpsertHolidayDTO" Category="CodeSchema_Class" Bounds="14101.8419991233,7937.6325005354,138.900000000001,26" Label="UpsertHolidayDTO" />
+    <Node Id="Aplicacion.DTOs.Login.LoginDTO" Category="CodeSchema_Class" Bounds="13225.4176957379,7937.6325005354,93.0933333333342,26" Label="LoginDTO" />
+    <Node Id="Aplicacion.DTOs.Login.LoginResponse" Category="CodeSchema_Class" Bounds="13225.4177152691,7993.6325005354,120.883333333331,26" Label="LoginResponse" />
+    <Node Id="Aplicacion.DTOs.Login.RefreshResponseDTO" Category="CodeSchema_Class" Bounds="13225.4179105816,8049.6325005354,153.283333333333,26" Label="RefreshResponseDTO" />
+    <Node Id="Aplicacion.DTOs.Payrolls.CreatePayrollPeriodDTO" Category="CodeSchema_Class" Bounds="13448.701276467,7993.6325005354,166.950000000001,26" Label="CreatePayrollPeriodDTO" />
+    <Node Id="Aplicacion.DTOs.Payrolls.ExecutePayrollDTO" Category="CodeSchema_Class" Bounds="13448.7011397483,7937.6325005354,139.419999999998,26" Label="ExecutePayrollDTO" />
+    <Node Id="Aplicacion.DTOs.Payrolls.UpsertPayrollCalendarDTO" Category="CodeSchema_Class" Bounds="13448.7011723004,8049.6325005354,180.653333333335,26" Label="UpsertPayrollCalendarDTO" />
+    <Node Id="Aplicacion.DTOs.UpsertDeductionTypeDTO" Category="CodeSchema_Class" Bounds="14081.8416996441,8069.6325005354,178.203333333331,26" Label="UpsertDeductionTypeDTO" />
+    <Node Id="Aplicacion.DTOs.UpsertEarningTypeDTO" Category="CodeSchema_Class" Bounds="14081.8419535504,8013.6325005354,163.223333333335,26" Label="UpsertEarningTypeDTO" />
+    <Node Id="Aplicacion.DTOs.User.CreateAccountDTO" Category="CodeSchema_Class" Bounds="13965.9228910504,7533.6325005354,141.483333333334,26" Label="CreateAccountDTO" />
+    <Node Id="Aplicacion.DTOs.User.UpdateAccountDTO" Category="CodeSchema_Class" Bounds="13965.923900165,7589.6325005354,145.966666666667,26" Label="UpdateAccountDTO" />
+    <Node Id="Aplicacion.DTOs.User.UpsertPersonDTO" Category="CodeSchema_Class" Bounds="14117.5247204775,7477.6325005354,134.196666666667,26" Label="UpsertPersonDTO" />
+    <Node Id="Aplicacion.DTOs.User.UpsertRoleDTO" Category="CodeSchema_Class" Bounds="13965.9228650087,7477.6325005354,121.596666666665,26" Label="UpsertRoleDTO" />
+    <Node Id="Aplicacion.DTOs.User.UserBasicInformation" Category="CodeSchema_Class" Bounds="13965.9269665712,7645.6325005354,153.496666666666,26" Label="UserBasicInformation" />
+    <Node Id="Aplicacion.Seeds.DemoDataSeedUseCase" Category="CodeSchema_Class" Bounds="14565.2413871441,7493.6325005354,168.263333333332,26" Label="DemoDataSeedUseCase" NeighborhoodCenter="True" />
+    <Node Id="Aplicacion.Seeds.SystemSeedUseCase" Category="CodeSchema_Class" Bounds="14565.2444079775,7437.6325005354,149.116666666669,26" Label="SystemSeedUseCase" />
+    <Node Id="Aplicacion.Services.AuthService" Category="CodeSchema_Class" Bounds="13647.0660551129,8185.63323295727,103.683333333334,26" Label="AuthService" />
+    <Node Id="Aplicacion.Services.TimeZoneConverterService" Category="CodeSchema_Class" Bounds="13647.06600954,8297.6334770979,183.006666666668,26" Label="TimeZoneConverterService" />
+    <Node Id="Aplicacion.Services.ValidationService" Category="CodeSchema_Class" Bounds="13647.06600954,8241.6334770979,130.756666666668,26" Label="ValidationService" />
+    <Node Id="Aplicacion.UseCases.AccountUseCase" Category="CodeSchema_Class" Bounds="14497.5840433941,7665.6325005354,129.023333333334,26" Label="AccountUseCase" />
+    <Node Id="Aplicacion.UseCases.AttendanceUseCase" Category="CodeSchema_Class" Bounds="14341.7225785504,7777.6305474104,146.243333333332,26" Label="AttendanceUseCase" />
+    <Node Id="Aplicacion.UseCases.CompanyUseCase" Category="CodeSchema_Class" Bounds="14820.9560160504,7665.6325005354,136.073333333334,26" Label="CompanyUseCase" />
+    <Node Id="Aplicacion.UseCases.DeductionTypeUseCase" Category="CodeSchema_Class" Bounds="14341.7218493837,7889.6344536604,165.166666666668,26" Label="DeductionTypeUseCase" />
+    <Node Id="Aplicacion.UseCases.DepartmentUseCase" Category="CodeSchema_Class" Bounds="14517.9658663108,7777.63396537915,149.080000000002,26" Label="DepartmentUseCase" />
+    <Node Id="Aplicacion.UseCases.EarningTypeUseCase" Category="CodeSchema_Class" Bounds="14697.0419275087,7777.6325005354,150.186666666665,26" Label="EarningTypeUseCase" />
+    <Node Id="Aplicacion.UseCases.EmployeeDeductionUseCase" Category="CodeSchema_Class" Bounds="14734.5039913108,7889.6354302229,192.16,26" Label="EmployeeDeductionUseCase" />
+    <Node Id="Aplicacion.UseCases.EmployeeUseCase" Category="CodeSchema_Class" Bounds="14341.7210486025,7721.63201225415,137.276666666665,26" Label="EmployeeUseCase" />
+    <Node Id="Aplicacion.UseCases.EmploymentContractUseCase" Category="CodeSchema_Class" Bounds="14341.7218819358,7945.6354302229,197.400000000001,26" Label="EmploymentContractUseCase" />
+    <Node Id="Aplicacion.UseCases.HolidayUseCase" Category="CodeSchema_Class" Bounds="14341.7197074566,7665.63298881665,125.863333333335,26" Label="HolidayUseCase" />
+    <Node Id="Aplicacion.UseCases.JobPositionUseCase" Category="CodeSchema_Class" Bounds="14679.3382165712,7721.6315239729,145.986666666668,26" Label="JobPositionUseCase" />
+    <Node Id="Aplicacion.UseCases.LeaveRequestUseCase" Category="CodeSchema_Class" Bounds="14526.2110941754,7833.63298881665,157.973333333335,26" Label="LeaveRequestUseCase" />
+    <Node Id="Aplicacion.UseCases.LeaveTypeUseCase" Category="CodeSchema_Class" Bounds="14508.9989522483,7721.6325005354,140.34,26" Label="LeaveTypeUseCase" />
+    <Node Id="Aplicacion.UseCases.OvertimeUseCase" Category="CodeSchema_Class" Bounds="14656.608698342,7665.6325005354,134.349999999999,26" Label="OvertimeUseCase" />
+    <Node Id="Aplicacion.UseCases.PayrollCalendarUseCase" Category="CodeSchema_Class" Bounds="14536.8884509462,7889.63469780102,167.616666666669,26" Label="PayrollCalendarUseCase" />
+    <Node Id="Aplicacion.UseCases.PayrollPeriodUseCase" Category="CodeSchema_Class" Bounds="14341.7198506858,7833.6325005354,154.489999999998,26" Label="PayrollPeriodUseCase" />
+    <Node Id="Aplicacion.UseCases.PayrollUseCase" Category="CodeSchema_Class" Bounds="14480.2830928733,7609.6325005354,120.760000000002,26" Label="PayrollUseCase" />
+    <Node Id="Aplicacion.UseCases.PayslipUseCase" Category="CodeSchema_Class" Bounds="14782.2020512066,7609.6325005354,121.703333333331,26" Label="PayslipUseCase" />
+    <Node Id="Aplicacion.UseCases.PersonUseCase" Category="CodeSchema_Class" Bounds="14631.0420772483,7609.63396537915,121.16,26" Label="PersonUseCase" />
+    <Node Id="Aplicacion.UseCases.RoleUseCase" Category="CodeSchema_Class" Bounds="14341.7219600608,7609.6325005354,108.560000000001,26" Label="RoleUseCase" />
+    <Node Id="Aplicacion.UseCases.WorkScheduleUseCase" Category="CodeSchema_Class" Bounds="14714.1846749045,7833.63469780102,161.450000000001,26" Label="WorkScheduleUseCase" />
+    <Node Id="Contexto" Category="CodeSchema_Namespace" Bounds="12998.7256037458,6437.19507977627,114.546666666665,58" ErrorMessage="Se detectó un nodo al que no se hace referencia: Contexto (Contexto)" Group="Expanded" IsUnreferenced="True" Label="Contexto" LayoutSettings="List" />
+    <Node Id="DTOs" Category="CodeSchema_Namespace" Bounds="13185.409800722,7397.63347977626,1106.31216796875,718.001700000004" Group="Expanded" Label="DTOs" />
+    <Node Id="DTOs.Companies" Category="CodeSchema_Namespace" Bounds="13679.3541750883,7897.63467977626,372.487109375001,198.000400000001" ErrorMessage="Se detectó un nodo al que no se hace referencia: DTOs.Companies (DTOs.Companies)" Group="Expanded" IsUnreferenced="True" Label="DTOs.Companies" />
+    <Node Id="DTOs.Employee" Category="CodeSchema_Namespace" Bounds="13205.409800722,7437.63357977626,710.514134114583,430.001000000002" ErrorMessage="Se detectó un nodo al que no se hace referencia: DTOs.Employee (DTOs.Employee)" Group="Expanded" IsUnreferenced="True" Label="DTOs.Employee" />
+    <Node Id="DTOs.Employee.Attendances" Category="CodeSchema_Namespace" Bounds="13609.7141041074,7477.63367977626,219.996666666666,142.0003" ErrorMessage="Se detectó un nodo al que no se hace referencia: DTOs.Employee.Attendances (DTOs.Employee.Attendances)" Group="Expanded" IsUnreferenced="True" Label="DTOs.Employee.Attendances" />
+    <Node Id="DTOs.Employee.LeaveRequested" Category="CodeSchema_Namespace" Bounds="13225.4116561908,7477.63367977626,354.302447916667,254.000500000002" ErrorMessage="Se detectó un nodo al que no se hace referencia: DTOs.Employee.LeaveRequested (DTOs.Employee.LeaveRequested)" Group="Expanded" IsUnreferenced="True" Label="DTOs.Employee.LeaveRequested" />
+    <Node Id="DTOs.Employee.Overtime" Category="CodeSchema_Namespace" Bounds="13225.409800722,7761.63427977626,194.876666666667,86.0002000000004" ErrorMessage="Se detectó un nodo al que no se hace referencia: DTOs.Employee.Overtime (DTOs.Employee.Overtime)" Group="Expanded" IsUnreferenced="True" Label="DTOs.Employee.Overtime" />
+    <Node Id="DTOs.Holidays" Category="CodeSchema_Namespace" Bounds="14081.8416114309,7897.63397977626,178.900000000001,86.0002000000004" ErrorMessage="Se detectó un nodo al que no se hace referencia: DTOs.Holidays (DTOs.Holidays)" Group="Expanded" IsUnreferenced="True" Label="DTOs.Holidays" />
+    <Node Id="DTOs.Login" Category="CodeSchema_Namespace" Bounds="13205.4172154529,7897.63467977626,193.28364076966,198.000400000001" ErrorMessage="Se detectó un nodo al que no se hace referencia: DTOs.Login (DTOs.Login)" Group="Expanded" IsUnreferenced="True" Label="DTOs.Login" />
+    <Node Id="DTOs.Payrolls" Category="CodeSchema_Namespace" Bounds="13428.70076363,7897.63467977626,220.653365885417,198.000400000001" ErrorMessage="Se detectó un nodo al que no se hace referencia: DTOs.Payrolls (DTOs.Payrolls)" Group="Expanded" IsUnreferenced="True" Label="DTOs.Payrolls" />
+    <Node Id="DTOs.User" Category="CodeSchema_Namespace" Bounds="13945.9239348366,7437.63367977626,325.798033854167,254.000500000002" ErrorMessage="Se detectó un nodo al que no se hace referencia: DTOs.User (DTOs.User)" Group="Expanded" IsUnreferenced="True" Label="DTOs.User" />
+    <Node Id="Dominio" Bounds="11928.9978240783,6721.19507977627,1900.48577473958,606.438300000002" ErrorMessage="Se encontró una referencia circular que implica a: Dominio (Dominio)" Group="Expanded" IsHubContainer="True" IsStronglyConnected="True" Label="Dominio" />
+    <Node Id="Dominio.Entidades.Account" Category="CodeSchema_Class" Bounds="13223.7417420811,6858.88113569167,84.503333333334,26" Label="Account" />
+    <Node Id="Dominio.Entidades.AccountCredential" Category="CodeSchema_Class" Bounds="13389.7422303624,6916.56863569167,138.50333333333,26" Label="AccountCredential" />
+    <Node Id="Dominio.Entidades.AccountToken" Category="CodeSchema_Class" Bounds="13243.1524321853,6916.56863569167,115.68,26" Label="AccountToken" />
+    <Node Id="Dominio.Entidades.AguinaldoRecord" Category="CodeSchema_Class" Bounds="13399.8343853103,6974.25613569167,132.32,26" Label="AguinaldoRecord" />
+    <Node Id="Dominio.Entidades.Attendance" Category="CodeSchema_Class" Bounds="12794.1327186436,6974.25613569167,101.723333333333,26" Label="Attendance" />
+    <Node Id="Dominio.Entidades.Company" Category="CodeSchema_Class" Bounds="13027.2172303624,6916.56863569167,91.5533333333333,26" Label="Company" />
+    <Node Id="Dominio.Entidades.DeductionType" Category="CodeSchema_Class" Bounds="13589.667145727,6916.56863569167,120.646666666667,26" Label="DeductionType" />
+    <Node Id="Dominio.Entidades.Department" Category="CodeSchema_Class" Bounds="13233.7129204666,6974.25613569167,104.559999999998,26" Label="Department" />
+    <Node Id="Dominio.Entidades.EarningType" Category="CodeSchema_Class" Bounds="12783.1605636957,6916.56863569167,105.666666666668,26" Label="EarningType" />
+    <Node Id="Dominio.Entidades.Employee" Category="CodeSchema_Class" Bounds="12880.6136105707,7031.94265912917,92.756666666668,26" Label="Employee" />
+    <Node Id="Dominio.Entidades.EmployeeDeduction" Category="CodeSchema_Class" Bounds="13562.1743853103,6974.25613569167,147.639999999999,26" Label="EmployeeDeduction" />
+    <Node Id="Dominio.Entidades.EmploymentContract" Category="CodeSchema_Class" Bounds="12476.5509673416,6974.25613569167,152.880000000001,26" Label="EmploymentContract" />
+    <Node Id="Dominio.Entidades.Holiday" Category="CodeSchema_Class" Bounds="13122.3222303624,6974.25613569167,81.3433333333305,26" Label="Holiday" />
+    <Node Id="Dominio.Entidades.JobPosition" Category="CodeSchema_Class" Bounds="12958.261051977,6974.25613569167,101.466666666667,26" Label="JobPosition" />
+    <Node Id="Dominio.Entidades.LeaveAttachment" Category="CodeSchema_Class" Bounds="12109.5704790603,7031.94363569167,132.84,26" Label="LeaveAttachment" />
+    <Node Id="Dominio.Entidades.LeaveRequest" Category="CodeSchema_Class" Bounds="12170.2672303624,6974.25613569167,113.453333333331,26" Label="LeaveRequest" />
+    <Node Id="Dominio.Entidades.LeaveType" Category="CodeSchema_Class" Bounds="12273.0843853103,7031.94363569167,95.8199999999997,26" Label="LeaveType" />
+    <Node Id="Dominio.Entidades.OvertimeEntry" Category="CodeSchema_Class" Bounds="12399.6255636957,7031.94363569167,116.736666666668,26" Label="OvertimeEntry" />
+    <Node Id="Dominio.Entidades.OvertimeRequest" Category="CodeSchema_Class" Bounds="12313.8800754145,6974.25613569167,132.226666666667,26" Label="OvertimeRequest" />
+    <Node Id="Dominio.Entidades.PayrollCalendar" Category="CodeSchema_Class" Bounds="12016.4450754145,6974.25613569167,123.096666666668,26" Label="PayrollCalendar" />
+    <Node Id="Dominio.Entidades.PayrollPeriod" Category="CodeSchema_Class" Bounds="11969.0059673416,7031.94363569167,109.970000000001,26" Label="PayrollPeriod" />
+    <Node Id="Dominio.Entidades.PayrollRun" Category="CodeSchema_Class" Bounds="13692.496051977,7089.63113569167,96.996666666666,26" Label="PayrollRun" />
+    <Node Id="Dominio.Entidades.Payslip" Category="CodeSchema_Class" Bounds="12992.3988123936,6801.19363569167,77.1833333333343,26" Label="Payslip" />
+    <Node Id="Dominio.Entidades.PayslipDeduction" Category="CodeSchema_Class" Bounds="13505.9605636957,6858.88113569167,132.066666666666,26" Label="PayslipDeduction" />
+    <Node Id="Dominio.Entidades.PayslipEarning" Category="CodeSchema_Class" Bounds="12855.4505636957,6858.88113569167,117.08666666667,26" Label="PayslipEarning" />
+    <Node Id="Dominio.Entidades.Person" Category="CodeSchema_Class" Bounds="12919.6743853103,6916.56765912917,76.6399999999994,26" Label="Person" />
+    <Node Id="Dominio.Entidades.Role" Category="CodeSchema_Class" Bounds="13148.9748735916,6916.56863569167,64.0400000000009,26" Label="Role" />
+    <Node Id="Dominio.Entidades.Termination" Category="CodeSchema_Class" Bounds="12660.2434087478,6974.25613569167,103.5,26" Label="Termination" />
+    <Node Id="Dominio.Entidades.WorkSchedule" Category="CodeSchema_Class" Bounds="12546.5293853103,7031.94363569167,116.93,26" Label="WorkSchedule" />
+    <Node Id="Dominio.Enums.EntitiesStatus" Category="CodeSchema_Class" Bounds="11969.009255102,7205.63113569167,111.286666666667,26" Label="EntitiesStatus" />
+    <Node Id="Dominio.Enums.OvertimeRateType" Category="CodeSchema_Class" Bounds="11969.0088970291,7261.63113569167,138.220000000001,26" Label="OvertimeRateType" />
+    <Node Id="Endpoints" Category="CodeSchema_Namespace" Bounds="13879.4827222554,6627.10396267078,682.306412193651,422.063738281253" ErrorMessage="Se detectó un nodo al que no se hace referencia: Endpoints (Endpoints)" Group="Expanded" IsUnreferenced="True" Label="Endpoints" />
+    <Node Id="Entidades" Category="CodeSchema_Namespace" Bounds="11948.9978240783,6761.19517977627,1860.48577473958,374.4377" ErrorMessage="Se detectó un nodo al que no se hace referencia: Entidades (Entidades)" Group="Expanded" IsHubContainer="True" IsUnreferenced="True" Label="Entidades" />
+    <Node Id="Enums" Category="CodeSchema_Namespace" Bounds="11948.9997772033,7165.63297977628,178.220000000001,142.0003" ErrorMessage="Se detectó un nodo al que no se hace referencia: Enums (Enums)" Group="Expanded" IsUnreferenced="True" Label="Enums" />
+    <Node Id="Extensions" Category="CodeSchema_Namespace" Bounds="12869.7889370791,6525.19507977627,138.310000000001,58" ErrorMessage="Se detectó un nodo al que no se hace referencia: Extensions (Extensions)" Group="Expanded" IsUnreferenced="True" Label="Extensions" LayoutSettings="List" />
+    <Node Id="Infrastructura" Bounds="12849.7889370791,6397.19507977627,294.58,294" ErrorMessage="El nodo &quot;Infrastructura&quot; tiene un valor de central de 2." Group="Expanded" Hub="2" IsStronglyConnected="True" Label="Infrastructura" />
+    <Node Id="Infrastructura.Contexto.TFGContext" Category="CodeSchema_Class" Bounds="13004.7256037458,6463.19507977627,102.546666666665,26" Label="TFGContext" />
+    <Node Id="Infrastructura.Extensions.ClaimExtensions" Category="CodeSchema_Class" Bounds="12875.7889370791,6551.19507977627,126.310000000001,26" Label="ClaimExtensions" />
+    <Node Id="Infrastructura.Security.Encript" Category="CodeSchema_Class" Bounds="12880.4556037458,6463.19507977627,77.6033333333326,26" Label="Encript" />
+    <Node Id="Security" Category="CodeSchema_Namespace" Bounds="12869.7889370791,6437.19507977627,98.9366666666665,58" ErrorMessage="Se detectó un nodo al que no se hace referencia: Security (Security)" Group="Expanded" IsUnreferenced="True" Label="Security" LayoutSettings="List" />
+    <Node Id="Seeds" Category="CodeSchema_Namespace" Bounds="14545.2429452533,7397.63367977626,208.263333333332,142.0003" ErrorMessage="Se detectó un nodo al que no se hace referencia: Seeds (Seeds)" Group="Expanded" IsHubContainer="True" IsUnreferenced="True" Label="Seeds" />
+    <Node Id="Services" Category="CodeSchema_Namespace" Bounds="13627.0656218476,8145.63536805751,223.006666666668,198.000399999997" Group="Expanded" Label="Services" />
+    <Node Id="TransportistAPI.Infrastructure.Security" Category="CodeSchema_Namespace" Bounds="12869.7889370791,6613.19507977627,254.58,58" ErrorMessage="Se detectó un nodo al que no se hace referencia: TransportistAPI.Infrastructure.Security (TransportistAPI.Infrastructure.Security)" Group="Expanded" IsUnreferenced="True" Label="TransportistAPI.Infrastructure.Security" LayoutSettings="List" />
+    <Node Id="TransportistAPI.Infrastructure.Security.JwtService" Category="CodeSchema_Class" Bounds="12949.4189370791,6639.19507977627,95.3199999999997,26" Label="JwtService" />
+    <Node Id="UseCases" Category="CodeSchema_Namespace" Bounds="14321.7219686908,7569.63407977626,655.31134765625,422.00684765625" Group="Expanded" Label="UseCases" />
+    <Node Id="Utils.OpenApi" Category="CodeSchema_Namespace" Bounds="13879.4834546773,7079.16780095203,263.306699218752,142.0003" ErrorMessage="Se detectó un nodo al que no se hace referencia: Utils.OpenApi (Utils.OpenApi)" Group="Expanded" IsUnreferenced="True" Label="Utils.OpenApi" />
   </Nodes>
   <Links>
+    <Link Source="ApiBackend" Target="Aplicacion" Bounds="14156.6225551976,7241.16820095203,15.843218279444,107.561249357019" />
+    <Link Source="ApiBackend" Target="Endpoints" Category="Contains" />
+    <Link Source="ApiBackend" Target="Utils.OpenApi" Category="Contains" />
+    <Link Source="Aplicacion" Target="DTOs" Category="Contains" Bounds="7409.28854526901,11770.5046239573,17.9279443008381,337.012333406899" />
+    <Link Source="Aplicacion" Target="Dominio" Bounds="13110.7548828125,7332.140625,54.6552734375,34.53759765625" />
+    <Link Source="Aplicacion" Target="Seeds" Category="Contains" />
+    <Link Source="Aplicacion" Target="Services" Category="Contains" />
+    <Link Source="Aplicacion" Target="UseCases" Category="Contains" />
+    <Link Source="Aplicacion.DTOs.Employee.Attendances.AttendanceDTOExtensions" Target="Aplicacion.Services.TimeZoneConverterService" Category="Uses" Bounds="108.582145222464,754,38.0825680015432,26.6400341853234" />
+    <Link Source="Aplicacion.Seeds.DemoDataSeedUseCase" Target="Aplicacion.UseCases.AttendanceUseCase" Category="Uses" Bounds="13643.3251953125,8104.9072265625,239.2177734375,10.87060546875" />
+    <Link Source="Aplicacion.Seeds.DemoDataSeedUseCase" Target="Aplicacion.UseCases.CompanyUseCase" Category="Uses" Bounds="13593.5767935555,8051.78401386006,144.983638129183,54.8170836879372" />
+    <Link Source="Aplicacion.Seeds.DemoDataSeedUseCase" Target="Aplicacion.UseCases.DeductionTypeUseCase" Category="Uses" Bounds="13625.4572142864,8132.601097548,286.806194461265,56.2673745965521" />
+    <Link Source="Aplicacion.Seeds.DemoDataSeedUseCase" Target="Aplicacion.UseCases.DepartmentUseCase" Category="Uses" Bounds="13643.3251953125,8104.3837890625,414.5888671875,12.650390625" />
+    <Link Source="Aplicacion.Seeds.DemoDataSeedUseCase" Target="Aplicacion.UseCases.EmployeeDeductionUseCase" Category="Uses" Bounds="13576.6669921875,8132.60107421875,182.1279296875,111.33935546875" />
+    <Link Source="Aplicacion.Seeds.DemoDataSeedUseCase" Target="Aplicacion.UseCases.EmployeeUseCase" Category="Uses" Bounds="13595.802734375,8046.01171875,274.67578125,60.58935546875" />
+    <Link Source="Aplicacion.Seeds.DemoDataSeedUseCase" Target="Aplicacion.UseCases.EmploymentContractUseCase" Category="Uses" Bounds="13576.6669921875,8132.60107421875,350.82421875,113.71142578125" />
+    <Link Source="Aplicacion.Seeds.DemoDataSeedUseCase" Target="Aplicacion.UseCases.HolidayUseCase" Category="Uses" Bounds="13579.3494594759,7997.47913491585,169.188363872634,109.121962632146" />
+    <Link Source="Aplicacion.Seeds.DemoDataSeedUseCase" Target="Aplicacion.UseCases.JobPositionUseCase" Category="Uses" Bounds="13643.3024809253,8101.7009697159,61.0904899887209,7.53121346181069" />
+    <Link Source="Aplicacion.Seeds.DemoDataSeedUseCase" Target="Aplicacion.UseCases.LeaveRequestUseCase" Category="Uses" Bounds="13643.3252503015,8123.54171187578,425.686622821664,19.9385899684967" />
+    <Link Source="Aplicacion.Seeds.DemoDataSeedUseCase" Target="Aplicacion.UseCases.OvertimeUseCase" Category="Uses" Bounds="13576.6669921875,7985.98193359375,442.576171875,120.619140625" />
+    <Link Source="Aplicacion.Seeds.DemoDataSeedUseCase" Target="Aplicacion.UseCases.PersonUseCase" Category="Uses" Bounds="13576.6669921875,7939.35009765625,437.466796875,167.2509765625" />
+    <Link Source="Aplicacion.Seeds.DemoDataSeedUseCase" Target="Aplicacion.UseCases.WorkScheduleUseCase" Category="Uses" Bounds="13595.5404641904,8132.601097548,153.688730254311,54.9690499643348" />
+    <Link Source="Aplicacion.Seeds.SystemSeedUseCase" Target="Aplicacion.UseCases.DeductionTypeUseCase" Category="Uses" Bounds="1117.91268971118,238.792862507724,55.3825033590922,26.1565040776597" />
+    <Link Source="Aplicacion.Seeds.SystemSeedUseCase" Target="Aplicacion.UseCases.EarningTypeUseCase" Category="Uses" Bounds="1219.16565577099,228.243980301796,51.7966592123626,36.7053862835874" />
+    <Link Source="Aplicacion.Seeds.SystemSeedUseCase" Target="Aplicacion.UseCases.LeaveTypeUseCase" Category="Uses" Bounds="1203.71583503216,290.949366585383,17.3421580813954,77.8728958712596" />
+    <Link Source="Aplicacion.Seeds.SystemSeedUseCase" Target="Aplicacion.UseCases.RoleUseCase" Category="Uses" Bounds="1220.53495602617,290.949366585383,37.9808274051204,25.0454392453677" />
+    <Link Source="Aplicacion.Seeds.SystemSeedUseCase" Target="Aplicacion.UseCases.WorkScheduleUseCase" Category="Uses" Bounds="1129.82931253166,290.949366585383,47.1398335638239,25.6929320459896" />
+    <Link Source="Contexto" Target="Infrastructura.Contexto.TFGContext" Category="Contains" />
+    <Link Source="DTOs" Target="Aplicacion.DTOs.UpsertDeductionTypeDTO" Category="Contains" />
+    <Link Source="DTOs" Target="Aplicacion.DTOs.UpsertEarningTypeDTO" Category="Contains" />
+    <Link Source="DTOs" Target="DTOs.Companies" Category="Contains" />
+    <Link Source="DTOs" Target="DTOs.Employee" Category="Contains" Bounds="7450.58845038546,10910.5165137545,0.0413493091673445,20.9989177389489" />
+    <Link Source="DTOs" Target="DTOs.Holidays" Category="Contains" />
+    <Link Source="DTOs" Target="DTOs.Login" Category="Contains" />
+    <Link Source="DTOs" Target="DTOs.Payrolls" Category="Contains" />
+    <Link Source="DTOs" Target="DTOs.User" Category="Contains" />
+    <Link Source="DTOs.Companies" Target="Aplicacion.DTOs.Companies.UpsertCompanyDTO" Category="Contains" />
+    <Link Source="DTOs.Companies" Target="Aplicacion.DTOs.Companies.UpsertDepartmentDTO" Category="Contains" />
+    <Link Source="DTOs.Companies" Target="Aplicacion.DTOs.Companies.UpsertJobPositionDTO" Category="Contains" />
+    <Link Source="DTOs.Companies" Target="Aplicacion.DTOs.Companies.UpsertLeaveTypeDTO" Category="Contains" />
+    <Link Source="DTOs.Employee" Target="Aplicacion.DTOs.Employee.UpsertEmployeeDTO" Category="Contains" />
+    <Link Source="DTOs.Employee" Target="Aplicacion.DTOs.Employee.UpsertEmployeeDeductionDTO" Category="Contains" />
+    <Link Source="DTOs.Employee" Target="Aplicacion.DTOs.Employee.UpsertEmploymentContractDTO" Category="Contains" />
+    <Link Source="DTOs.Employee" Target="Aplicacion.DTOs.Employee.UpsertWorkScheduleDTO" Category="Contains" />
+    <Link Source="DTOs.Employee" Target="DTOs.Employee.Attendances" Category="Contains" />
+    <Link Source="DTOs.Employee" Target="DTOs.Employee.LeaveRequested" Category="Contains" Bounds="7421.89875768707,10394.4641970967,2.33011074615206,21.0512341061676" />
+    <Link Source="DTOs.Employee" Target="DTOs.Employee.Overtime" Category="Contains" />
+    <Link Source="DTOs.Employee.Attendances" Target="Aplicacion.DTOs.Employee.Attendances.AttendanceDTO" Category="Contains" />
+    <Link Source="DTOs.Employee.Attendances" Target="Aplicacion.DTOs.Employee.Attendances.AttendanceDTOExtensions" Category="Contains" />
+    <Link Source="DTOs.Employee.LeaveRequested" Target="Aplicacion.DTOs.Employee.LeaveRequested.CreateLeaveAttachmentDTO" Category="Contains" />
+    <Link Source="DTOs.Employee.LeaveRequested" Target="Aplicacion.DTOs.Employee.LeaveRequested.CreateLeaveRequestDTO" Category="Contains" Bounds="7535.3505859375,10108.21875,9.83740234375,28.5400390625" />
+    <Link Source="DTOs.Employee.LeaveRequested" Target="Aplicacion.DTOs.Employee.LeaveRequested.CreateLeaveRequestIncapacityDTO" Category="Contains" />
+    <Link Source="DTOs.Employee.LeaveRequested" Target="Aplicacion.DTOs.Employee.LeaveRequested.LeaveAttachmentResponseDTO" Category="Contains" />
+    <Link Source="DTOs.Employee.LeaveRequested" Target="Aplicacion.DTOs.Employee.LeaveRequested.VacationsDTO" Category="Contains" />
+    <Link Source="DTOs.Employee.Overtime" Target="Aplicacion.DTOs.Employee.Overtime.RequestOvertimeDTO" Category="Contains" />
+    <Link Source="DTOs.Holidays" Target="Aplicacion.DTOs.Holidays.UpsertHolidayDTO" Category="Contains" />
+    <Link Source="DTOs.Login" Target="Aplicacion.DTOs.Login.LoginDTO" Category="Contains" />
+    <Link Source="DTOs.Login" Target="Aplicacion.DTOs.Login.LoginResponse" Category="Contains" />
+    <Link Source="DTOs.Login" Target="Aplicacion.DTOs.Login.RefreshResponseDTO" Category="Contains" />
+    <Link Source="DTOs.Payrolls" Target="Aplicacion.DTOs.Payrolls.CreatePayrollPeriodDTO" Category="Contains" />
+    <Link Source="DTOs.Payrolls" Target="Aplicacion.DTOs.Payrolls.ExecutePayrollDTO" Category="Contains" />
+    <Link Source="DTOs.Payrolls" Target="Aplicacion.DTOs.Payrolls.UpsertPayrollCalendarDTO" Category="Contains" />
+    <Link Source="DTOs.User" Target="Aplicacion.DTOs.User.CreateAccountDTO" Category="Contains" />
+    <Link Source="DTOs.User" Target="Aplicacion.DTOs.User.UpdateAccountDTO" Category="Contains" />
+    <Link Source="DTOs.User" Target="Aplicacion.DTOs.User.UpsertPersonDTO" Category="Contains" />
+    <Link Source="DTOs.User" Target="Aplicacion.DTOs.User.UpsertRoleDTO" Category="Contains" />
+    <Link Source="DTOs.User" Target="Aplicacion.DTOs.User.UserBasicInformation" Category="Contains" />
+    <Link Source="Dominio" Target="Entidades" Category="Contains" />
+    <Link Source="Dominio" Target="Enums" Category="Contains" />
+    <Link Source="Dominio.Entidades.Account" Target="Dominio.Entidades.AccountCredential" Category="Composes" Bounds="13308.3076171875,6878.89013671875,134.99609375,31.41015625" />
+    <Link Source="Dominio.Entidades.Account" Target="Dominio.Entidades.AccountToken" Category="Composes" Bounds="13281.830078125,6884.8251953125,18.0419921875,22.765625" />
+    <Link Source="Dominio.Entidades.Account" Target="Dominio.Entidades.Company" Category="Composes" Bounds="13115.732421875,6882.23486328125,108.099609375,31.109375" />
+    <Link Source="Dominio.Entidades.Account" Target="Dominio.Entidades.Employee" Category="Composes" Bounds="12982.4150390625,6876.322265625,552.1025390625,164.953125" />
+    <Link Source="Dominio.Entidades.Account" Target="Dominio.Entidades.Person" Category="Composes" Bounds="13001.6806640625,6877.1240234375,222.123046875,36.345703125" />
+    <Link Source="Dominio.Entidades.Account" Target="Dominio.Entidades.Role" Category="Composes" Bounds="13221.482421875,6884.8251953125,44.5732421875,30.96923828125" />
+    <Link Source="Dominio.Entidades.AccountCredential" Target="Dominio.Entidades.Account" Category="Composes" Bounds="13315.849609375,6886.708984375,99.712890625,29.8037109375" />
+    <Link Source="Dominio.Entidades.AguinaldoRecord" Target="Dominio.Entidades.Employee" Category="Composes" Bounds="12982.4169921875,7000.2001953125,453.8916015625,41.3115234375" />
+    <Link Source="Dominio.Entidades.Attendance" Target="Dominio.Entidades.Employee" Category="Composes" Bounds="12863.5341796875,7000.2001953125,37.681640625,26.50927734375" />
+    <Link Source="Dominio.Entidades.Company" Target="Dominio.Entidades.Account" Category="Aggregates" Bounds="13072.0458984375,6879.39208984375,142.8544921875,37.12060546875" />
+    <Link Source="Dominio.Entidades.Company" Target="Dominio.Entidades.Department" Category="Aggregates" Bounds="13118.546875,6940.78857421875,185.8076171875,26.615234375" />
+    <Link Source="Dominio.Entidades.Company" Target="Dominio.Entidades.Employee" Category="Aggregates" Bounds="12982.2978515625,6942.5126953125,108.7578125,92.6591796875" />
+    <Link Source="Dominio.Entidades.Company" Target="Dominio.Entidades.Holiday" Category="Aggregates" Bounds="13118.74609375,6940.2275390625,64.2998046875,26.568359375" />
+    <Link Source="Dominio.Entidades.Company" Target="Dominio.Entidades.JobPosition" Category="Aggregates" Bounds="13033.8212890625,6942.5126953125,27.966796875,26.27197265625" />
+    <Link Source="Dominio.Entidades.Company" Target="Dominio.Entidades.PayrollCalendar" Category="Aggregates" Bounds="12138.515625,6942.38525390625,890.896484375,30.2822265625" />
+    <Link Source="Dominio.Entidades.DeductionType" Target="Dominio.Entidades.EmployeeDeduction" Category="Aggregates" Bounds="13660.615234375,6942.5126953125,6.8232421875,26.00830078125" />
+    <Link Source="Dominio.Entidades.DeductionType" Target="Dominio.Entidades.PayslipDeduction" Category="Aggregates" Bounds="13574.5107421875,6893.48388671875,40.3896484375,23.02880859375" />
+    <Link Source="Dominio.Entidades.Department" Target="Dominio.Entidades.Company" Category="Composes" Bounds="13127.677734375,6939.97119140625,135.3916015625,34.22900390625" />
+    <Link Source="Dominio.Entidades.Department" Target="Dominio.Entidades.Employee" Category="Aggregates" Bounds="12982.3369140625,6996.39501953125,251.4384765625,40.31591796875" />
+    <Link Source="Dominio.Entidades.EarningType" Target="Dominio.Entidades.PayslipEarning" Category="Aggregates" Bounds="12836.0556640625,6887.99365234375,34.4208984375,28.51904296875" />
+    <Link Source="Dominio.Entidades.EmployeeDeduction" Target="Dominio.Entidades.DeductionType" Category="Composes" Bounds="13608.2890625,6947.03662109375,10.1884765625,27.16357421875" />
+    <Link Source="Dominio.Entidades.EmployeeDeduction" Target="Dominio.Entidades.Employee" Category="Composes" Bounds="12982.4189453125,6997.58349609375,579.8408203125,44.13623046875" />
+    <Link Source="Dominio.Entidades.EmploymentContract" Target="Dominio.Entidades.Employee" Category="Composes" Bounds="12628.9619140625,6998.90869140625,242.8203125,37.45361328125" />
+    <Link Source="Dominio.Entidades.EmploymentContract" Target="Dominio.Entidades.WorkSchedule" Category="Composes" Bounds="12576.9423828125,7000.2001953125,27.068359375,22.81298828125" />
+    <Link Source="Dominio.Entidades.Holiday" Target="Dominio.Entidades.Company" Category="Composes" Bounds="13100.9140625,6947.36962890625,41.859375,26.83056640625" />
+    <Link Source="Dominio.Entidades.JobPosition" Target="Dominio.Entidades.Company" Category="Composes" Bounds="12984.2001953125,6944.40478515625,35.6962890625,29.79541015625" />
+    <Link Source="Dominio.Entidades.JobPosition" Target="Dominio.Entidades.Employee" Category="Aggregates" Bounds="12952.8955078125,7000.2001953125,37.6806640625,26.50927734375" />
+    <Link Source="Dominio.Entidades.LeaveAttachment" Target="Dominio.Entidades.LeaveRequest" Category="Composes" Bounds="12150.66015625,7002.9892578125,27.275390625,28.8984375" />
+    <Link Source="Dominio.Entidades.LeaveRequest" Target="Dominio.Entidades.Employee" Category="Composes" Bounds="12283.3525390625,6998.74658203125,588.3427734375,42.6142578125" />
+    <Link Source="Dominio.Entidades.LeaveRequest" Target="Dominio.Entidades.LeaveAttachment" Category="Aggregates" Bounds="12200.7734375,7000.2001953125,20.8740234375,26.20947265625" />
+    <Link Source="Dominio.Entidades.LeaveRequest" Target="Dominio.Entidades.LeaveType" Category="Composes" Bounds="12274.3798828125,7000.2001953125,51.07421875,22.705078125" />
+    <Link Source="Dominio.Entidades.LeaveType" Target="Dominio.Entidades.LeaveRequest" Category="Aggregates" Bounds="12245.6708984375,7006.48095703125,45.1875,25.40673828125" />
+    <Link Source="Dominio.Entidades.OvertimeEntry" Target="Dominio.Entidades.OvertimeRequest" Category="Composes" Bounds="12382.5107421875,7008.85888671875,40.3896484375,23.02880859375" />
+    <Link Source="Dominio.Entidades.OvertimeRequest" Target="Dominio.Entidades.Employee" Category="Composes" Bounds="12445.6171875,6998.9345703125,426.0947265625,41.0634765625" />
+    <Link Source="Dominio.Entidades.OvertimeRequest" Target="Dominio.Entidades.OvertimeEntry" Category="Aggregates" Bounds="12415.2099609375,7000.2001953125,40.390625,23.02880859375" />
+    <Link Source="Dominio.Entidades.PayrollCalendar" Target="Dominio.Entidades.Company" Category="Composes" Bounds="12131.6865234375,6944.3271484375,890.220703125,29.873046875" />
+    <Link Source="Dominio.Entidades.PayrollCalendar" Target="Dominio.Entidades.PayrollPeriod" Category="Aggregates" Bounds="12056.26953125,7000.2001953125,21.7861328125,27.33154296875" />
+    <Link Source="Dominio.Entidades.PayrollPeriod" Target="Dominio.Entidades.PayrollCalendar" Category="Composes" Bounds="12009.232421875,7003.3837890625,25.25,28.50390625" />
+    <Link Source="Dominio.Entidades.PayrollPeriod" Target="Dominio.Entidades.PayrollRun" Category="Aggregates" Bounds="12068.1552734375,7057.8876953125,1615.4033203125,43.54052734375" />
+    <Link Source="Dominio.Entidades.Payslip" Target="Dominio.Entidades.Employee" Category="Composes" Bounds="12765.3212890625,6818.12744140625,227.142578125,204.76025390625" />
+    <Link Source="Dominio.Entidades.Payslip" Target="Dominio.Entidades.PayrollRun" Category="Composes" Bounds="13069.6474609375,6815.70556640625,671.408203125,264.86962890625" />
+    <Link Source="Dominio.Entidades.Payslip" Target="Dominio.Entidades.PayslipDeduction" Category="Aggregates" Bounds="13069.6474609375,6818.2529296875,427.42578125,45.5771484375" />
+    <Link Source="Dominio.Entidades.Payslip" Target="Dominio.Entidades.PayslipEarning" Category="Aggregates" Bounds="12957.6435546875,6827.1376953125,55.833984375,28.54345703125" />
+    <Link Source="Dominio.Entidades.PayslipDeduction" Target="Dominio.Entidades.DeductionType" Category="Composes" Bounds="13607.2099609375,6884.8251953125,40.390625,23.02880859375" />
+    <Link Source="Dominio.Entidades.PayslipDeduction" Target="Dominio.Entidades.Payslip" Category="Composes" Bounds="13078.5498046875,6821.18115234375,427.47265625,45.1474609375" />
+    <Link Source="Dominio.Entidades.PayslipEarning" Target="Dominio.Entidades.EarningType" Category="Composes" Bounds="12879.634765625,6884.8251953125,34.4208984375,28.51953125" />
+    <Link Source="Dominio.Entidades.PayslipEarning" Target="Dominio.Entidades.Payslip" Category="Composes" Bounds="12914.0556640625,6825.80615234375,69.669921875,33.01904296875" />
+    <Link Source="Dominio.Entidades.Role" Target="Dominio.Entidades.Account" Category="Aggregates" Bounds="13184.2099609375,6887.9892578125,38.2646484375,28.5234375" />
+    <Link Source="Dominio.Entidades.Termination" Target="Dominio.Entidades.Employee" Category="Composes" Bounds="12760.505859375,7000.2001953125,112.427734375,30.166015625" />
+    <Link Source="Dominio.Entidades.WorkSchedule" Target="Dominio.Entidades.EmploymentContract" Category="Aggregates" Bounds="12537.4912109375,7008.11962890625,32.8603515625,23.76806640625" />
+    <Link Source="Endpoints" Target="ApiBackend.Endpoints.AccountEndpoints" Category="Contains" />
+    <Link Source="Endpoints" Target="ApiBackend.Endpoints.AttendanceEndpoints" Category="Contains" />
+    <Link Source="Endpoints" Target="ApiBackend.Endpoints.AuthEndpoints" Category="Contains" />
+    <Link Source="Endpoints" Target="ApiBackend.Endpoints.CompanyEndpoints" Category="Contains" />
+    <Link Source="Endpoints" Target="ApiBackend.Endpoints.DeductionTypeEndpoints" Category="Contains" />
+    <Link Source="Endpoints" Target="ApiBackend.Endpoints.DepartmentEndpoints" Category="Contains" />
+    <Link Source="Endpoints" Target="ApiBackend.Endpoints.EarningTypeEndpoints" Category="Contains" />
+    <Link Source="Endpoints" Target="ApiBackend.Endpoints.EmployeeDeductionEndpoints" Category="Contains" />
+    <Link Source="Endpoints" Target="ApiBackend.Endpoints.EmployeeEndpoints" Category="Contains" />
+    <Link Source="Endpoints" Target="ApiBackend.Endpoints.EmploymentContractEndpoints" Category="Contains" />
+    <Link Source="Endpoints" Target="ApiBackend.Endpoints.HealthEndpoints" Category="Contains" />
+    <Link Source="Endpoints" Target="ApiBackend.Endpoints.HolidayEndpoints" Category="Contains" />
+    <Link Source="Endpoints" Target="ApiBackend.Endpoints.JobPositionEndpoints" Category="Contains" />
+    <Link Source="Endpoints" Target="ApiBackend.Endpoints.LeaveRequestEndpoints" Category="Contains" />
+    <Link Source="Endpoints" Target="ApiBackend.Endpoints.LeaveTypeEndpoints" Category="Contains" />
+    <Link Source="Endpoints" Target="ApiBackend.Endpoints.OvertimeEndpoints" Category="Contains" />
+    <Link Source="Endpoints" Target="ApiBackend.Endpoints.PayrollCalendarEndpoints" Category="Contains" />
+    <Link Source="Endpoints" Target="ApiBackend.Endpoints.PayrollPeriodEndpoints" Category="Contains" />
+    <Link Source="Endpoints" Target="ApiBackend.Endpoints.PayrollRunEndpoints" Category="Contains" />
+    <Link Source="Endpoints" Target="ApiBackend.Endpoints.PayslipEndpoints" Category="Contains" />
+    <Link Source="Endpoints" Target="ApiBackend.Endpoints.PersonEndpoints" Category="Contains" />
+    <Link Source="Endpoints" Target="ApiBackend.Endpoints.RoleEndpoints" Category="Contains" />
+    <Link Source="Endpoints" Target="ApiBackend.Endpoints.WorkScheduleEndpoints" Category="Contains" />
+    <Link Source="Entidades" Target="DTOs" Bounds="1887.52001953125,898.968139648438,638.586669921875,36.4152221679688" />
+    <Link Source="Entidades" Target="Dominio.Entidades.Account" Category="Contains" />
+    <Link Source="Entidades" Target="Dominio.Entidades.AccountCredential" Category="Contains" />
+    <Link Source="Entidades" Target="Dominio.Entidades.AccountToken" Category="Contains" />
+    <Link Source="Entidades" Target="Dominio.Entidades.AguinaldoRecord" Category="Contains" />
+    <Link Source="Entidades" Target="Dominio.Entidades.Attendance" Category="Contains" />
+    <Link Source="Entidades" Target="Dominio.Entidades.Company" Category="Contains" />
+    <Link Source="Entidades" Target="Dominio.Entidades.DeductionType" Category="Contains" />
+    <Link Source="Entidades" Target="Dominio.Entidades.Department" Category="Contains" />
+    <Link Source="Entidades" Target="Dominio.Entidades.EarningType" Category="Contains" />
+    <Link Source="Entidades" Target="Dominio.Entidades.Employee" Category="Contains" />
+    <Link Source="Entidades" Target="Dominio.Entidades.EmployeeDeduction" Category="Contains" />
+    <Link Source="Entidades" Target="Dominio.Entidades.EmploymentContract" Category="Contains" />
+    <Link Source="Entidades" Target="Dominio.Entidades.Holiday" Category="Contains" />
+    <Link Source="Entidades" Target="Dominio.Entidades.JobPosition" Category="Contains" />
+    <Link Source="Entidades" Target="Dominio.Entidades.LeaveAttachment" Category="Contains" />
+    <Link Source="Entidades" Target="Dominio.Entidades.LeaveRequest" Category="Contains" />
+    <Link Source="Entidades" Target="Dominio.Entidades.LeaveType" Category="Contains" />
+    <Link Source="Entidades" Target="Dominio.Entidades.OvertimeEntry" Category="Contains" />
+    <Link Source="Entidades" Target="Dominio.Entidades.OvertimeRequest" Category="Contains" />
+    <Link Source="Entidades" Target="Dominio.Entidades.PayrollCalendar" Category="Contains" />
+    <Link Source="Entidades" Target="Dominio.Entidades.PayrollPeriod" Category="Contains" />
+    <Link Source="Entidades" Target="Dominio.Entidades.PayrollRun" Category="Contains" />
+    <Link Source="Entidades" Target="Dominio.Entidades.Payslip" Category="Contains" />
+    <Link Source="Entidades" Target="Dominio.Entidades.PayslipDeduction" Category="Contains" />
+    <Link Source="Entidades" Target="Dominio.Entidades.PayslipEarning" Category="Contains" />
+    <Link Source="Entidades" Target="Dominio.Entidades.Person" Category="Contains" />
+    <Link Source="Entidades" Target="Dominio.Entidades.Role" Category="Contains" />
+    <Link Source="Entidades" Target="Dominio.Entidades.Termination" Category="Contains" />
+    <Link Source="Entidades" Target="Dominio.Entidades.WorkSchedule" Category="Contains" />
+    <Link Source="Enums" Target="Dominio.Enums.EntitiesStatus" Category="Contains" />
+    <Link Source="Enums" Target="Dominio.Enums.OvertimeRateType" Category="Contains" />
+    <Link Source="Extensions" Target="Infrastructura.Extensions.ClaimExtensions" Category="Contains" />
+    <Link Source="Infrastructura" Target="Contexto" Category="Contains" />
+    <Link Source="Infrastructura" Target="Dominio" Bounds="12955.790749787,6691.19507977627,5.21669958123675,21.2593072009831" IsCircularLink="True" />
+    <Link Source="Infrastructura" Target="Extensions" Category="Contains" />
+    <Link Source="Infrastructura" Target="Security" Category="Contains" />
+    <Link Source="Infrastructura" Target="TransportistAPI.Infrastructure.Security" Category="Contains" />
+    <Link Source="Security" Target="Infrastructura.Security.Encript" Category="Contains" />
+    <Link Source="Seeds" Target="Aplicacion.Seeds.DemoDataSeedUseCase" Category="Contains" />
+    <Link Source="Seeds" Target="Aplicacion.Seeds.SystemSeedUseCase" Category="Contains" />
+    <Link Source="Services" Target="Aplicacion.Services.AuthService" Category="Contains" />
+    <Link Source="Services" Target="Aplicacion.Services.TimeZoneConverterService" Category="Contains" />
+    <Link Source="Services" Target="Aplicacion.Services.ValidationService" Category="Contains" />
+    <Link Source="TransportistAPI.Infrastructure.Security" Target="TransportistAPI.Infrastructure.Security.JwtService" Category="Contains" />
+    <Link Source="UseCases" Target="Aplicacion.UseCases.AccountUseCase" Category="Contains" />
+    <Link Source="UseCases" Target="Aplicacion.UseCases.AttendanceUseCase" Category="Contains" />
+    <Link Source="UseCases" Target="Aplicacion.UseCases.CompanyUseCase" Category="Contains" />
+    <Link Source="UseCases" Target="Aplicacion.UseCases.DeductionTypeUseCase" Category="Contains" />
+    <Link Source="UseCases" Target="Aplicacion.UseCases.DepartmentUseCase" Category="Contains" />
+    <Link Source="UseCases" Target="Aplicacion.UseCases.EarningTypeUseCase" Category="Contains" />
+    <Link Source="UseCases" Target="Aplicacion.UseCases.EmployeeDeductionUseCase" Category="Contains" />
+    <Link Source="UseCases" Target="Aplicacion.UseCases.EmployeeUseCase" Category="Contains" />
+    <Link Source="UseCases" Target="Aplicacion.UseCases.EmploymentContractUseCase" Category="Contains" />
+    <Link Source="UseCases" Target="Aplicacion.UseCases.HolidayUseCase" Category="Contains" />
+    <Link Source="UseCases" Target="Aplicacion.UseCases.JobPositionUseCase" Category="Contains" />
+    <Link Source="UseCases" Target="Aplicacion.UseCases.LeaveRequestUseCase" Category="Contains" />
+    <Link Source="UseCases" Target="Aplicacion.UseCases.LeaveTypeUseCase" Category="Contains" />
+    <Link Source="UseCases" Target="Aplicacion.UseCases.OvertimeUseCase" Category="Contains" />
+    <Link Source="UseCases" Target="Aplicacion.UseCases.PayrollCalendarUseCase" Category="Contains" />
+    <Link Source="UseCases" Target="Aplicacion.UseCases.PayrollPeriodUseCase" Category="Contains" />
+    <Link Source="UseCases" Target="Aplicacion.UseCases.PayrollUseCase" Category="Contains" />
+    <Link Source="UseCases" Target="Aplicacion.UseCases.PayslipUseCase" Category="Contains" />
+    <Link Source="UseCases" Target="Aplicacion.UseCases.PersonUseCase" Category="Contains" />
+    <Link Source="UseCases" Target="Aplicacion.UseCases.RoleUseCase" Category="Contains" />
+    <Link Source="UseCases" Target="Aplicacion.UseCases.WorkScheduleUseCase" Category="Contains" />
+    <Link Source="Utils.OpenApi" Target="ApiBackend.Utils.OpenApi.BearerSecuritySchemeTransformer" Category="Contains" />
+    <Link Source="Utils.OpenApi" Target="ApiBackend.Utils.OpenApi.RequireAuthOperationTransformer" Category="Contains" />
   </Links>
   <Categories>
+    <Category Id="Aggregates" Background="#FFFFA500" />
+    <Category Id="CodeSchema_Class" Label="Clase" BasedOn="CodeSchema_Type" CanBeDataDriven="True" DefaultAction="Node:Both:CodeSchema_Member" Icon="CodeSchema_Class" NavigationActionLabel="Clases" />
+    <Category Id="CodeSchema_Namespace" Label="Espacio de nombres" CanBeDataDriven="True" DefaultAction="Node:Both:CodeSchema_Type" Icon="CodeSchema_Namespace" NavigationActionLabel="Espacios de nombres" />
+    <Category Id="CodeSchema_Type" Label="Tipo" CanBeDataDriven="True" DefaultAction="Node:Both:CodeSchema_Member" Icon="CodeSchema_Class" NavigationActionLabel="Tipos" />
+    <Category Id="Composes" Background="#FF008000" />
+    <Category Id="Contains" Label="Contiene" Description="Indica si el origen del vínculo contiene el objeto de destino." CanBeDataDriven="False" CanLinkedNodesBeDataDriven="True" IncomingActionLabel="Contenido por" IsContainment="True" OutgoingActionLabel="Contiene" />
+    <Category Id="Uses" Background="#FF000000" />
   </Categories>
+  <Properties>
+    <Property Id="Background" Label="Fondo" Description="Color de fondo" DataType="System.Windows.Media.Brush" />
+    <Property Id="Bounds" DataType="System.Windows.Rect" />
+    <Property Id="ButterflyMode" DataType="System.Boolean" />
+    <Property Id="CanBeDataDriven" Label="CanBeDataDriven" Description="CanBeDataDriven" DataType="System.Boolean" />
+    <Property Id="CanLinkedNodesBeDataDriven" Label="CanLinkedNodesBeDataDriven" Description="CanLinkedNodesBeDataDriven" DataType="System.Boolean" />
+    <Property Id="DefaultAction" Label="DefaultAction" Description="DefaultAction" DataType="System.String" />
+    <Property Id="ErrorMessage" Label="Error" Description="Error" DataType="System.String" />
+    <Property Id="Expression" DataType="System.String" />
+    <Property Id="Group" Label="Grupo" Description="Muestra el nodo como grupo" DataType="Microsoft.VisualStudio.GraphModel.GraphGroupStyle" />
+    <Property Id="GroupLabel" DataType="System.String" />
+    <Property Id="Hub" Label="Central" Description="El nodo está entre el primer 10% de nodos fuertemente conectados" DataType="System.Int32" />
+    <Property Id="Icon" Label="Icono" Description="Icono" DataType="System.String" />
+    <Property Id="IncomingActionLabel" Label="IncomingActionLabel" Description="IncomingActionLabel" DataType="System.String" />
+    <Property Id="IsCircularLink" Label="Vínculo circular" Description="El vínculo conecta parte de un componente fuertemente acoplado" DataType="System.Boolean" />
+    <Property Id="IsContainment" DataType="System.Boolean" />
+    <Property Id="IsEnabled" DataType="System.Boolean" />
+    <Property Id="IsHubContainer" Label="Contenedor de central" Description="Este grupo contiene un nodo marcado con la propiedad IsHub." DataType="System.Boolean" />
+    <Property Id="IsStronglyConnected" Label="Referencias circulares" Description="El nodo forma parte de un componente fuertemente acoplado." DataType="System.Boolean" />
+    <Property Id="IsUnreferenced" Label="No referenciado" Description="El nodo no tiene vínculos que apunten a él desde otros nodos del gráfico." DataType="System.Boolean" />
+    <Property Id="Label" Label="Etiqueta" Description="Etiqueta Displayable de un objeto Annotatable." DataType="System.String" />
+    <Property Id="Layout" DataType="System.String" />
+    <Property Id="LayoutSettings" DataType="Microsoft.VisualStudio.Diagrams.View.GroupLayoutStyle" />
+    <Property Id="NavigationActionLabel" Label="NavigationActionLabel" Description="NavigationActionLabel" DataType="System.String" />
+    <Property Id="NeighborhoodCenter" DataType="System.Boolean" />
+    <Property Id="NeighborhoodDistance" DataType="System.Int32" />
+    <Property Id="OutgoingActionLabel" Label="OutgoingActionLabel" Description="OutgoingActionLabel" DataType="System.String" />
+    <Property Id="TargetType" DataType="System.Type" />
+    <Property Id="Value" DataType="System.String" />
+    <Property Id="ValueLabel" DataType="System.String" />
+  </Properties>
+  <Styles>
+    <Style TargetType="Link" GroupLabel="Inherits" ValueLabel="True">
+      <Condition Expression="HasCategory('Inherits')" />
+      <Setter Property="StrokeThickness" Value="2" />
+      <Setter Property="Stroke" Value="#FF000000" />
+    </Style>
+    <Style TargetType="Link" GroupLabel="Implements" ValueLabel="True">
+      <Condition Expression="HasCategory('Implements')" />
+      <Setter Property="Stroke" Value="#FF000000" />
+      <Setter Property="StrokeThickness" Value="2" />
+      <Setter Property="StrokeDashArray" Value="4,2" />
+    </Style>
+    <Style TargetType="Link" GroupLabel="Composes" ValueLabel="True">
+      <Condition Expression="HasCategory('Composes')" />
+      <Setter Property="Stroke" Value="#FFFFA500" />
+      <Setter Property="StrokeThickness" Value="1" />
+    </Style>
+    <Style TargetType="Link" GroupLabel="Aggregates" ValueLabel="True">
+      <Condition Expression="HasCategory('Aggregates')" />
+      <Setter Property="Stroke" Value="#FFFFA500" />
+      <Setter Property="StrokeThickness" Value="1" />
+      <Setter Property="StrokeDashArray" Value="2,4" />
+    </Style>
+    <Style TargetType="Link" GroupLabel="Uses" ValueLabel="True">
+      <Condition Expression="HasCategory('Uses')" />
+      <Setter Property="Stroke" Value="#FF000000" />
+      <Setter Property="StrokeThickness" Value="1" />
+      <Setter Property="StrokeDashArray" Value="1,2" />
+    </Style>
+    <Style TargetType="Node" GroupLabel="Center" ValueLabel="True">
+      <Condition Expression="HasValue('NeighborhoodCenter')" />
+      <Setter Property="Stroke" Value="#C0A0B862" />
+      <Setter Property="StrokeThickness" Value="4" />
+    </Style>
+  </Styles>
+  <Paths>
+    <Path Id="VsSolution" Value="E:\U\Graduacion\TFG-Pago-de-Planilla\TFG" />
+  </Paths>
 </DirectedGraph>

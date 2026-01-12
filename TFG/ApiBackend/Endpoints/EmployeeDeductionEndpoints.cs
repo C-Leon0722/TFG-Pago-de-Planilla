@@ -3,6 +3,8 @@ using Aplicacion.UseCases;
 using Dominio.Entidades;
 using System.Security.Claims;
 
+namespace ApiBackend.Endpoints;
+
 public static class EmployeeDeductionEndpoints
 {
     public static void MapEmployeeDeductionEndpoints(this IEndpointRouteBuilder routes)
