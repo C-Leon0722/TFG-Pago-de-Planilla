@@ -13,14 +13,12 @@ namespace ApiBackend.Endpoints
             var group = routes.MapGroup("/api/terminations")
                               .WithTags(nameof(Termination));
 
-            // Crear terminación (RRHH)
             group.MapPost("/", async ( CreateTerminationDTO dto, TerminationUseCase app) =>
             {
                 var result = await app.TerminateEmployee(dto);
                 return Results.Created($"/api/terminations/{result.Uuid}", result);
             });
 
-            // Obtener liquidación por empleado
             group.MapGet("/employee/{employeeUuid:guid}", async ( Guid employeeUuid, TerminationUseCase app) =>
             {
                 var result = await app.GetByEmployee(employeeUuid);

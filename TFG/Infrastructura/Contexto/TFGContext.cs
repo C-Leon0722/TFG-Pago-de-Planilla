@@ -507,9 +507,6 @@ public partial class TFGContext : DbContext
             entity.Property(e => e.Uuid).ValueGeneratedNever();
             entity.Property(e => e.DeletedBy).HasMaxLength(100);
             entity.Property(e => e.HoursRequested).HasColumnType("decimal(6, 2)");
-            entity.Property(e => e.RateType)
-                .IsRequired()
-                .HasMaxLength(20);
             entity.Property(e => e.Status)
                 .IsRequired()
                 .HasMaxLength(20);

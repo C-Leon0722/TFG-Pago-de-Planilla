@@ -16,8 +16,6 @@ public partial class OvertimeRequest
 
     public decimal HoursRequested { get; set; }
 
-    public string RateType { get; set; }
-
     public string Status { get; set; }
 
     public DateTime CreatedAt { get; set; }

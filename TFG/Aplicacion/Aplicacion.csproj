@@ -11,9 +11,4 @@
     <ProjectReference Include="..\Infrastructura\Infrastructura.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Folder Include="Extensions\" />
-    <Folder Include="Interfaces\" />
-  </ItemGroup>
-
 </Project>

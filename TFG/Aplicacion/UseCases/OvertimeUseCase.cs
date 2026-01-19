@@ -40,7 +40,6 @@ namespace Aplicacion.UseCases
                 EmployeeUuid = employeeUuid,
                 RequestDate = workDate,
                 HoursRequested = hoursRequested,
-                RateType = rateType,
                 Status = EntitiesStatus.Pending,
                 CreatedAt = DateTime.UtcNow
             };
@@ -103,7 +102,6 @@ namespace Aplicacion.UseCases
                 OvertimeRequestUuid = request.Uuid,
                 WorkDate = request.RequestDate,
                 HoursApproved = hoursApproved,
-                RateType = request.RateType
             };
 
             _db.OvertimeEntries.Add(entry);
