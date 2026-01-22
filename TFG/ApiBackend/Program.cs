@@ -1,8 +1,10 @@
 ﻿using ApiBackend.Endpoints;
 using ApiBackend.Utils.OpenApi;
+using Aplicacion.Pruebas;
 using Aplicacion.Services;
 using Aplicacion.UseCases;
 using Infrastructura.Contexto;
+using Infrastructura.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.EntityFrameworkCore;
@@ -16,7 +18,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
-using TransportistAPI.Infrastructure.Security;
+
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -274,6 +276,11 @@ builder.Services.AddScoped<EmployeeUseCase>();
 builder.Services.AddScoped<LeaveRequestUseCase>();
 builder.Services.AddScoped<LeaveTypeUseCase>();
 builder.Services.AddScoped<OvertimeUseCase>();
+builder.Services.AddScoped<AguinaldoUseCase>();
+builder.Services.AddScoped<EarningTypeUseCase>();
+builder.Services.AddScoped<SystemSeedUseCase>();
+builder.Services.AddScoped<DemoDataSeedUseCase>();
+
 
 
 

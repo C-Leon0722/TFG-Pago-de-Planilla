@@ -29,7 +29,7 @@ namespace ApiBackend.Endpoints
 
             group.MapPost("/", async ( UpsertEmploymentContractDTO dto, ClaimsPrincipal principal, EmploymentContractUseCase app) =>
             {
-                var result = await app.Create(dto, principal);
+                var result = await app.Create(dto);
                 return Results.Created(
                     $"/api/employment-contracts/{result.Uuid}",
                     result);
