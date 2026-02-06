@@ -1,9 +1,10 @@
 <Solution>
   <Folder Name="/Elementos de la solución/">
-    <File Path="Graph1.dgml" />
+    <File Path="Aplicacion/ClassDiagram1.cd" />
   </Folder>
   <Project Path="ApiBackend/ApiBackend.csproj" />
   <Project Path="Aplicacion/Aplicacion.csproj" />
   <Project Path="Dominio/Dominio.csproj" />
+  <Project Path="FrontendTFG/FrontendTFG.csproj" Id="59db8542-3ec0-44db-a8bc-e3afa34fbda2" />
   <Project Path="Infrastructura/Infrastructura.csproj" />
 </Solution>

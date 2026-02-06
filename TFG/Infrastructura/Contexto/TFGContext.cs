@@ -10,7 +10,10 @@ public partial class TFGContext : DbContext
     public TFGContext(DbContextOptions<TFGContext> options)
         : base(options)
     {
+        this.AsDgml();
     }
+
+   
 
     public virtual DbSet<Account> Accounts { get; set; }
 

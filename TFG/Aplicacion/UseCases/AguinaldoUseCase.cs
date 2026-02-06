@@ -20,7 +20,6 @@ public sealed class AguinaldoUseCase
         if (req.CompanyUuid == Guid.Empty) throw new ArgumentException("CompanyUuid requerido");
         if (req.Year < 1900 || req.Year > 3000) throw new ArgumentException("Year inválido");
 
-        // Rango: 1 Dic (año-1) -> 30 Nov (año)
         var periodStart = new DateOnly(req.Year - 1, 12, 1);
         var periodEnd = new DateOnly(req.Year, 11, 30);
 

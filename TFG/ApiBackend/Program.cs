@@ -263,26 +263,34 @@ builder.Services.AddEndpointsApiExplorer();
 
 #region Services DI
 
-builder.Services.AddScoped<AuthService>(); 
-builder.Services.AddScoped<CompanyUseCase>();
-builder.Services.AddScoped<ValidationService>();
-builder.Services.AddScoped<JwtService>();
 builder.Services.AddScoped<AccountUseCase>();
-builder.Services.AddScoped<PersonUseCase>();
-builder.Services.AddScoped<RoleUseCase>();
-builder.Services.AddScoped<JobPositionUseCase>();
+builder.Services.AddScoped<AguinaldoUseCase>();
+builder.Services.AddScoped<AttendanceUseCase>();
+builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<CompanyUseCase>();
+builder.Services.AddScoped<DeductionTypeUseCase>();
+builder.Services.AddScoped<DemoDataSeedUseCase>();
 builder.Services.AddScoped<DepartmentUseCase>();
+builder.Services.AddScoped<EarningTypeUseCase>();
+builder.Services.AddScoped<EmployeeDeductionUseCase>();
+builder.Services.AddScoped<EmploymentContractUseCase>();
 builder.Services.AddScoped<EmployeeUseCase>();
+builder.Services.AddScoped<HolidayUseCase>();
+builder.Services.AddScoped<JobPositionUseCase>();
+builder.Services.AddScoped<JwtService>();
 builder.Services.AddScoped<LeaveRequestUseCase>();
 builder.Services.AddScoped<LeaveTypeUseCase>();
 builder.Services.AddScoped<OvertimeUseCase>();
-builder.Services.AddScoped<AguinaldoUseCase>();
-builder.Services.AddScoped<EarningTypeUseCase>();
+builder.Services.AddScoped<PayrollUseCase>();
+builder.Services.AddScoped<PayrollCalendarUseCase>();
+builder.Services.AddScoped<PayrollPeriodUseCase>();
+builder.Services.AddScoped<PersonUseCase>();
+builder.Services.AddScoped<PayslipUseCase>();
+builder.Services.AddScoped<RoleUseCase>();
+builder.Services.AddScoped<TerminationUseCase>();
 builder.Services.AddScoped<SystemSeedUseCase>();
-builder.Services.AddScoped<DemoDataSeedUseCase>();
-
-
-
+builder.Services.AddScoped<ValidationService>();
+builder.Services.AddScoped<WorkScheduleUseCase>();
 
 #endregion
 
@@ -365,25 +373,32 @@ else
 
 #region === Endpoints ===
 
-app.MapHealthEndpoints();
+app.MapAccountEndpoints();       
+app.MapAguinaldoEndpoints();      
+app.MapAttendanceEndpoints();      
+app.MapAuthEndpoints();         
+app.MapCompanyEndpoints();         
+app.MapDeductionTypeEndpoints();     
+app.MapDepartmentEndpoints();   
+app.MapEarningTypeEndpoints();  
+app.MapEmployeeDeductionEndpoints(); 
+app.MapEmployeeEndpoints();     
+app.MapEmploymentContractEndpoints();
+app.MapHealthEndpoints();           
+app.MapHolidayEndpoints();      
+app.MapJobPositionEndpoints();    
+app.MapLeaveRequestEndpoints();      
+app.MapLeaveTypeEndpoints(); 
+app.MapOvertimeEndpoints();      
+app.MapPayrollCalendarEndpoints();  
+app.MapPayrollRunEndpoints();      
+app.MapPayrollPeriodEndpoints();   
+app.MapPayslipEndpoints();        
+app.MapPersonEndpoints();          
+app.MapRoleEndpoints();            
+app.MapTerminationEndpoints();  
+app.MapWorkScheduleEndpoints();
 
-app.MapAuthEndpoints();
-
-app.MapPersonEndpoints();
-
-app.MapCompanyEndpoints();
-
-app.MapRoleEndpoints();
-
-app.MapJobPositionEndpoints();
-
-app.MapDepartmentEndpoints();
-
-app.MapEmployeeEndpoints();
-
-app.MapLeaveRequestEndpoints();
-
-app.MapLeaveTypeEndpoints();
 
 #endregion
 
