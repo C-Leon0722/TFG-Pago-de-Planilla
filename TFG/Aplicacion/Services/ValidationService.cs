@@ -13,7 +13,7 @@ namespace Aplicacion.Services
             _db = db;
         }
 
-        public bool IsValidEmail(string email)
+        public static bool IsValidEmail(string email)
         {
             try
             {

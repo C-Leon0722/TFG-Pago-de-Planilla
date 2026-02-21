@@ -44,10 +44,10 @@ namespace Aplicacion.UseCases
                 Frequency = dto.Frequency,
                 CutoffDay = dto.CutoffDay,
                 PayDay = dto.PayDay,
-                AguinaldoStartMonth = dto.AguinaldoStartMonth,
-                AguinaldoStartDay = dto.AguinaldoStartDay,
-                AguinaldoEndMonth = dto.AguinaldoEndMonth,
-                AguinaldoEndDay = dto.AguinaldoEndDay,
+                BonusStartMonth = dto.BonusStartMonth,
+                BonusStartDay = dto.BonusStartDay,
+                BonusEndMonth = dto.BonusEndMonth,
+                BonusEndDay = dto.BonusEndDay,
                 CreatedAt = DateTime.UtcNow
             };
 
@@ -66,10 +66,10 @@ namespace Aplicacion.UseCases
                     .SetProperty(p => p.Frequency, dto.Frequency)
                     .SetProperty(p => p.CutoffDay, dto.CutoffDay)
                     .SetProperty(p => p.PayDay, dto.PayDay)
-                    .SetProperty(p => p.AguinaldoStartMonth, dto.AguinaldoStartMonth)
-                    .SetProperty(p => p.AguinaldoStartDay, dto.AguinaldoStartDay)
-                    .SetProperty(p => p.AguinaldoEndMonth, dto.AguinaldoEndMonth)
-                    .SetProperty(p => p.AguinaldoEndDay, dto.AguinaldoEndDay)
+                    .SetProperty(p => p.BonusStartMonth, dto.BonusStartMonth)
+                    .SetProperty(p => p.BonusStartDay, dto.BonusStartDay)
+                    .SetProperty(p => p.BonusEndMonth, dto.BonusEndMonth)
+                    .SetProperty(p => p.BonusEndDay, dto.BonusEndDay)
                     .SetProperty(p => p.UpdatedAt, DateTime.UtcNow)
                 );
 

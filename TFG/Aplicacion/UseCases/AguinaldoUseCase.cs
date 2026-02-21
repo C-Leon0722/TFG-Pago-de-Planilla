@@ -5,16 +5,16 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Aplicacion.UseCases;
 
-public sealed class AguinaldoUseCase
+public sealed class BonusUseCase
 {
     private readonly TFGContext _db;
 
-    public AguinaldoUseCase(TFGContext db)
+    public BonusUseCase(TFGContext db)
     {
         _db = db;
     }
 
-    public async Task<List<AguinaldoRecordResponse>> CalculateAsync(CalculateAguinaldoRequest req)
+    public async Task<List<BonusRecordResponse>> CalculateAsync(CalculateBonusRequest req)
     {
         if (req is null) throw new ArgumentException("Payload requerido");
         if (req.CompanyUuid == Guid.Empty) throw new ArgumentException("CompanyUuid requerido");
@@ -35,7 +35,7 @@ public sealed class AguinaldoUseCase
             .ToListAsync();
 
         if (employeeUuids.Count == 0)
-            return new List<AguinaldoRecordResponse>();
+            return new List<BonusRecordResponse>();
 
         // Con DateOnly -> DateTime para filtrar por CreatedAt del Payslip
         var startDt = periodStart.ToDateTime(TimeOnly.MinValue);
@@ -57,20 +57,20 @@ public sealed class AguinaldoUseCase
         var baseMap = baseByEmployee.ToDictionary(x => x.EmployeeUuid, x => x.Base);
 
         // Records existentes del año
-        var existing = await _db.AguinaldoRecords
+        var existing = await _db.BonusRecords
             .Where(a => employeeUuids.Contains(a.EmployeeUuid) && a.Year == req.Year)
             .ToListAsync();
 
         var existingMap = existing.ToDictionary(x => x.EmployeeUuid, x => x);
 
-        var results = new List<AguinaldoRecordResponse>(employeeUuids.Count);
+        var results = new List<BonusRecordResponse>(employeeUuids.Count);
 
         foreach (var empUuid in employeeUuids)
         {
             baseMap.TryGetValue(empUuid, out var baseAmount);
             if (baseAmount < 0) baseAmount = 0;
 
-            var aguinaldoAmount = decimal.Round(baseAmount / 12m, 2, MidpointRounding.AwayFromZero);
+            var bonusAmount = decimal.Round(baseAmount / 12m, 2, MidpointRounding.AwayFromZero);
 
             if (existingMap.TryGetValue(empUuid, out var record))
             {
@@ -85,13 +85,13 @@ public sealed class AguinaldoUseCase
                 record.PeriodStart = periodStart;
                 record.PeriodEnd = periodEnd;
                 record.BaseAmount = baseAmount;
-                record.AguinaldoAmount = aguinaldoAmount;
+                record.BonusAmount = bonusAmount;
 
                 results.Add(ToResponse(record));
             }
             else
             {
-                var newRecord = new AguinaldoRecord
+                var newRecord = new BonusRecord
                 {
                     Uuid = Guid.CreateVersion7(),
                     EmployeeUuid = empUuid,
@@ -99,11 +99,11 @@ public sealed class AguinaldoUseCase
                     PeriodStart = periodStart,
                     PeriodEnd = periodEnd,
                     BaseAmount = baseAmount,
-                    AguinaldoAmount = aguinaldoAmount,
+                    BonusAmount = bonusAmount,
                     PaidAt = null
                 };
 
-                _db.AguinaldoRecords.Add(newRecord);
+                _db.BonusRecords.Add(newRecord);
                 results.Add(ToResponse(newRecord));
             }
         }
@@ -112,13 +112,13 @@ public sealed class AguinaldoUseCase
         return results;
     }
 
-    public async Task<List<AguinaldoRecordResponse>> ListAsync(Guid companyUuid, int year)
+    public async Task<List<BonusRecordResponse>> ListAsync(Guid companyUuid, int year)
     {
         if (companyUuid == Guid.Empty) throw new ArgumentException("CompanyUuid requerido");
         if (year < 1900 || year > 3000) throw new ArgumentException("Year inválido");
 
-        // Filtrar por empresa vía join con Employee (porque AguinaldoRecord no tiene CompanyUuid)
-        var records = await _db.AguinaldoRecords
+        // Filtrar por empresa vía join con Employee (porque BonusRecord no tiene CompanyUuid)
+        var records = await _db.BonusRecords
             .AsNoTracking()
             .Where(a => a.Year == year)
             .Join(_db.Employees.AsNoTracking().Where(e => e.CompanyUuid == companyUuid && e.DeletedAt == null),
@@ -131,14 +131,14 @@ public sealed class AguinaldoUseCase
         return records.Select(ToResponse).ToList();
     }
 
-    public async Task MarkAsPaidAsync(Guid aguinaldoRecordUuid, DateOnly paidAt)
+    public async Task MarkAsPaidAsync(Guid bonusRecordUuid, DateOnly paidAt)
     {
-        if (aguinaldoRecordUuid == Guid.Empty) throw new ArgumentException("Uuid requerido");
+        if (bonusRecordUuid == Guid.Empty) throw new ArgumentException("Uuid requerido");
 
-        var rec = await _db.AguinaldoRecords
-            .SingleOrDefaultAsync(x => x.Uuid == aguinaldoRecordUuid);
+        var rec = await _db.BonusRecords
+            .SingleOrDefaultAsync(x => x.Uuid == bonusRecordUuid);
 
-        if (rec is null) throw new KeyNotFoundException("AguinaldoRecord no encontrado");
+        if (rec is null) throw new KeyNotFoundException("BonusRecord no encontrado");
 
         if (rec.PaidAt is not null)
             return; // idempotente
@@ -147,7 +147,7 @@ public sealed class AguinaldoUseCase
         await _db.SaveChangesAsync();
     }
 
-    private static AguinaldoRecordResponse ToResponse(AguinaldoRecord a) => new()
+    private static BonusRecordResponse ToResponse(BonusRecord a) => new()
     {
         Uuid = a.Uuid,
         EmployeeUuid = a.EmployeeUuid,
@@ -155,7 +155,7 @@ public sealed class AguinaldoUseCase
         PeriodStart = a.PeriodStart,
         PeriodEnd = a.PeriodEnd,
         BaseAmount = a.BaseAmount,
-        AguinaldoAmount = a.AguinaldoAmount,
+        BonusAmount = a.BonusAmount,
         PaidAt = a.PaidAt
     };
 }

@@ -6,7 +6,7 @@ using System.Text.Json.Serialization;
 
 namespace Dominio.Entidades;
 
-public partial class AguinaldoRecord
+public partial class BonusRecord
 {
     public Guid Uuid { get; set; }
 
@@ -20,7 +20,7 @@ public partial class AguinaldoRecord
 
     public decimal BaseAmount { get; set; }
 
-    public decimal AguinaldoAmount { get; set; }
+    public decimal BonusAmount { get; set; }
 
     public DateOnly? PaidAt { get; set; }
 

@@ -66,16 +66,16 @@ namespace Infrastructura.Security
             var argon2 = new Argon2id(Encoding.UTF8.GetBytes(passwordToVerify));
 
             argon2.Salt = saltWord;
-            argon2.DegreeOfParallelism = 5; // Number of threads
-            argon2.MemorySize = 15628;      // Amount of memory (in KiB)
-            argon2.Iterations = 5;          // Number of iterations
+            argon2.DegreeOfParallelism = 5;
+            argon2.MemorySize = 15628;  
+            argon2.Iterations = 5;      
 
-            // Encode the password
+
             byte[] passwordBytes = Encoding.UTF8.GetBytes(passwordToVerify);
             byte[] hashedPasswordBytes = Convert.FromBase64String(hashedPassword);
 
-            // Verify the password
-            byte[] actualHashedPassword = argon2.GetBytes(hashedPasswordBytes.Length); // Obtener hash con la misma longitud
+
+            byte[] actualHashedPassword = argon2.GetBytes(hashedPasswordBytes.Length); 
             bool contraseñasIguales = actualHashedPassword.SequenceEqual(hashedPasswordBytes);
 
             return contraseñasIguales;

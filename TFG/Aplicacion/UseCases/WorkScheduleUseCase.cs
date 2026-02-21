@@ -20,7 +20,6 @@ namespace Aplicacion.UseCases
             _db = db;
         }
 
-
         public async Task<List<WorkSchedule>> GetAll()
         {
             return await _db.WorkSchedules

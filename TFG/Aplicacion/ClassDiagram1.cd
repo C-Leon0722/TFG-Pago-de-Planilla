@@ -1,165 +1,246 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
-<ClassDiagram MajorVersion="1" MinorVersion="1">
+<ClassDiagram MajorVersion="1" MinorVersion="1" GroupingSetting="Access" MembersFormat="FullSignature">
   <Class Name="Aplicacion.UseCases.AccountUseCase">
-    <Position X="17.75" Y="0.5" Width="1.5" />
+    <Position X="9" Y="6.5" Width="1.5" />
     <TypeIdentifier>
       <HashCode>AAAAgEAAAAAAAAAAAAAARAAAAAAAQAAAAAAAAQIAAAA=</HashCode>
       <FileName>UseCases\AccountUseCase.cs</FileName>
     </TypeIdentifier>
+    <ShowAsAssociation>
+      <Field Name="_db" />
+    </ShowAsAssociation>
   </Class>
-  <Class Name="Aplicacion.UseCases.AguinaldoUseCase">
-    <Position X="19.5" Y="0.5" Width="1.5" />
+  <Class Name="Aplicacion.UseCases.BonusUseCase">
+    <Position X="6" Y="9.75" Width="1.5" />
     <TypeIdentifier>
       <HashCode>AAAAgAAAAAAAAAAAAAAAAAAAAAAAMAAIAAAAAACAAAA=</HashCode>
       <FileName>UseCases\AguinaldoUseCase.cs</FileName>
     </TypeIdentifier>
+    <ShowAsAssociation>
+      <Field Name="_db" />
+    </ShowAsAssociation>
   </Class>
   <Class Name="Aplicacion.UseCases.AttendanceUseCase">
-    <Position X="24.5" Y="6.25" Width="1.75" />
+    <Position X="11.75" Y="9.75" Width="1.75" />
     <TypeIdentifier>
       <HashCode>AAAAgAAAAAAABAAAAAIAAAACAAAAAAAAAACAAAAAAAA=</HashCode>
       <FileName>UseCases\AttendanceUseCase.cs</FileName>
     </TypeIdentifier>
+    <ShowAsAssociation>
+      <Field Name="_db" />
+    </ShowAsAssociation>
   </Class>
   <Class Name="Aplicacion.UseCases.CompanyUseCase">
-    <Position X="21.25" Y="0.5" Width="1.5" />
+    <Position X="15" Y="9.75" Width="1.5" />
     <TypeIdentifier>
       <HashCode>AAAAgAAAAAAAAAAAAAQAAAAAAAAAAAEAUAAEAAAAAAA=</HashCode>
       <FileName>UseCases\CompanyUseCase.cs</FileName>
     </TypeIdentifier>
+    <ShowAsAssociation>
+      <Field Name="_db" />
+    </ShowAsAssociation>
   </Class>
   <Class Name="Aplicacion.UseCases.DeductionTypeUseCase">
-    <Position X="22.25" Y="3.25" Width="2" />
+    <Position X="8.75" Y="12.25" Width="2" />
     <TypeIdentifier>
       <HashCode>AAQAgAAAAACQAAAAAAAACAAAAAEBAEAAAgAAAAAAAAA=</HashCode>
       <FileName>UseCases\DeductionTypeUseCase.cs</FileName>
     </TypeIdentifier>
+    <ShowAsAssociation>
+      <Field Name="_db" />
+    </ShowAsAssociation>
   </Class>
   <Class Name="Aplicacion.UseCases.DepartmentUseCase">
-    <Position X="15.75" Y="0.5" Width="1.75" />
+    <Position X="5.75" Y="6.75" Width="1.75" />
     <TypeIdentifier>
       <HashCode>AAAAgAAEAQAAAAABAAAAAAAAAAAAAAAAEBAAAAAAAAA=</HashCode>
       <FileName>UseCases\DepartmentUseCase.cs</FileName>
     </TypeIdentifier>
-  </Class>
-  <Class Name="Aplicacion.UseCases.EarningTypeUseCase">
-    <Position X="22.25" Y="6.5" Width="1.75" />
-    <TypeIdentifier>
-      <HashCode>AAQAgAAAAACQAAAAAAAACAAAAAEAAEAAAgAAAAAAAAA=</HashCode>
-      <FileName>UseCases\EarningTypeUseCase.cs</FileName>
-    </TypeIdentifier>
+    <ShowAsAssociation>
+      <Field Name="_db" />
+    </ShowAsAssociation>
   </Class>
   <Class Name="Aplicacion.UseCases.EmployeeDeductionUseCase">
-    <Position X="25.5" Y="0.5" Width="2.25" />
+    <Position X="11.5" Y="12.5" Width="2.25" />
     <TypeIdentifier>
       <HashCode>AAQAgAAAAACAAAAAAAAACAAAAAEAAEAAAACAAAAAAAA=</HashCode>
       <FileName>UseCases\EmployeeDeductionUseCase.cs</FileName>
     </TypeIdentifier>
+    <ShowAsAssociation>
+      <Field Name="_db" />
+    </ShowAsAssociation>
   </Class>
   <Class Name="Aplicacion.UseCases.EmployeeUseCase">
-    <Position X="27.75" Y="7.25" Width="1.5" />
+    <Position X="3" Y="9.5" Width="1.5" />
     <TypeIdentifier>
       <HashCode>AAAAgAAAAAIAAACAAAAAAEAAAAAAAAAIAAAAAAEAEAA=</HashCode>
       <FileName>UseCases\EmployeeUseCase.cs</FileName>
     </TypeIdentifier>
+    <ShowAsAssociation>
+      <Field Name="_db" />
+    </ShowAsAssociation>
   </Class>
   <Class Name="Aplicacion.UseCases.EmploymentContractUseCase">
-    <Position X="23" Y="0.5" Width="2.25" />
+    <Position X="2.5" Y="5.5" Width="2.25" />
     <TypeIdentifier>
       <HashCode>AAQAgAAAAACAAAAAAAAAAAAAAAEAAEAAAACIAAAAAAA=</HashCode>
       <FileName>UseCases\EmploymentContractUseCase.cs</FileName>
     </TypeIdentifier>
+    <ShowAsAssociation>
+      <Field Name="_db" />
+    </ShowAsAssociation>
   </Class>
   <Class Name="Aplicacion.UseCases.HolidayUseCase">
-    <Position X="13.75" Y="3.25" Width="1.5" />
+    <Position X="12" Y="6.5" Width="1.5" />
     <TypeIdentifier>
       <HashCode>AAQBgAAAAACAAAAAAAAACAAAAAEAAEAAAAAAAAAAAAA=</HashCode>
       <FileName>UseCases\HolidayUseCase.cs</FileName>
     </TypeIdentifier>
+    <ShowAsAssociation>
+      <Field Name="_db" />
+    </ShowAsAssociation>
   </Class>
   <Class Name="Aplicacion.UseCases.JobPositionUseCase">
-    <Position X="13.75" Y="0.5" Width="1.75" />
+    <Position X="5.75" Y="12.75" Width="1.75" />
     <TypeIdentifier>
       <HashCode>AAAAgAQAAAAAAAAAAAAAAQAAAAgAAAAAABAAAAAACAA=</HashCode>
       <FileName>UseCases\JobPositionUseCase.cs</FileName>
     </TypeIdentifier>
+    <ShowAsAssociation>
+      <Field Name="_db" />
+    </ShowAsAssociation>
   </Class>
   <Class Name="Aplicacion.UseCases.LeaveRequestUseCase">
-    <Position X="17.75" Y="3.25" Width="1.75" />
+    <Position X="14.75" Y="4.5" Width="1.75" />
     <TypeIdentifier>
       <HashCode>AAgJgAAAAAAAAAAABRAACAAAAAIAAAAAgABAAAEEAIA=</HashCode>
       <FileName>UseCases\LeaveRequestUseCase.cs</FileName>
     </TypeIdentifier>
+    <ShowAsAssociation>
+      <Field Name="_db" />
+    </ShowAsAssociation>
   </Class>
   <Class Name="Aplicacion.UseCases.LeaveTypeUseCase">
-    <Position X="20" Y="3.25" Width="1.75" />
+    <Position X="8.75" Y="3.5" Width="1.75" />
     <TypeIdentifier>
       <HashCode>AAAAgCAAAAAQAAAAAgAAAAAAAAAAAEAgAAAAAAAAAAI=</HashCode>
       <FileName>UseCases\LeaveTypesUseCase.cs</FileName>
     </TypeIdentifier>
+    <ShowAsAssociation>
+      <Field Name="_db" />
+    </ShowAsAssociation>
   </Class>
   <Class Name="Aplicacion.UseCases.OvertimeUseCase">
-    <Position X="24.5" Y="3.25" Width="1.5" />
+    <Position X="12" Y="16.5" Width="1.5" />
     <TypeIdentifier>
       <HashCode>AAgBgAACAAAAAAAAAAAAIAAIAAAAAAAAAAAAAAAAAIA=</HashCode>
       <FileName>UseCases\OvertimeUseCase.cs</FileName>
     </TypeIdentifier>
+    <ShowAsAssociation>
+      <Field Name="_db" />
+    </ShowAsAssociation>
   </Class>
   <Class Name="Aplicacion.UseCases.PayrollCalendarUseCase">
-    <Position X="15.5" Y="3.25" Width="2" />
+    <Position X="14.75" Y="13.5" Width="2" />
     <TypeIdentifier>
       <HashCode>AAQBgAAAAACAAAAAAAAACAAAAAEAAEAAAAAAAAAAAAA=</HashCode>
       <FileName>UseCases\PayrollCalendarUseCase.cs</FileName>
     </TypeIdentifier>
+    <ShowAsAssociation>
+      <Field Name="_db" />
+    </ShowAsAssociation>
   </Class>
   <Class Name="Aplicacion.UseCases.PayrollPeriodUseCase">
-    <Position X="26" Y="3.25" Width="1.75" />
+    <Position X="2.75" Y="15.5" Width="1.75" />
     <TypeIdentifier>
       <HashCode>AAQAgAAAAACAQAAAAAAACAAAAAEAAEAAAAAAAAAAAAA=</HashCode>
       <FileName>UseCases\PayrollPeriodUseCase.cs</FileName>
     </TypeIdentifier>
+    <ShowAsAssociation>
+      <Field Name="_db" />
+    </ShowAsAssociation>
   </Class>
   <Class Name="Aplicacion.UseCases.PayrollUseCase">
-    <Position X="24.25" Y="9.5" Width="1.5" />
+    <Position X="15" Y="17.25" Width="1.5" />
     <TypeIdentifier>
       <HashCode>AAAAgABAAAEAAAAAAgAAAAAAIAAAAAAAAAACIAECAAA=</HashCode>
       <FileName>UseCases\PayrollUseCase.cs</FileName>
     </TypeIdentifier>
+    <ShowAsAssociation>
+      <Field Name="_db" />
+    </ShowAsAssociation>
   </Class>
   <Class Name="Aplicacion.UseCases.PayslipUseCase">
-    <Position X="17.75" Y="7.5" Width="1.5" />
+    <Position X="3" Y="12.75" Width="1.5" />
     <TypeIdentifier>
       <HashCode>AAAAgAAAAAAAAAAgAAAACAAAAAAAAAAAAAGAAAAAAAA=</HashCode>
       <FileName>UseCases\PayslipUseCase.cs</FileName>
     </TypeIdentifier>
+    <ShowAsAssociation>
+      <Field Name="_db" />
+    </ShowAsAssociation>
   </Class>
   <Class Name="Aplicacion.UseCases.PersonUseCase">
-    <Position X="27.75" Y="10.25" Width="1.5" />
+    <Position X="6" Y="16.75" Width="1.5" />
     <TypeIdentifier>
       <HashCode>AACAgAAAAAAAAQAAAAAAABAAAAAAAAAAAAAAAAiAAAA=</HashCode>
       <FileName>UseCases\PersonUseCase.cs</FileName>
     </TypeIdentifier>
+    <ShowAsAssociation>
+      <Field Name="_db" />
+    </ShowAsAssociation>
   </Class>
   <Class Name="Aplicacion.UseCases.RoleUseCase">
-    <Position X="13.75" Y="6.25" Width="1.5" />
+    <Position X="6" Y="3.5" Width="1.5" />
     <TypeIdentifier>
       <HashCode>QAAQkAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAQABA=</HashCode>
       <FileName>UseCases\RoleUseCase.cs</FileName>
     </TypeIdentifier>
+    <ShowAsAssociation>
+      <Field Name="_db" />
+    </ShowAsAssociation>
   </Class>
   <Class Name="Aplicacion.UseCases.TerminationUseCase">
-    <Position X="15.5" Y="6.25" Width="1.75" />
+    <Position X="2.75" Y="1.5" Width="1.75" />
     <TypeIdentifier>
       <HashCode>AAAAgAAAAAQAAAAAAAAAAAkgAAAAACAAAACAAAAAEAA=</HashCode>
       <FileName>UseCases\TerminationUseCase.cs</FileName>
     </TypeIdentifier>
+    <ShowAsAssociation>
+      <Field Name="_db" />
+    </ShowAsAssociation>
   </Class>
   <Class Name="Aplicacion.UseCases.WorkScheduleUseCase">
-    <Position X="20" Y="6.25" Width="1.75" />
+    <Position X="8.75" Y="16.25" Width="1.75" />
     <TypeIdentifier>
       <HashCode>AAQAgAAAAACQAAAAAAAACAAAAAEAAEAAAgAAAAAAAAg=</HashCode>
       <FileName>UseCases\WorkScheduleUseCase.cs</FileName>
     </TypeIdentifier>
+    <ShowAsAssociation>
+      <Field Name="_db" />
+    </ShowAsAssociation>
+  </Class>
+  <Class Name="Infrastructura.Contexto.TFGContext" Collapsed="true">
+    <Position X="9" Y="10.5" Width="1.5" />
+    <TypeIdentifier />
+  </Class>
+  <Class Name="Infrastructura.Security.JwtService">
+    <Position X="11" Y="1" Width="2.5" />
+    <TypeIdentifier />
+  </Class>
+  <Class Name="Aplicacion.Services.AuthService">
+    <Position X="11.5" Y="4" Width="2.5" />
+    <Members>
+      <Method Name="AuthService" Hidden="true" />
+    </Members>
+    <TypeIdentifier>
+      <HashCode>AAAAgAAAAABAAAAAAAAAAAIBAAAAAAAAAAAQAAAAAAI=</HashCode>
+      <FileName>Services\AuthService.cs</FileName>
+    </TypeIdentifier>
+    <ShowAsAssociation>
+      <Field Name="_db" />
+      <Field Name="_jwt" />
+    </ShowAsAssociation>
   </Class>
   <Font Name="Segoe UI" Size="9" />
 </ClassDiagram>

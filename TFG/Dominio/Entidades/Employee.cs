@@ -30,7 +30,7 @@ public partial class Employee
     public virtual Account? Account { get; set; }
 
     [JsonIgnore]
-    public virtual ICollection<AguinaldoRecord> AguinaldoRecords { get; set; } = new List<AguinaldoRecord>();
+    public virtual ICollection<BonusRecord> BonusRecords { get; set; } = new List<BonusRecord>();
 
     [JsonIgnore]
     public virtual ICollection<Attendance> Attendances { get; set; } = new List<Attendance>();

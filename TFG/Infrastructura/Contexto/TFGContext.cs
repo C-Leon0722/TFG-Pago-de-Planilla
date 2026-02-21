@@ -21,7 +21,7 @@ public partial class TFGContext : DbContext
 
     public virtual DbSet<AccountToken> AccountTokens { get; set; }
 
-    public virtual DbSet<AguinaldoRecord> AguinaldoRecords { get; set; }
+    public virtual DbSet<BonusRecord> BonusRecords { get; set; }
 
     public virtual DbSet<Attendance> Attendances { get; set; }
 
@@ -151,22 +151,22 @@ public partial class TFGContext : DbContext
                 .HasMaxLength(300);
         });
 
-        modelBuilder.Entity<AguinaldoRecord>(entity =>
+        modelBuilder.Entity<BonusRecord>(entity =>
         {
             entity.HasKey(e => e.Uuid);
 
-            entity.ToTable("AguinaldoRecord");
+            entity.ToTable("BonusRecord");
 
-            entity.HasIndex(e => new { e.EmployeeUuid, e.Year }, "UX_Aguinaldo_Employee_Year").IsUnique();
+            entity.HasIndex(e => new { e.EmployeeUuid, e.Year }, "UX_Bonus_Employee_Year").IsUnique();
 
             entity.Property(e => e.Uuid).ValueGeneratedNever();
-            entity.Property(e => e.AguinaldoAmount).HasColumnType("decimal(18, 4)");
+            entity.Property(e => e.BonusAmount).HasColumnType("decimal(18, 4)");
             entity.Property(e => e.BaseAmount).HasColumnType("decimal(18, 4)");
 
-            entity.HasOne(d => d.EmployeeUu).WithMany(p => p.AguinaldoRecords)
+            entity.HasOne(d => d.EmployeeUu).WithMany(p => p.BonusRecords)
                 .HasForeignKey(d => d.EmployeeUuid)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_AguinaldoRecord_Employee");
+                .HasConstraintName("FK_BonusRecord_Employee");
         });
 
         modelBuilder.Entity<Attendance>(entity =>

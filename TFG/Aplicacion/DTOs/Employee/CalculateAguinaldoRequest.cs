@@ -4,7 +4,7 @@ using System.Text;
 
 namespace Aplicacion.DTOs.Employee
 {
-    public sealed class CalculateAguinaldoRequest
+    public sealed class CalculateBonusRequest
     {
         public Guid CompanyUuid { get; set; }
         public int Year { get; set; }          

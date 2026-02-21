@@ -1,4 +1,5 @@
 ﻿using Aplicacion.DTOs.User;
+using Aplicacion.Services;
 using Dominio.Entidades;
 using Dominio.Enums;
 using Infrastructura.Contexto;
@@ -30,6 +31,11 @@ namespace Aplicacion.UseCases
 
         public async Task<Person> CreatePerson(UpsertPersonDTO personDTO) 
         {
+
+            if (!ValidationService.IsValidEmail(personDTO.Email)) 
+            {
+                throw new ArgumentException("Invalid email format.");
+            }
 
             var newPerson = new Person
             {

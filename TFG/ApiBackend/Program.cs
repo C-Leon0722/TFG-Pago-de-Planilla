@@ -264,7 +264,7 @@ builder.Services.AddEndpointsApiExplorer();
 #region Services DI
 
 builder.Services.AddScoped<AccountUseCase>();
-builder.Services.AddScoped<AguinaldoUseCase>();
+builder.Services.AddScoped<BonusUseCase>();
 builder.Services.AddScoped<AttendanceUseCase>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<CompanyUseCase>();
@@ -374,7 +374,7 @@ else
 #region === Endpoints ===
 
 app.MapAccountEndpoints();       
-app.MapAguinaldoEndpoints();      
+app.MapBonusEndpoints();      
 app.MapAttendanceEndpoints();      
 app.MapAuthEndpoints();         
 app.MapCompanyEndpoints();         

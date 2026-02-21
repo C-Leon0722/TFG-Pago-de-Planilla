@@ -5,20 +5,20 @@ using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace ApiBackend.Endpoints;
 
-public static class AguinaldoEndpoints
+public static class BonusEndpoints
 {
-    public static void MapAguinaldoEndpoints(this IEndpointRouteBuilder routes)
+    public static void MapBonusEndpoints(this IEndpointRouteBuilder routes)
     {
-        var group = routes.MapGroup("/api/Aguinaldo").WithTags("Aguinaldo");
+        var group = routes.MapGroup("/api/Bonus").WithTags("Bonus");
 
-        // POST /api/Aguinaldo/calculate
-        group.MapPost("/calculate", async Task<Results<Ok<List<AguinaldoRecordResponse>>, BadRequest<string>>> (
-            CalculateAguinaldoRequest req,
+        // POST /api/Bonus/calculate
+        group.MapPost("/calculate", async Task<Results<Ok<List<BonusRecordResponse>>, BadRequest<string>>> (
+            CalculateBonusRequest req,
             TFGContext db) =>
         {
             try
             {
-                var uc = new AguinaldoUseCase(db);
+                var uc = new BonusUseCase(db);
                 var result = await uc.CalculateAsync(req);
                 return TypedResults.Ok(result);
             }
@@ -27,17 +27,17 @@ public static class AguinaldoEndpoints
                 return TypedResults.BadRequest(ex.Message);
             }
         })
-        .WithName("CalculateAguinaldo");
+        .WithName("CalculateBonus");
 
-        // GET /api/Aguinaldo?companyUuid=...&year=2025
-        group.MapGet("/", async Task<Results<Ok<List<AguinaldoRecordResponse>>, BadRequest<string>>> (
+        // GET /api/Bonus?companyUuid=...&year=2025
+        group.MapGet("/", async Task<Results<Ok<List<BonusRecordResponse>>, BadRequest<string>>> (
             Guid companyUuid,
             int year,
             TFGContext db) =>
         {
             try
             {
-                var uc = new AguinaldoUseCase(db);
+                var uc = new BonusUseCase(db);
                 var result = await uc.ListAsync(companyUuid, year);
                 return TypedResults.Ok(result);
             }
@@ -46,16 +46,16 @@ public static class AguinaldoEndpoints
                 return TypedResults.BadRequest(ex.Message);
             }
         })
-        .WithName("ListAguinaldoRecords");
+        .WithName("ListBonusRecords");
 
-        // POST /api/Aguinaldo/{uuid}/pay
+        // POST /api/Bonus/{uuid}/pay
         group.MapPost("/{uuid:guid}/pay", async (Guid uuid, TFGContext db) =>
         {
-            var uc = new AguinaldoUseCase(db);
+            var uc = new BonusUseCase(db);
             await uc.MarkAsPaidAsync(uuid, DateOnly.FromDateTime(DateTime.UtcNow));
             return Results.Ok();
         })
-        .WithName("PayAguinaldoRecord");
+        .WithName("PayBonusRecord");
 
     }
 }
