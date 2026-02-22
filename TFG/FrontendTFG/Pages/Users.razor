@@ -1,0 +1,258 @@
+﻿@page "/users"
+@attribute [Authorize(Policy = "IsAdminOrSuper")]
+
+@using FrontendTFG.Components
+@using FrontendTFG.Components.Icon
+@using FrontendTFG.Services
+@using FrontendTFG.Utils
+@using Microsoft.AspNetCore.Authorization
+@inject ApiService _apiService
+@inject IToastService _toastService
+
+<article>
+    <!-- Header Reutilizable -->
+    <PageHeader Title="Control de Usuarios"
+                IconName="@IconNames.People"
+                SearchPlaceholder="Buscar por nombre, correo o teléfono"
+                SearchValue="@_searchTerm"
+                OnSearchChanged="HandleSearchChanged"
+                ActionButtonText="Agregar Usuario"
+                OnActionClick="() => OpenCreateUserModal()" />
+
+    <!-- Tabla Reutilizable -->
+    <DataTable TItem="UserInformationDTO"
+               Items="@_users"
+               FilteredItems="@FilteredUsers"
+               IsLoading="@_isLoading"
+               SearchTerm="@_searchTerm"
+               EntityName="Usuario"
+               EntityNamePlural="Usuarios"
+               LoadingMessage="Cargando usuarios..."
+               EmptyTitle="No hay usuarios registrados"
+               EmptyMessage="Agrega tu primer usuario haciendo clic en el botón 'Agregar Usuario'"
+               EmptyIcon="@IconNames.People"
+               ShowAddButton="false"
+               OnSearchCleared="ClearSearch">
+
+        <HeaderContent>
+            <th scope="col">Nombre</th>
+            <th scope="col">Correo</th>
+            <th scope="col">Teléfono</th>
+            <th scope="col">Rol</th>
+            <th scope="col">Estado</th>
+            <th scope="col">Acciones</th>
+        </HeaderContent>
+
+      @*   <RowContent Context="item">
+            <td>@item.Name @item.LastName</td>
+            <td>@item.Email</td>
+            <td>@StringFormatter.FormatPhone(item.Phone)</td>
+            <td>@item.RoleName</td>
+            <td>
+                <StatusSwitch ItemUuid="@item.Uuid"
+                              @bind-CurrentStatus="@item.Status"
+                              ApiEndpoint="@($"api/user/status/{item.Uuid}")"
+                              @bind-Disabled="@_isUpdatingStatus" />
+            </td>
+            <td>
+                <button class="btn p-0 me-2"
+                        title="Editar"
+                        @onclick="() => OpenCreateUserModal(item)">
+                    <Icon Name="@IconNames.Edit"
+                          Width="26"
+                          Height="26"
+                          Color="#fff" />
+                </button>
+                <button class="btn p-0"
+                        title="Eliminar"
+                        @onclick="() => OpenDeleteUserModal(item)">
+                    <Icon Name="@IconNames.Delete" Width="24" Height="24" Color="#ff0000" />
+                </button>
+            </td>
+        </RowContent> *@
+    </DataTable>
+
+  @*   <!-- Modales -->
+    <CreateUserModal SelectedUserUuid="_selectedUser?.Uuid"
+                     RoleOptions="_roleOptions"
+                     OnUserSaved="LoadUsers" />
+
+    <ConfirmDeleteModal ModalId="deleteUserModal"
+                        Title="Confirmar Eliminación de Usuario"
+                        Message="¿Está seguro que desea eliminar este usuario?"
+                        ItemName="@($"{_selectedUser?.Name} {_selectedUser?.LastName}")"
+                        ItemDescription="@_selectedUser?.Email"
+                        OnConfirm="HandleDeleteUser" /> *@
+</article>
+
+@code {
+    // private UserInformationDTO? _selectedUser;
+    // private string _searchTerm = string.Empty;
+    // private bool _isLoading = true;
+    // private bool _isUpdatingStatus = false;
+
+    // private List<UserInformationDTO> _users = new();
+    // private List<CustomSelectOption<Guid>> _roleOptions = new();
+
+    // private IEnumerable<UserInformationDTO> FilteredUsers
+    // {
+    //     get
+    //     {
+    //         if (string.IsNullOrWhiteSpace(_searchTerm))
+    //             return _users;
+
+    //         var search = _searchTerm.ToLower().Trim();
+
+    //         return _users.Where(u =>
+    //             (u.Name?.ToLower().Contains(search) ?? false) ||
+    //             (u.LastName?.ToLower().Contains(search) ?? false) ||
+    //             (u.Email?.ToLower().Contains(search) ?? false) ||
+    //             (u.Phone?.ToLower().Contains(search) ?? false) ||
+    //             (u.RoleName?.ToLower().Contains(search) ?? false) ||
+    //             ($"{u.Name} {u.LastName}".ToLower().Contains(search))
+    //         );
+    //     }
+    // }
+
+    // #region Lifecycle Methods
+
+    // protected override async Task OnInitializedAsync()
+    // {
+    //     _isLoading = true;
+    //     StateHasChanged();
+
+    //     try
+    //     {
+    //         await Task.WhenAll(
+    //             LoadUsers(),
+    //             LoadRoles()
+    //         );
+    //     }
+    //     catch (Exception ex)
+    //     {
+    //         _toastService.Error("Error al cargar los datos iniciales");
+    //         Console.WriteLine($"Error en OnInitializedAsync: {ex.Message}");
+    //     }
+    //     finally
+    //     {
+    //         _isLoading = false;
+    //         StateHasChanged();
+    //     }
+    // }
+
+    // #endregion
+
+    // #region Data Loading
+
+    // private async Task LoadUsers()
+    // {
+    //     try
+    //     {
+    //         var result = await _apiService.GetApiDataAsync<List<UserInformationDTO>>("api/user");
+
+    //         if (result.IsSuccess && result.Data != null)
+    //         {
+    //             _users = result.Data;
+    //         }
+    //         else
+    //         {
+    //             _toastService.Error("Error al cargar los usuarios");
+    //             Console.WriteLine($"Error loading users: {result.ErrorMessage}");
+    //         }
+    //     }
+    //     catch (Exception ex)
+    //     {
+    //         _toastService.Error("Error inesperado al cargar usuarios");
+    //         Console.WriteLine($"Exception loading users: {ex.Message}");
+    //     }
+    // }
+
+    // private async Task LoadRoles()
+    // {
+    //     try
+    //     {
+    //         var result = await _apiService.GetApiDataAsync<List<UserRole>>($"api/role");
+
+    //         if (result.IsSuccess && result.Data != null)
+    //         {
+    //             _roleOptions = result.Data.Select(c => new CustomSelectOption<Guid>
+    //             {
+    //                 Value = c.Uuid,
+    //                 Label = c.Name
+    //             }).ToList();
+    //         }
+    //         else
+    //         {
+    //             _toastService.Error("Error al cargar los roles");
+    //             Console.WriteLine($"Error loading roles: {result.ErrorMessage}");
+    //         }
+    //     }
+    //     catch (Exception ex)
+    //     {
+    //         _toastService.Error("Error inesperado al cargar roles");
+    //         Console.WriteLine($"Exception loading roles: {ex.Message}");
+    //     }
+    // }
+
+    // #endregion
+
+    // #region User Actions
+
+    // private async Task HandleDeleteUser()
+    // {
+    //     try
+    //     {
+    //         await ModalNavigator.HideAsync("deleteUserModal");
+    //         await Task.Delay(200);
+
+    //         var result = await _apiService.DeleteApiDataAsync($"api/user/{_selectedUser?.Uuid}");
+
+    //         if (result.Item1)
+    //         {
+    //             _toastService.Success($"Usuario {_selectedUser?.Name} {_selectedUser?.LastName} eliminado correctamente");
+    //             await LoadUsers();
+    //         }
+    //         else
+    //         {
+    //             _toastService.Error("Error al eliminar el usuario");
+    //         }
+    //     }
+    //     catch (Exception ex)
+    //     {
+    //         _toastService.Error("Error inesperado al eliminar el usuario");
+    //         Console.WriteLine($"Exception deleting user: {ex.Message}");
+    //     }
+    // }
+
+    // #endregion
+
+    // #region Search and Filter
+
+    // private void HandleSearchChanged(string searchTerm)
+    // {
+    //     _searchTerm = searchTerm;
+    // }
+
+    // private void ClearSearch()
+    // {
+    //     _searchTerm = string.Empty;
+    // }
+
+    // #endregion
+
+    // #region Modal Actions
+
+    // private async Task OpenCreateUserModal(UserInformationDTO? user = null)
+    // {
+    //     _selectedUser = user;
+    //     await ModalNavigator.ShowAsync("createUserModal");
+    // }
+
+    // private async Task OpenDeleteUserModal(UserInformationDTO user)
+    // {
+    //     _selectedUser = user;
+    //     await ModalNavigator.ShowAsync("deleteUserModal");
+    // }
+
+    // #endregion
+}

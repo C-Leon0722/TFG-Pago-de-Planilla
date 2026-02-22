@@ -18,21 +18,21 @@ namespace Aplicacion.DTOs.Employee.Attendances
     }
 
    
-    public static class AttendanceDTOExtensions
-    {
-        public static AttendanceDTO? ToDTO(this Attendance attendance)
-        {
-            if (attendance == null) return null;
-            return new AttendanceDTO
-            {
-                Uuid = attendance.Uuid,
-                EmployeeUuid = attendance.EmployeeUuid,
-                WorkDate = attendance.WorkDate,
-                CheckIn = TimeZoneConverterService.ToCostaRicaTime(attendance.CheckIn),
-                CheckOut = TimeZoneConverterService.ToCostaRicaTime(attendance.CheckOut),
-                HoursWorked = attendance.HoursWorked,
-                Source = attendance.Source
-            };
-        }
-    }
+    //public static class AttendanceDTOExtensions
+    //{
+    //    public static AttendanceDTO? ToDTO(this Attendance attendance)
+    //    {
+    //        if (attendance == null) return null;
+    //        return new AttendanceDTO
+    //        {
+    //            Uuid = attendance.Uuid,
+    //            EmployeeUuid = attendance.EmployeeUuid,
+    //            WorkDate = attendance.WorkDate,
+    //            CheckIn = TimeZoneConverterService.ToCostaRicaTime(attendance.CheckIn),
+    //            CheckOut = TimeZoneConverterService.ToCostaRicaTime(attendance.CheckOut),
+    //            HoursWorked = attendance.HoursWorked,
+    //            Source = attendance.Source
+    //        };
+    //    }
+    //}
 }

@@ -1,0 +1,86 @@
+@inject ApiService _apiService
+@inject IToastService _toastService
+
+<div class="form-switch">
+    <input class="form-check-input"
+           style="cursor: pointer"
+           type="checkbox"
+           role="switch"
+           id="@Id"
+           checked="@StatusHelper.IsActive(CurrentStatus)"
+           disabled="@Disabled"
+           @onchange="HandleStatusChange">
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Guid ItemUuid { get; set; }
+    [Parameter, EditorRequired] public string CurrentStatus { get; set; } = string.Empty;
+    [Parameter] public EventCallback<string> CurrentStatusChanged { get; set; }
+    [Parameter, EditorRequired] public string ApiEndpoint { get; set; } = string.Empty;
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback<bool> DisabledChanged { get; set; }
+    [Parameter] public EventCallback OnStatusChanged { get; set; }
+    [Parameter] public string? SuccessMessage { get; set; }
+    [Parameter] public string? ErrorMessage { get; set; }
+
+    private string Id => $"switchCheck_{ItemUuid}";
+
+    private async Task HandleStatusChange(ChangeEventArgs e)
+    {
+        if (Disabled) return;
+
+        var isChecked = (bool)(e.Value ?? false);
+        var previousStatus = CurrentStatus;
+        var newStatus = StatusHelper.GetStatusText(isChecked);
+
+        try
+        {
+            await SetDisabled(true);
+
+            CurrentStatus = newStatus;
+            await CurrentStatusChanged.InvokeAsync(newStatus);
+            StateHasChanged();
+
+            var endpoint = $"{ApiEndpoint}/{newStatus}";
+            var result = await _apiService.PutApiDataAsync<string>(endpoint, newStatus);
+
+            if (!result.IsSuccess)
+            {
+                CurrentStatus = previousStatus;
+                await CurrentStatusChanged.InvokeAsync(previousStatus);
+                _toastService.Error(ErrorMessage ?? result.ErrorMessage ?? "Error al cambiar el estado");
+            }
+            else
+            {
+                _toastService.Success(SuccessMessage ?? "Estado actualizado correctamente");
+
+                if (OnStatusChanged.HasDelegate)
+                {
+                    await OnStatusChanged.InvokeAsync();
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            CurrentStatus = StatusHelper.InvertStatus(CurrentStatus);
+            await CurrentStatusChanged.InvokeAsync(CurrentStatus);
+            _toastService.Error(ErrorMessage ?? "Error inesperado al actualizar el estado");
+            Console.WriteLine($"Exception updating status: {ex.Message}");
+        }
+        finally
+        {
+            await SetDisabled(false);
+            StateHasChanged();
+        }
+    }
+
+    private async Task SetDisabled(bool value)
+    {
+        if (Disabled != value)
+        {
+            Disabled = value;
+            await DisabledChanged.InvokeAsync(value);
+            StateHasChanged();
+        }
+    }
+}

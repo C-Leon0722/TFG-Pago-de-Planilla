@@ -1,0 +1,101 @@
+﻿@using FrontendTFG.Components.Icon
+@using FrontendTFG.Services
+@inject IToastService _toastService
+@implements IDisposable
+
+<div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1060;">
+    @foreach (var toast in _toasts)
+    {
+        <div class="toast show align-items-center text-white border-0 @GetToastClass(toast.Type) mb-2"
+             role="alert"
+             aria-live="assertive"
+             aria-atomic="true"
+             style="min-width: 300px; animation: slideInRight 0.3s ease-out;">
+            <div class="d-flex">
+                <div class="toast-body d-flex align-items-center gap-2">
+                    <Icon Name="@GetToastIcon(toast.Type)" Width="20" Height="20" />
+                    <span>@toast.Message</span>
+                </div>
+                <button type="button"
+                        class="btn-close btn-close-white me-2 m-auto"
+                        @onclick="() => RemoveToast(toast.Id)"
+                        aria-label="Close">
+                </button>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private List<ToastMessage> _toasts = new();
+    private Dictionary<Guid, Timer> _timers = new();
+
+    protected override void OnInitialized()
+    {
+        _toastService.OnShow += HandleShowToast;
+        _toastService.OnHide += HandleHideToast;
+    }
+
+    private void HandleShowToast(ToastMessage toast)
+    {
+        Console.WriteLine($"Showing toast: {toast.Message} of type {toast.Type}");
+        _toasts.Add(toast);
+        StateHasChanged();
+
+        // Auto-hide después de la duración especificada
+        var timer = new Timer(_ => RemoveToast(toast.Id), null, toast.Duration, Timeout.Infinite);
+        _timers[toast.Id] = timer;
+    }
+
+    private void HandleHideToast(Guid id)
+    {
+        RemoveToast(id);
+    }
+
+    private void RemoveToast(Guid id)
+    {
+        var toast = _toasts.FirstOrDefault(t => t.Id == id);
+        if (toast != null)
+        {
+            _toasts.Remove(toast);
+
+            if (_timers.TryGetValue(id, out var timer))
+            {
+                timer.Dispose();
+                _timers.Remove(id);
+            }
+
+            InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private string GetToastClass(ToastType type) => type switch
+    {
+        ToastType.Success => "bg-success",
+        ToastType.Error => "bg-danger",
+        ToastType.Warning => "bg-warning",
+        ToastType.Info => "bg-info",
+        _ => "bg-secondary"
+    };
+
+    private string GetToastIcon(ToastType type) => type switch
+    {
+        ToastType.Success => IconNames.CheckCircle,
+        ToastType.Error => IconNames.ExclamationCircle,
+        ToastType.Warning => IconNames.ExclamationTriangle,
+        ToastType.Info => IconNames.InfoCircle,
+        _ => IconNames.Bell
+    };
+
+    public void Dispose()
+    {
+        _toastService.OnShow -= HandleShowToast;
+        _toastService.OnHide -= HandleHideToast;
+
+        foreach (var timer in _timers.Values)
+        {
+            timer.Dispose();
+        }
+        _timers.Clear();
+    }
+}

@@ -1,0 +1,148 @@
+﻿@typeparam TItem
+@using FrontendTFG.Components.Icon
+@using Microsoft.AspNetCore.Components.Web.Virtualization
+
+<div class="content px-4">
+    <div class="row py-2 px-5">
+        @if (IsLoading)
+        {
+            <div class="d-flex justify-content-center align-items-center py-5">
+                <div class="text-center">
+                    <div class="spinner-border text-primary mb-3" role="status">
+                        <span class="visually-hidden">Cargando...</span>
+                    </div>
+                    <p class="text-muted">@LoadingMessage</p>
+                </div>
+            </div>
+        }
+        else if (!Items.Any())
+        {
+            <div class="d-flex flex-column justify-content-center align-items-center py-5">
+                <Icon Name="@EmptyIcon" Width="64" Height="64" Color="#CCCCCC" Class="mb-3" />
+                <h5 class="text-muted mb-2">@EmptyTitle</h5>
+                <p class="text-muted">@EmptyMessage</p>
+                @if (ShowAddButton && OnAdd.HasDelegate)
+                {
+                    <button class="btn btn-primary rounded-pill px-4 mt-3 d-flex justify-content-center align-items-center flex-row" @onclick="OnAdd">
+                        <Icon Name="@IconNames.Add" Width="20" Height="20" Class="me-2" Color="#fff" Style="color:#008E95" />
+                        @AddButtonText
+                    </button>
+                }
+            </div>
+        }
+        else if (!string.IsNullOrWhiteSpace(SearchTerm) && !FilteredItems.Any())
+        {
+            <div class="d-flex flex-column justify-content-center align-items-center py-5">
+                <Icon Name="@IconNames.Search" Width="64" Height="64" Color="#CCCCCC" Class="mb-3" />
+                <h5 class="text-muted mb-2">No se encontraron resultados</h5>
+                <p class="text-muted">No hay @EntityNamePlural.ToLower() que coincidan con "<strong>@SearchTerm</strong>"</p>
+                <button class="btn btn-link" @onclick="ClearSearch">Limpiar búsqueda</button>
+            </div>
+        }
+        else
+        {
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="text-muted py-1">
+                    Mostrando @FilteredItems.Count() de @Items.Count() @EntityNamePlural.ToLower()
+                </span>
+                @if (!string.IsNullOrWhiteSpace(SearchTerm))
+                {
+                    <button class="btn btn-sm btn-outline-secondary d-flex justify-content-center align-items-center gap-2"
+                            @onclick="ClearSearch">
+                        <Icon Name="@IconNames.XCircle" Width="18" Height="18" Color="#E8222A" />
+                        Limpiar búsqueda
+                    </button>
+                }
+            </div>
+
+            <div class="table-responsive" style="max-height: @MaxHeight; overflow-y: auto;">
+                <table class="table table-primary table-rounded @(IsStriped == true ? "table-striped" : "")">
+                    <thead>
+                        <tr>
+                            @HeaderContent
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (UseVirtualization && _filteredItemsList.Count >= VirtualizationThreshold)
+                        {
+                            <!-- Virtualización para listas grandes -->
+                            <Virtualize Items="@_filteredItemsList" Context="item" OverscanCount="@OverscanCount">
+                                <tr class="fw-bold">
+                                    @RowContent(item)
+                                </tr>
+                            </Virtualize>
+                        }
+                        else
+                        {
+                            <!-- Renderizado normal para listas pequeñas -->
+                            @foreach (var item in FilteredItems)
+                            {
+                                <tr class="fw-bold">
+                                    @RowContent(item)
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    // Datos
+    [Parameter, EditorRequired] public IEnumerable<TItem> Items { get; set; } = Enumerable.Empty<TItem>();
+    [Parameter, EditorRequired] public IEnumerable<TItem> FilteredItems { get; set; } = Enumerable.Empty<TItem>();
+
+    // Estado
+    [Parameter] public bool IsLoading { get; set; }
+    [Parameter] public string SearchTerm { get; set; } = string.Empty;
+
+    // Configuración de entidad
+    [Parameter, EditorRequired] public string EntityName { get; set; } = "Elemento";
+    [Parameter, EditorRequired] public string EntityNamePlural { get; set; } = "Elementos";
+
+    // Mensajes personalizables
+    [Parameter] public string LoadingMessage { get; set; } = "Cargando datos...";
+    [Parameter] public string EmptyTitle { get; set; } = "No hay datos";
+    [Parameter] public string EmptyMessage { get; set; } = "No se encontraron datos para mostrar";
+    [Parameter] public string EmptyIcon { get; set; } = string.Empty;
+
+    // Botón de agregar
+    [Parameter] public bool ShowAddButton { get; set; } = true;
+    [Parameter] public string AddButtonText { get; set; } = "Agregar";
+    [Parameter] public EventCallback OnAdd { get; set; }
+
+    // Eventos
+    [Parameter] public EventCallback OnSearchCleared { get; set; }
+
+    // Contenido personalizado
+    [Parameter, EditorRequired] public RenderFragment? HeaderContent { get; set; }
+    [Parameter, EditorRequired] public RenderFragment<TItem>? RowContent { get; set; }
+    [Parameter] public bool? IsStriped { get; set; } = true;
+
+    // Estilos
+    [Parameter] public string MaxHeight { get; set; } = "75vh";
+
+    // Configuración de Virtualización
+    [Parameter] public bool UseVirtualization { get; set; } = true;
+    [Parameter] public int VirtualizationThreshold { get; set; } = 50;
+    [Parameter] public int OverscanCount { get; set; } = 5;
+
+    // Lista materializada para Virtualize (requiere ICollection)
+    private List<TItem> _filteredItemsList = new();
+
+    protected override void OnParametersSet()
+    {
+        // Convertir a List solo si vamos a usar virtualización
+        if (UseVirtualization && FilteredItems.Count() >= VirtualizationThreshold)
+        {
+            _filteredItemsList = FilteredItems.ToList();
+        }
+    }
+
+    private async Task ClearSearch()
+    {
+        await OnSearchCleared.InvokeAsync();
+    }
+}

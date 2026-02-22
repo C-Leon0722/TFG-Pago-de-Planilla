@@ -1,0 +1,61 @@
+﻿@using FrontendTFG.Components.Icon
+<header class="d-flex flex-row align-items-center justify-content-between gap-3 w-100 p-3"
+        style="background-image: linear-gradient(180deg, #ED1C24 0%, #E6242C 70%);">
+
+    <span class="text-white d-flex flex-row align-items-center justify-content-center user-select-none">
+        <Icon Name="@IconName" Width="@IconSize" Height="@IconSize" Class="me-1" />
+        <span class="fw-bold fs-5">@Title</span>
+    </span>
+
+    @if (ShowSearch)
+    {
+        <div class="input-group w-25">
+            <input type="text"
+                   class="form-control first-element-rounded"
+                   placeholder="@SearchPlaceholder"
+                   aria-label="Search"
+                   value="@SearchValue"
+                   @oninput="HandleSearchInput">
+            <span class="input-group-text last-element-rounded">
+                <Icon Name="@IconNames.Search" Width="24" Height="24" />
+            </span>
+        </div>
+    }
+
+    @AdditionalContent
+
+    @if (ShowActionButton && OnActionClick.HasDelegate)
+    {
+        <button class="btn btn-primary rounded-pill d-flex align-items-center justify-content-center gap-2 px-4"
+                @onclick="OnActionClick"
+                disabled="@IsActionDisabled">
+            <Icon Name="@ActionIcon" Width="26" Height="26" />
+            <span>@ActionButtonText</span>
+        </button>
+    }
+</header>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter] public string IconName { get; set; } = string.Empty;
+    [Parameter] public string IconSize { get; set; } = "32";
+
+    [Parameter] public bool ShowSearch { get; set; } = true;
+    [Parameter] public string SearchPlaceholder { get; set; } = "Buscar...";
+    [Parameter] public string SearchValue { get; set; } = string.Empty;
+    [Parameter] public EventCallback<string> OnSearchChanged { get; set; }
+
+    [Parameter] public bool ShowActionButton { get; set; } = true;
+    [Parameter] public string ActionButtonText { get; set; } = "Agregar";
+    [Parameter] public string ActionIcon { get; set; } = IconNames.Add;
+    [Parameter] public bool IsActionDisabled { get; set; }
+    [Parameter] public EventCallback OnActionClick { get; set; }
+
+    [Parameter] public RenderFragment? AdditionalContent { get; set; }
+
+    private async Task HandleSearchInput(ChangeEventArgs e)
+    {
+        var value = e.Value?.ToString() ?? string.Empty;
+        await OnSearchChanged.InvokeAsync(value);
+    }
+}
