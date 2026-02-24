@@ -1,39 +1,91 @@
-﻿<div class="top-row ps-3 navbar navbar-dark">
-    <div class="container-fluid">
-        <a class="navbar-brand" href="">FrontendTFG</a>
-        <button title="Navigation menu" class="navbar-toggler" @onclick="ToggleNavMenu">
-            <span class="navbar-toggler-icon"></span>
-        </button>
-    </div>
-</div>
+﻿@using Microsoft.AspNetCore.Components.Authorization
+@using FrontendTFG.Utils
 
 <div class="@NavMenuCssClass nav-scrollable" @onclick="ToggleNavMenu">
     <nav class="nav flex-column">
+
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
-                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Home
+                <span class="bi bi-house-door-fill"></span> Inicio
             </NavLink>
         </div>
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="counter">
-                <span class="bi bi-plus-square-fill-nav-menu" aria-hidden="true"></span> Roberto
-            </NavLink>
-        </div>
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="weather">
-                <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> TFG
-            </NavLink>
-        </div>
+
+        <!-- SOLO COLABORADOR -->
+        <AuthorizeView Roles="@RoleConstants.Colaborador">
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="mis-solicitudes">
+                    <span class="bi bi-list-check"></span> Mis solicitudes
+                </NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="vacaciones">
+                    <span class="bi bi-calendar-heart"></span> Vacaciones
+                </NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="permisos">
+                    <span class="bi bi-calendar-plus"></span> Permisos
+                </NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="incapacidades">
+                    <span class="bi bi-heart-pulse"></span> Incapacidades
+                </NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="horas-extra">
+                    <span class="bi bi-clock-history"></span> Horas extra
+                </NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="mis-colillas">
+                    <span class="bi bi-receipt"></span> Mis colillas
+                </NavLink>
+            </div>
+        </AuthorizeView>
+
+        <!-- APROBADORES (Admin/RRHH/Director) -->
+        <AuthorizeView Roles="@($"{RoleConstants.Admin},{RoleConstants.RRHH},{RoleConstants.DirectorDepartamento}")">
+            <div class="nav-item px-3 mt-2">
+                <div class="text-uppercase small text-muted px-2">Gestión</div>
+            </div>
+
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="aprobaciones">
+                    <span class="bi bi-check2-square"></span> Aprobaciones
+                </NavLink>
+            </div>
+        </AuthorizeView>
+
+        <!-- SOLO RRHH/ADMIN -->
+        <AuthorizeView Roles="@($"{RoleConstants.Admin},{RoleConstants.RRHH}")">
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="pagos-nomina">
+                    <span class="bi bi-cash-coin"></span> Nómina
+                </NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="liquidacion">
+                    <span class="bi bi-file-earmark-text"></span> Liquidaciones
+                </NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="mantenimientos">
+                    <span class="bi bi-gear"></span> Mantenimientos
+                </NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="reportes">
+                    <span class="bi bi-file-earmark-bar-graph"></span> Reportes
+                </NavLink>
+            </div>
+        </AuthorizeView>
+
     </nav>
 </div>
 
 @code {
     private bool collapseNavMenu = true;
-
     private string? NavMenuCssClass => collapseNavMenu ? "collapse" : null;
-
-    private void ToggleNavMenu()
-    {
-        collapseNavMenu = !collapseNavMenu;
-    }
+    private void ToggleNavMenu() => collapseNavMenu = !collapseNavMenu;
 }

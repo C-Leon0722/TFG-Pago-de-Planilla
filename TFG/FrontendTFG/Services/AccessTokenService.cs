@@ -1,5 +1,5 @@
-﻿using Blazored.SessionStorage;
-using DatabaseDTOs.DTO_Models.Login;
+﻿using Aplicacion.DTOs.Login;
+using Blazored.SessionStorage;
 using Microsoft.AspNetCore.Components.WebAssembly.Http;
 using System.Net.Http.Json;
 
@@ -110,53 +110,53 @@ namespace FrontendTFG.Services
 
         public async Task<bool> RefreshAccessTokenAsync(HttpClient httpClient)
         {
-            await _refreshLock.WaitAsync();
-            try
-            {
-                // Verificar nuevamente si el token ha sido renovado por otra solicitud mientras se esperaba el lock
-                if (!await IsAccessTokenExpiredAsync())
-                {
-                    return true;
-                }
+            //await _refreshLock.WaitAsync();
+            //try
+            //{
+            //    // Verificar nuevamente si el token ha sido renovado por otra solicitud mientras se esperaba el lock
+            //    if (!await IsAccessTokenExpiredAsync())
+            //    {
+            //        return true;
+            //    }
 
-                // Crear request con cookies habilitadas (necesario para enviar refreshToken cookie)
-                //Esta para produccion
-                var request = new HttpRequestMessage(HttpMethod.Post, "api/auth/refresh");
+            //    // Crear request con cookies habilitadas (necesario para enviar refreshToken cookie)
+            //    //Esta para produccion
+            //    var request = new HttpRequestMessage(HttpMethod.Post, "api/auth/refresh");
 
-                //esta para pruebas
-                //var request = new HttpRequestMessage(HttpMethod.Post, "api/auth/refresh");
-                request.SetBrowserRequestCredentials(BrowserRequestCredentials.Include);
+            //    //esta para pruebas
+            //    //var request = new HttpRequestMessage(HttpMethod.Post, "api/auth/refresh");
+            //    request.SetBrowserRequestCredentials(BrowserRequestCredentials.Include);
 
-                // Realizar la solicitud para renovar el token
-                var response = await httpClient.SendAsync(request);
+            //    // Realizar la solicitud para renovar el token
+            //    var response = await httpClient.SendAsync(request);
 
-                if (response.IsSuccessStatusCode)
-                {
-                    var responseContent = await response.Content.ReadFromJsonAsync<RefreshTokenResponse>();
+            //    if (response.IsSuccessStatusCode)
+            //    {
+            //        var responseContent = await response.Content.ReadFromJsonAsync<RefreshTokenResponse>();
 
-                    if (responseContent?.refreshResponse != null &&
-                        !string.IsNullOrEmpty(responseContent.refreshResponse.accessToken))
-                    {
-                        // Almacenar el nuevo token y su fecha de expiración
-                        await SetAccessTokenAsync(
-                            responseContent.refreshResponse.accessToken,
-                            responseContent.refreshResponse.accessTokenExpiration);
+            //        if (responseContent?.refreshResponse != null &&
+            //            !string.IsNullOrEmpty(responseContent.refreshResponse.accessToken))
+            //        {
+            //            // Almacenar el nuevo token y su fecha de expiración
+            //            await SetAccessTokenAsync(
+            //                responseContent.refreshResponse.accessToken,
+            //                responseContent.refreshResponse.accessTokenExpiration);
 
-                        return true;
-                    }
-                }
-            }
-            catch (Exception)
-            {
-                // Log error if needed
-            }
-            finally
-            {
-                _refreshLock.Release();
-            }
+            //            return true;
+            //        }
+            //    }
+            //}
+            //catch (Exception)
+            //{
+            //    // Log error if needed
+            //}
+            //finally
+            //{
+            //    _refreshLock.Release();
+            //}
 
-            // Si la renovación falla, limpiar el token y posiblemente redirigir al usuario al inicio de sesión
-            await RemoveAccessTokenAsync();
+            //// Si la renovación falla, limpiar el token y posiblemente redirigir al usuario al inicio de sesión
+            //await RemoveAccessTokenAsync();
             return false;
         }
 

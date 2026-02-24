@@ -2,8 +2,10 @@
 
 public static class RoleConstants
 {
-    public const string SuperAdmin = "35dd5929-e6b0-4426-a9f4-9d2abae835f4";
-    public const string Admin = "3cadee01-aabf-4e6d-b9a8-0dc1c23f8022";
-    public const string Provider = "0199ef25-baf3-7b36-bb65-25a107fbe812";
-    public const string Spectator = "019a2732-6f91-7664-b8ce-30747c8f17cf";
+    public const string RRHH = "019b6cd2-d134-765f-be73-0102b05d4686";
+    public const string DirectorDepartamento = "019b6ccb-2ae4-79fe-afbf-7edd58a906cd";
+    public const string Admin = "019b6ccb-71f7-7cd3-9ff7-8a77b68682e7";
+    public const string Colaborador = "019b6cd4-8d9b-7909-8343-e435b624624c";
+
+    public static readonly string[] Aprobadores = { Admin, RRHH, DirectorDepartamento };
 }

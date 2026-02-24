@@ -28,26 +28,22 @@ builder.Services.AddScoped<AuthenticationStateProvider>(sp => sp.GetRequiredServ
 // Registrar AuthorizationCore
 builder.Services.AddAuthorizationCore(options =>
 {
-    options.AddPolicy("IsSuperAdmin", policy =>
-        policy.RequireRole(RoleConstants.SuperAdmin));
+    options.AddPolicy("IsRRHH", policy => policy.RequireRole(RoleConstants.RRHH));
+    options.AddPolicy("IsDirector", policy => policy.RequireRole(RoleConstants.DirectorDepartamento));
+    options.AddPolicy("IsAdmin", policy => policy.RequireRole(RoleConstants.Admin));
+    options.AddPolicy("IsColaborador", policy => policy.RequireRole(RoleConstants.Colaborador));
 
-    options.AddPolicy("IsAdmin", policy =>
-        policy.RequireRole(RoleConstants.Admin));
+    // Cualquiera que apruebe
+    options.AddPolicy("IsAprobador", policy =>
+        policy.RequireRole(RoleConstants.Admin, RoleConstants.RRHH, RoleConstants.DirectorDepartamento));
 
-    options.AddPolicy("IsProvider", policy =>
-        policy.RequireRole(RoleConstants.Provider));
+    // Gestión fuerte (RRHH + Admin)
+    options.AddPolicy("IsGestion", policy =>
+        policy.RequireRole(RoleConstants.Admin, RoleConstants.RRHH));
 
-    options.AddPolicy("IsSpectator", policy =>
-        policy.RequireRole(RoleConstants.Spectator));
-
-    options.AddPolicy("IsAdminOrSuper", policy =>
-        policy.RequireRole(RoleConstants.SuperAdmin, RoleConstants.Admin));
-
-    options.AddPolicy("IsSpectatorOrSuper", policy =>
-        policy.RequireRole(RoleConstants.SuperAdmin, RoleConstants.Spectator));
-
-    options.AddPolicy("IsProviderOrSuper", policy =>
-        policy.RequireRole(RoleConstants.SuperAdmin, RoleConstants.Provider));
+    // Admin o RRHH o Director
+    options.AddPolicy("IsAdminOrRRHHOrDirector", policy =>
+        policy.RequireRole(RoleConstants.Admin, RoleConstants.RRHH, RoleConstants.DirectorDepartamento));
 });
 
 // Registrar IToastService
@@ -67,6 +63,7 @@ builder.Services.AddScoped<ApiService>();
 builder.Services.AddScoped<ExcelService>();
 builder.Services.AddScoped<FileUploadService>();
 
+builder.Services.AddScoped<NotificationsService>();
 
 // Registrar otros servicios necesarios
 builder.Services.AddOptions();

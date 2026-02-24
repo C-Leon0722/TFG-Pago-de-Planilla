@@ -1,5 +1,5 @@
-﻿using Blazored.SessionStorage;
-using DatabaseDTOs.DTO_Models.Login;
+﻿using Aplicacion.DTOs.Login;
+using Blazored.SessionStorage;
 using FrontendTFG.Utils;
 using Microsoft.AspNetCore.Components.Authorization;
 using System.Security.Claims;
@@ -45,7 +45,7 @@ namespace FrontendTFG.Providers
                     new Claim(ClaimTypes.Name, userBasicInfo.UserName),
                     new Claim(ClaimTypes.Role, userBasicInfo.RoleUuid.ToString()),
                     new Claim(ClaimTypes.Email, userBasicInfo.UserEmail),
-                    new Claim("UserUuid", userBasicInfo.UserUuid.ToString())
+
                 };
 
                 var identity = new ClaimsIdentity(claims, "CustomAuth");
@@ -67,18 +67,18 @@ namespace FrontendTFG.Providers
             return await _sessionStorage.GetItemAsync<LoginResponse>("UserInfo");
         }
 
-        public async Task SetCurrentUser(System.Guid userUuid, string userName, string userEmail, string roleName, Guid roleUuid, string accessToken, DateTime expiration, bool isTemporaryPassword)
+        public async Task SetCurrentUser(Guid accountUuid, string userName, string userEmail, string roleName, Guid roleUuid, string accessToken, DateTime expiration, string refreshToken)
         {
             var userInfo = new LoginResponse
             {
-                UserUuid = userUuid,
+                AccountUuid = accountUuid,
                 UserName = userName,
                 UserEmail = userEmail,
                 RoleName = roleName,
                 RoleUuid = roleUuid,
                 AccessToken = accessToken,
                 AccessTokenExpiration = expiration,
-                IsTemporaryPassword = isTemporaryPassword
+                RefreshToken = refreshToken
             };
 
             await _sessionStorage.SetItemAsync("UserInfo", userInfo);
@@ -109,66 +109,6 @@ namespace FrontendTFG.Providers
             NotifyAuthenticationStateChanged(GetAuthenticationStateAsync());
         }
 
-        public async Task<bool> TryRestoreSessionFromCookiesAsync(Func<Task<UserBasicInformation?>> getUserInfoFunc)
-        {
-            if (_isInitialized)
-            {
-                return true;
-            }
 
-            _isInitialized = true;
-
-            try
-            {
-                var existingUser = await _sessionStorage.GetItemAsync<LoginResponse>("UserInfo");
-                if (existingUser != null && !string.IsNullOrEmpty(existingUser.UserName))
-                {
-                    RolesHelper.Initialize(existingUser.RoleUuid);
-                    return true;
-                }
-
-                var userInfo = await getUserInfoFunc();
-                if (userInfo == null)
-                {
-                    return false;
-                }
-
-                var accessToken = await _accessTokenService.GetAccessTokenAsync();
-                var expiration = await _accessTokenService.GetAccessTokenExpirationAsync();
-
-                if (string.IsNullOrEmpty(accessToken) || !expiration.HasValue)
-                {
-                    return false;
-                }
-
-                if (!Guid.TryParse(userInfo.RoleUuid, out var roleUuid))
-                {
-                    return false;
-                }
-
-                var loginResponse = new LoginResponse
-                {
-                    UserUuid = userInfo.Uuid,
-                    UserName = $"{userInfo.Name} {userInfo.LastName}",
-                    UserEmail = userInfo.Email,
-                    RoleName = userInfo.RoleName,
-                    RoleUuid = roleUuid,
-                    AccessToken = accessToken,
-                    AccessTokenExpiration = expiration.Value,
-                    IsTemporaryPassword = false
-                };
-
-                await _sessionStorage.SetItemAsync("UserInfo", loginResponse);
-                RolesHelper.Initialize(roleUuid);
-                NotifyAuthenticationStateChanged(GetAuthenticationStateAsync());
-
-                return true;
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Error restoring session from cookies: {ex.Message}");
-                return false;
-            }
-        }
     }
 }

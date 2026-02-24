@@ -1,4 +1,4 @@
-﻿using DatabaseDTOs.DTO_Models.Login;
+﻿using Aplicacion.DTOs.Login;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.WebAssembly.Http;
 using System.Net.Http.Headers;
@@ -246,7 +246,6 @@ namespace FrontendTFG.Services
 
                         return new ApiResult<LoginResponse>
                         {
-                            IsSuccess = loginResponse.Success,
                             Data = loginResponse,
                             StatusCode = 200
                         };
@@ -312,45 +311,7 @@ namespace FrontendTFG.Services
             }
         }
 
-        public async Task<UserBasicInformation?> GetCurrentUserAsync(CancellationToken cancellationToken = default)
-        {
-            try
-            {
-                var isExpired = await _accessTokenService.IsAccessTokenExpiredAsync();
-                if (isExpired)
-                {
-                    var refreshed = await RefreshTokenAsync();
-                    if (!refreshed)
-                    {
-                        return null;
-                    }
-                }
-
-                var request = new HttpRequestMessage(HttpMethod.Get, "api/auth/me");
-                request.SetBrowserRequestCredentials(BrowserRequestCredentials.Include);
-
-                var token = await _accessTokenService.GetAccessTokenAsync();
-                if (!string.IsNullOrEmpty(token))
-                {
-                    request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-                }
-
-                var response = await _httpClient.SendAsync(request, cancellationToken);
-
-                if (response.IsSuccessStatusCode)
-                {
-                    var userInfo = await response.Content.ReadFromJsonAsync<UserBasicInformation>(cancellationToken: cancellationToken);
-                    return userInfo;
-                }
-
-                return null;
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Error getting current user: {ex.Message}");
-                return null;
-            }
-        }
+      
 
         #endregion
 

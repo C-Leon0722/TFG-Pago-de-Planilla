@@ -1,5 +1,7 @@
 ﻿@page "/users"
-@attribute [Authorize(Policy = "IsAdminOrSuper")]
+@attribute [Authorize(Policy = "IsGestion")]
+
+
 
 @using FrontendTFG.Components
 @using FrontendTFG.Components.Icon
@@ -8,82 +10,6 @@
 @using Microsoft.AspNetCore.Authorization
 @inject ApiService _apiService
 @inject IToastService _toastService
-
-<article>
-    <!-- Header Reutilizable -->
-    <PageHeader Title="Control de Usuarios"
-                IconName="@IconNames.People"
-                SearchPlaceholder="Buscar por nombre, correo o teléfono"
-                SearchValue="@_searchTerm"
-                OnSearchChanged="HandleSearchChanged"
-                ActionButtonText="Agregar Usuario"
-                OnActionClick="() => OpenCreateUserModal()" />
-
-    <!-- Tabla Reutilizable -->
-    <DataTable TItem="UserInformationDTO"
-               Items="@_users"
-               FilteredItems="@FilteredUsers"
-               IsLoading="@_isLoading"
-               SearchTerm="@_searchTerm"
-               EntityName="Usuario"
-               EntityNamePlural="Usuarios"
-               LoadingMessage="Cargando usuarios..."
-               EmptyTitle="No hay usuarios registrados"
-               EmptyMessage="Agrega tu primer usuario haciendo clic en el botón 'Agregar Usuario'"
-               EmptyIcon="@IconNames.People"
-               ShowAddButton="false"
-               OnSearchCleared="ClearSearch">
-
-        <HeaderContent>
-            <th scope="col">Nombre</th>
-            <th scope="col">Correo</th>
-            <th scope="col">Teléfono</th>
-            <th scope="col">Rol</th>
-            <th scope="col">Estado</th>
-            <th scope="col">Acciones</th>
-        </HeaderContent>
-
-      @*   <RowContent Context="item">
-            <td>@item.Name @item.LastName</td>
-            <td>@item.Email</td>
-            <td>@StringFormatter.FormatPhone(item.Phone)</td>
-            <td>@item.RoleName</td>
-            <td>
-                <StatusSwitch ItemUuid="@item.Uuid"
-                              @bind-CurrentStatus="@item.Status"
-                              ApiEndpoint="@($"api/user/status/{item.Uuid}")"
-                              @bind-Disabled="@_isUpdatingStatus" />
-            </td>
-            <td>
-                <button class="btn p-0 me-2"
-                        title="Editar"
-                        @onclick="() => OpenCreateUserModal(item)">
-                    <Icon Name="@IconNames.Edit"
-                          Width="26"
-                          Height="26"
-                          Color="#fff" />
-                </button>
-                <button class="btn p-0"
-                        title="Eliminar"
-                        @onclick="() => OpenDeleteUserModal(item)">
-                    <Icon Name="@IconNames.Delete" Width="24" Height="24" Color="#ff0000" />
-                </button>
-            </td>
-        </RowContent> *@
-    </DataTable>
-
-  @*   <!-- Modales -->
-    <CreateUserModal SelectedUserUuid="_selectedUser?.Uuid"
-                     RoleOptions="_roleOptions"
-                     OnUserSaved="LoadUsers" />
-
-    <ConfirmDeleteModal ModalId="deleteUserModal"
-                        Title="Confirmar Eliminación de Usuario"
-                        Message="¿Está seguro que desea eliminar este usuario?"
-                        ItemName="@($"{_selectedUser?.Name} {_selectedUser?.LastName}")"
-                        ItemDescription="@_selectedUser?.Email"
-                        OnConfirm="HandleDeleteUser" /> *@
-</article>
 
 @code {
     // private UserInformationDTO? _selectedUser;
@@ -256,3 +182,4 @@
 
     // #endregion
 }
+ 
