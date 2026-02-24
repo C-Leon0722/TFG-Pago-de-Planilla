@@ -1,6 +1,57 @@
-﻿@page "/mis-solicitudes"
+@page "/mis-solicitudes"
 @using Microsoft.AspNetCore.Authorization
+@inject HttpClient Http
 @attribute [Authorize(Policy = "IsEmployee")]
 
 <h3>Mis Solicitudes</h3>
-<p>Seguimiento de solicitudes por tipo, estado y fechas.</p>
+
+<div class="row g-2 mb-3">
+    <div class="col-md-3"><input class="form-control" placeholder="Tipo" @bind="typeFilter" /></div>
+    <div class="col-md-3"><input class="form-control" placeholder="Estado" @bind="statusFilter" /></div>
+</div>
+
+<table class="table table-striped">
+    <thead><tr><th>Tipo</th><th>Fecha inicio</th><th>Fecha fin</th><th>Estado</th><th>Razón</th></tr></thead>
+    <tbody>
+        @foreach (var item in FilteredLeaves)
+        {
+            <tr>
+                <td>@item.Type</td><td>@item.StartDate.ToShortDateString()</td><td>@item.EndDate.ToShortDateString()</td><td>@item.Status</td><td>@item.Reason</td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    private string typeFilter = string.Empty;
+    private string statusFilter = string.Empty;
+    private List<LeaveRow> rows = new();
+    private IEnumerable<LeaveRow> FilteredLeaves => rows.Where(x =>
+        (string.IsNullOrWhiteSpace(typeFilter) || x.Type.Contains(typeFilter, StringComparison.OrdinalIgnoreCase)) &&
+        (string.IsNullOrWhiteSpace(statusFilter) || x.Status.Contains(statusFilter, StringComparison.OrdinalIgnoreCase)));
+
+    protected override async Task OnInitializedAsync()
+    {
+        var data = await Http.GetFromJsonAsync<MyRequestsResponse>("api/requests/my");
+        rows = data?.LeaveRequests?.Select(x => new LeaveRow
+        {
+            Type = x.LeaveTypeUu?.Name ?? "Solicitud",
+            StartDate = x.StartDate,
+            EndDate = x.EndDate,
+            Status = x.Status,
+            Reason = x.Reason
+        }).ToList() ?? new();
+    }
+
+    private class MyRequestsResponse { public List<LeaveRequestDto>? LeaveRequests { get; set; } }
+    private class LeaveRequestDto
+    {
+        public DateTime StartDate { get; set; }
+        public DateTime EndDate { get; set; }
+        public string Status { get; set; } = string.Empty;
+        public string Reason { get; set; } = string.Empty;
+        public LeaveTypeDto? LeaveTypeUu { get; set; }
+    }
+    private class LeaveTypeDto { public string? Name { get; set; } }
+    private class LeaveRow { public string Type { get; set; } = ""; public DateTime StartDate { get; set; } public DateTime EndDate { get; set; } public string Status { get; set; } = ""; public string Reason { get; set; } = ""; }
+}

@@ -643,3 +643,37 @@ table .dropdown-menu {
     .blazor-error-boundary::after {
         content: "An error has occurred."
     }
+
+/* Kai Construcciones branding overrides */
+:root {
+    --kai-primary: #0C226F;
+    --kai-secondary: #5D6B9F;
+    --kai-light: #B0BCDE;
+    --kai-white: #FCFEFE;
+}
+
+body {
+    background-color: var(--kai-white);
+}
+
+.top-row, .sidebar {
+    background-color: var(--kai-primary) !important;
+}
+
+.btn-primary, .btn-login {
+    background-color: var(--kai-primary) !important;
+    border-color: var(--kai-primary) !important;
+}
+
+.btn-outline-primary {
+    color: var(--kai-primary) !important;
+    border-color: var(--kai-primary) !important;
+}
+
+a, .btn-link, .nav-link {
+    color: var(--kai-primary);
+}
+
+.badge.bg-danger {
+    background-color: var(--kai-secondary) !important;
+}

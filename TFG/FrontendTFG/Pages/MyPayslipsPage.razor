@@ -1,12 +1,58 @@
 @page "/mis-colillas"
+@using Microsoft.AspNetCore.Authorization
 @inject HttpClient Http
+@inject NavigationManager Nav
+@attribute [Authorize(Policy = "IsEmployee")]
 
 <h3>Mis Colillas</h3>
-<button class="btn btn-primary btn-sm" @onclick="DownloadSample">Descargar PDF</button>
+
+<table class="table table-striped">
+    <thead><tr><th>Período</th><th>Bruto</th><th>Neto</th><th>Estado</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var p in payslips)
+        {
+            <tr>
+                <td>@p.PeriodStart.ToShortDateString() - @p.PeriodEnd.ToShortDateString()</td>
+                <td>@p.GrossEarnings</td>
+                <td>@p.Net</td>
+                <td>@p.Status</td>
+                <td><button class="btn btn-primary btn-sm" @onclick="() => Download(p.Uuid)">Descargar PDF</button></td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@if (!string.IsNullOrWhiteSpace(errorMessage))
+{
+    <div class="alert alert-warning">@errorMessage</div>
+}
 
 @code {
-    private async Task DownloadSample()
+    private List<PayslipRow> payslips = new();
+    private string errorMessage = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+        => payslips = await Http.GetFromJsonAsync<List<PayslipRow>>("api/payslips/my") ?? new();
+
+    private async Task Download(Guid uuid)
     {
-        await Http.GetAsync("api/payslips/my");
+        var response = await Http.GetAsync($"api/payslips/{uuid}/pdf");
+        if (!response.IsSuccessStatusCode)
+        {
+            errorMessage = "No se pudo descargar la colilla en este momento.";
+            return;
+        }
+
+        Nav.NavigateTo($"api/payslips/{uuid}/pdf", forceLoad: true);
+    }
+
+    private class PayslipRow
+    {
+        public Guid Uuid { get; set; }
+        public decimal GrossEarnings { get; set; }
+        public decimal Net { get; set; }
+        public string Status { get; set; } = string.Empty;
+        public DateTime PeriodStart { get; set; }
+        public DateTime PeriodEnd { get; set; }
     }
 }

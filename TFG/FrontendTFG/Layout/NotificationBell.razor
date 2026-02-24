@@ -1,4 +1,4 @@
-﻿@using FrontendTFG.Services
+@using FrontendTFG.Services
 @inject NotificationsService Notifications
 
 <div class="dropdown">
@@ -22,6 +22,8 @@
 @code {
     private int _unreadCount;
     private List<NotificationDto> _items = new();
+
+    protected override async Task OnInitializedAsync() => await Load();
 
     private async Task Load()
     {

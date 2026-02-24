@@ -1,4 +1,4 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
 @inject FrontendTFG.Services.DemoModeService DemoMode
 @inject FrontendTFG.Providers.CustomAuthStateProvider AuthProvider
 @using FrontendTFG.Utils
@@ -12,7 +12,7 @@
         <div class="top-row px-3 navbar d-flex align-items-center justify-content-between">
             <div class="d-flex align-items-center gap-2">
                 <img src="assets/logo.png" alt="Kai Construcciones" style="height:30px" onerror="this.style.display='none'" />
-                <a class="navbar-brand" href="">Kai Construcciones</a>
+                <a class="navbar-brand text-white" href="">Kai Construcciones</a>
             </div>
 
             <div class="d-flex align-items-center gap-2">
@@ -28,6 +28,7 @@
                 {
                     <input class="form-control form-control-sm" placeholder="UUID departamento" @bind="demo.DepartmentUuid" style="width: 220px;" />
                 }
+                <input class="form-control form-control-sm" placeholder="Account UUID (opcional)" @bind="demo.AccountUuid" style="width: 220px;" />
                 <button class="btn btn-sm btn-primary" @onclick="ApplyDemo">Aplicar</button>
                 <NotificationBell />
             </div>

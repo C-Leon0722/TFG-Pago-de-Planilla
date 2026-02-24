@@ -1,6 +1,65 @@
-﻿@page "/aprobaciones"
+@page "/aprobaciones"
 @using Microsoft.AspNetCore.Authorization
+@inject HttpClient Http
 @attribute [Authorize(Policy = "IsDirector")]
 
 <h3>Aprobaciones</h3>
-<p>Pendientes e historial. Solo solicitudes del departamento del director.</p>
+
+<div class="mb-2">
+    <button class="btn btn-sm @(showPending ? "btn-primary" : "btn-outline-primary")" @onclick="(() => showPending = true)">Pendientes</button>
+    <button class="btn btn-sm @(showPending ? "btn-outline-primary" : "btn-primary")" @onclick="(() => showPending = false)">Historial</button>
+</div>
+
+<table class="table table-striped">
+    <thead><tr><th>Colaborador</th><th>Tipo</th><th>Estado</th><th>Comentario</th><th>Acciones</th></tr></thead>
+    <tbody>
+        @foreach (var item in Filtered)
+        {
+            <tr>
+                <td>@item.EmployeeName</td><td>@item.LeaveType</td><td>@item.Status</td>
+                <td><input class="form-control form-control-sm" @bind="item.Comment" /></td>
+                <td>
+                    @if (item.Status == "Pending")
+                    {
+                        <button class="btn btn-success btn-sm me-1" @onclick="() => Action(item.Uuid, true, item.Comment)">Aprobar</button>
+                        <button class="btn btn-danger btn-sm" @onclick="() => Action(item.Uuid, false, item.Comment)">Rechazar</button>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    private bool showPending = true;
+    private List<ApprovalRow> rows = new();
+    private IEnumerable<ApprovalRow> Filtered => showPending ? rows.Where(x => x.Status == "Pending") : rows.Where(x => x.Status != "Pending");
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        rows = await Http.GetFromJsonAsync<List<ApprovalRow>>("api/approvals/pending") ?? new();
+    }
+
+    private async Task Action(Guid uuid, bool approve, string comment)
+    {
+        var endpoint = approve ? $"api/approvals/{uuid}/approve" : $"api/approvals/{uuid}/reject";
+        await Http.PostAsJsonAsync(endpoint, new { Comment = comment });
+        await Load();
+    }
+
+    private class ApprovalRow
+    {
+        public Guid Uuid { get; set; }
+        public string Status { get; set; } = string.Empty;
+        public string Comment { get; set; } = string.Empty;
+        public EmployeeDto? EmployeeUu { get; set; }
+        public LeaveTypeDto? LeaveTypeUu { get; set; }
+        public string EmployeeName => $"{EmployeeUu?.PersonUu?.FirstName} {EmployeeUu?.PersonUu?.LastName}";
+        public string LeaveType => LeaveTypeUu?.Name ?? "Solicitud";
+    }
+    private class EmployeeDto { public PersonDto? PersonUu { get; set; } }
+    private class PersonDto { public string? FirstName { get; set; } public string? LastName { get; set; } }
+    private class LeaveTypeDto { public string? Name { get; set; } }
+}
