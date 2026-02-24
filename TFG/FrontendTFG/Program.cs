@@ -21,6 +21,9 @@ builder.Services.AddBlazoredSessionStorage();
 // Registrar IAccessTokenService
 builder.Services.AddScoped<IAccessTokenService, AccessTokenService>();
 
+builder.Services.AddAuthorizationCore();
+builder.Services.AddCascadingAuthenticationState();
+
 // Registrar el AuthenticationStateProvider personalizado
 builder.Services.AddScoped<CustomAuthStateProvider>();
 builder.Services.AddScoped<AuthenticationStateProvider>(sp => sp.GetRequiredService<CustomAuthStateProvider>());
