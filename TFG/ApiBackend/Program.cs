@@ -1,4 +1,5 @@
 ﻿using ApiBackend.Endpoints;
+using ApiBackend.Endpoints.New;
 using ApiBackend.Utils.OpenApi;
 using Aplicacion.Pruebas;
 using Aplicacion.Services;
@@ -398,6 +399,10 @@ app.MapPersonEndpoints();
 app.MapRoleEndpoints();            
 app.MapTerminationEndpoints();  
 app.MapWorkScheduleEndpoints();
+app.MapNotificationsFeedEndpoints();
+app.MapRequestsEndpoints();
+app.MapPayslipV2Endpoints();
+
 
 
 #endregion

@@ -1,0 +1,12 @@
+@page "/mis-colillas"
+@inject HttpClient Http
+
+<h3>Mis Colillas</h3>
+<button class="btn btn-primary btn-sm" @onclick="DownloadSample">Descargar PDF</button>
+
+@code {
+    private async Task DownloadSample()
+    {
+        await Http.GetAsync("api/payslips/my");
+    }
+}

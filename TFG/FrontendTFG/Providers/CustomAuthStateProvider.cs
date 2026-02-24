@@ -1,6 +1,6 @@
 ﻿using Aplicacion.DTOs.Login;
 using Blazored.SessionStorage;
-using FrontendTFG.Utils;
+using FrontendTFG.Services;
 using Microsoft.AspNetCore.Components.Authorization;
 using System.Security.Claims;
 
@@ -8,63 +8,65 @@ namespace FrontendTFG.Providers
 {
     public class CustomAuthStateProvider : AuthenticationStateProvider
     {
-        private ClaimsPrincipal claimsPrincipal = new ClaimsPrincipal(new ClaimsIdentity());
         private readonly ISessionStorageService _sessionStorage;
         private readonly IAccessTokenService _accessTokenService;
-        private bool _isInitialized = false;
+        private readonly DemoModeService _demoModeService;
 
-        public CustomAuthStateProvider(ISessionStorageService sessionStorage, IAccessTokenService accessTokenService)
+        public CustomAuthStateProvider(ISessionStorageService sessionStorage, IAccessTokenService accessTokenService, DemoModeService demoModeService)
         {
             _sessionStorage = sessionStorage;
             _accessTokenService = accessTokenService;
+            _demoModeService = demoModeService;
         }
 
         public override async Task<AuthenticationState> GetAuthenticationStateAsync()
         {
+            var demo = await _demoModeService.GetStateAsync();
+            if (demo.Enabled)
+            {
+                var claims = new List<Claim>
+                {
+                    new(ClaimTypes.Name, "Usuario Demo"),
+                    new(ClaimTypes.Role, demo.RoleUuid ?? string.Empty),
+                    new("DepartmentUuid", demo.DepartmentUuid ?? string.Empty),
+                    new("AccountUuid", string.IsNullOrWhiteSpace(demo.AccountUuid) ? Guid.NewGuid().ToString() : demo.AccountUuid)
+                };
+
+                return new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity(claims, "DemoMode")));
+            }
+
             try
             {
                 var userBasicInfo = await _sessionStorage.GetItemAsync<LoginResponse>("UserInfo");
 
                 if (userBasicInfo == null || string.IsNullOrEmpty(userBasicInfo.UserName))
                 {
-                    // Usuario no autenticado
                     return new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity()));
                 }
 
-                // Verificar si el access token ha expirado
-                var isExpired = await _accessTokenService.IsAccessTokenExpiredAsync();
-                if (isExpired)
-                {
-                    // El token ha expirado, intentar renovar se hará automáticamente en JwtAuthenticationHandler
-                    // Por ahora, mantener el estado de autenticación basado en la sesión
-                }
+                _ = await _accessTokenService.IsAccessTokenExpiredAsync();
 
-                // Crear los claims basados en la información del usuario
                 var claims = new[]
                 {
                     new Claim(ClaimTypes.Name, userBasicInfo.UserName),
                     new Claim(ClaimTypes.Role, userBasicInfo.RoleUuid.ToString()),
                     new Claim(ClaimTypes.Email, userBasicInfo.UserEmail),
-
+                    new Claim("AccountUuid", userBasicInfo.AccountUuid.ToString())
                 };
 
                 var identity = new ClaimsIdentity(claims, "CustomAuth");
-                var user = new ClaimsPrincipal(identity);
-
-                return new AuthenticationState(user);
+                return new AuthenticationState(new ClaimsPrincipal(identity));
             }
-            catch (Exception ex)
+            catch
             {
-                // Manejar la excepción según sea necesario
-                Console.WriteLine($"Error en GetAuthenticationStateAsync: {ex.Message}");
-
                 return new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity()));
             }
         }
 
-        internal async Task<LoginResponse> GetUserInfo()
+        public Task RefreshAsync()
         {
-            return await _sessionStorage.GetItemAsync<LoginResponse>("UserInfo");
+            NotifyAuthenticationStateChanged(GetAuthenticationStateAsync());
+            return Task.CompletedTask;
         }
 
         public async Task SetCurrentUser(Guid accountUuid, string userName, string userEmail, string roleName, Guid roleUuid, string accessToken, DateTime expiration, string refreshToken)
@@ -82,33 +84,15 @@ namespace FrontendTFG.Providers
             };
 
             await _sessionStorage.SetItemAsync("UserInfo", userInfo);
-
-            // Almacenar el Access Token y su expiración
             await _accessTokenService.SetAccessTokenAsync(accessToken, expiration);
-
             NotifyAuthenticationStateChanged(GetAuthenticationStateAsync());
         }
 
-        public async Task<LoginResponse> getCurrentUser()
-        {
-            var user = await _sessionStorage.GetItemAsync<LoginResponse>("UserInfo");
-
-            return user;
-        }
-
-        public async Task NotifyUserAuthentication()
-        {
-            NotifyAuthenticationStateChanged(GetAuthenticationStateAsync());
-        }
-
-        // Método para limpiar el usuario actual
         public async Task ClearCurrentUser()
         {
             await _sessionStorage.RemoveItemAsync("UserInfo");
             await _accessTokenService.RemoveAccessTokenAsync();
             NotifyAuthenticationStateChanged(GetAuthenticationStateAsync());
         }
-
-
     }
 }

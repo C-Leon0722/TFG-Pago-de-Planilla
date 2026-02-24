@@ -1,14 +1,34 @@
 ﻿@inherits LayoutComponentBase
+@inject FrontendTFG.Services.DemoModeService DemoMode
+@inject FrontendTFG.Providers.CustomAuthStateProvider AuthProvider
+@using FrontendTFG.Utils
+
 <div class="page">
     <div class="sidebar">
         <NavMenu />
     </div>
 
     <main>
-        <div class="top-row px-3 navbar navbar-dark bg-dark d-flex align-items-center justify-content-between">
-            <a class="navbar-brand" href="">Kai Construcciones</a>
+        <div class="top-row px-3 navbar d-flex align-items-center justify-content-between">
+            <div class="d-flex align-items-center gap-2">
+                <img src="assets/logo.png" alt="Kai Construcciones" style="height:30px" onerror="this.style.display='none'" />
+                <a class="navbar-brand" href="">Kai Construcciones</a>
+            </div>
 
             <div class="d-flex align-items-center gap-2">
+                <input type="checkbox" @bind="demo.Enabled" />
+                <span class="text-white small">Modo demo</span>
+                <select class="form-select form-select-sm" @bind="demo.RoleUuid" style="width: 170px;">
+                    <option value="@RoleConstants.Admin">Admin</option>
+                    <option value="@RoleConstants.HR">RRHH</option>
+                    <option value="@RoleConstants.Director">Director</option>
+                    <option value="@RoleConstants.Employee">Colaborador</option>
+                </select>
+                @if (demo.RoleUuid == RoleConstants.Director)
+                {
+                    <input class="form-control form-control-sm" placeholder="UUID departamento" @bind="demo.DepartmentUuid" style="width: 220px;" />
+                }
+                <button class="btn btn-sm btn-primary" @onclick="ApplyDemo">Aplicar</button>
                 <NotificationBell />
             </div>
         </div>
@@ -18,3 +38,22 @@
         </article>
     </main>
 </div>
+
+@code {
+    private FrontendTFG.Services.DemoModeState demo = new() { RoleUuid = RoleConstants.Employee };
+
+    protected override async Task OnInitializedAsync()
+    {
+        demo = await DemoMode.GetStateAsync();
+        if (string.IsNullOrWhiteSpace(demo.RoleUuid))
+        {
+            demo.RoleUuid = RoleConstants.Employee;
+        }
+    }
+
+    private async Task ApplyDemo()
+    {
+        await DemoMode.SaveStateAsync(demo);
+        await AuthProvider.RefreshAsync();
+    }
+}

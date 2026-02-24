@@ -1,10 +1,6 @@
 ﻿@page "/mis-solicitudes"
 @using Microsoft.AspNetCore.Authorization
-@attribute [Authorize(Policy = "IsColaborador")]
+@attribute [Authorize(Policy = "IsEmployee")]
 
-<h1>Mis solicitudes</h1>
-<p>Historial + estado + trazabilidad.</p>
-
-@code {
-
-}
+<h3>Mis Solicitudes</h3>
+<p>Seguimiento de solicitudes por tipo, estado y fechas.</p>

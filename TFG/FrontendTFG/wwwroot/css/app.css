@@ -1,3 +1,14 @@
+
+:root {
+  --kai-primary: #0C226F;
+  --kai-secondary: #5D6B9F;
+  --kai-light: #B0BCDE;
+  --kai-white: #FCFEFE;
+}
+.btn-primary { background-color: var(--kai-primary) !important; border-color: var(--kai-primary) !important; }
+a, .btn-link { color: var(--kai-primary) !important; }
+.badge.bg-danger { background-color: var(--kai-secondary) !important; }
+
 /* ============================================
    BASE STYLES
    ============================================ */

@@ -1,9 +1,21 @@
-﻿@page "/notificaciones"
-@using Microsoft.AspNetCore.Authorization
-@attribute [Authorize]
+@page "/notificaciones"
+@inject FrontendTFG.Services.NotificationsService Notifications
 
-<h1>Notificaciones</h1>
-<p>Aquí luego mostramos el historial completo.</p>
+<h3>Notificaciones</h3>
+<button class="btn btn-primary btn-sm mb-3" @onclick="MarkAll">Marcar todas como leídas</button>
+
+@foreach (var n in items)
+{
+    <div class="card mb-2"><div class="card-body"><strong>@n.Title</strong><div>@n.Message</div><small>@n.CreatedAt.ToLocalTime()</small></div></div>
+}
+
 @code {
+    private List<FrontendTFG.Services.NotificationDto> items = new();
 
+    protected override async Task OnInitializedAsync() => items = await Notifications.GetFeedAsync();
+
+    private async Task MarkAll()
+    {
+        await Notifications.MarkAllAsReadAsync();
+    }
 }

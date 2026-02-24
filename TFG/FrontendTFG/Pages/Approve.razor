@@ -1,10 +1,6 @@
 ﻿@page "/aprobaciones"
 @using Microsoft.AspNetCore.Authorization
-@attribute [Authorize(Policy = "IsAprobador")]
+@attribute [Authorize(Policy = "IsDirector")]
 
-<h1>Aprobaciones</h1>
-<p>Bandeja para aprobar/denegar solicitudes.</p>
-
-@code {
-
-}
+<h3>Aprobaciones</h3>
+<p>Pendientes e historial. Solo solicitudes del departamento del director.</p>
