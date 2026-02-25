@@ -1,5 +1,5 @@
 @page "/notificaciones"
-@inject FrontendTFG.Services.NotificationsService Notifications
+@inject FrontendTFG.Services.NotificationsService NotificationsR
 
 <h3>Notificaciones</h3>
 <button class="btn btn-primary btn-sm mb-3" @onclick="MarkAll">Marcar todas como leídas</button>
@@ -12,10 +12,10 @@
 @code {
     private List<FrontendTFG.Services.NotificationDto> items = new();
 
-    protected override async Task OnInitializedAsync() => items = await Notifications.GetFeedAsync();
+    protected override async Task OnInitializedAsync() => items = await NotificationsR.GetFeedAsync();
 
     private async Task MarkAll()
     {
-        await Notifications.MarkAllAsReadAsync();
+        await NotificationsR.MarkAllAsReadAsync();
     }
 }
