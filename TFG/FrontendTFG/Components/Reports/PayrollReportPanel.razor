@@ -1,0 +1,59 @@
+@using FrontendTFG.DTOs.Reports
+
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span>Reporte de Nómina</span>
+        <div class="btn-group" role="group">
+            <button class="btn btn-sm btn-outline-primary" @onclick="OnRefresh">Refrescar</button>
+            <button class="btn btn-sm btn-success" @onclick="OnExport">Descargar CSV</button>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-striped mb-0">
+            <thead>
+                <tr>
+                    <th>Período</th>
+                    <th>Rango de Fechas</th>
+                    <th>Empleados</th>
+                    <th>Ingresos Brutos</th>
+                    <th>Deducciones</th>
+                    <th>Ejecutada</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Data.Any())
+                {
+                    <tr><td colspan="6" class="text-center text-muted">Sin datos</td></tr>
+                }
+                else
+                {
+                    @foreach (var item in Data)
+                    {
+                        <tr>
+                            <td>#@item.PeriodNo</td>
+                            <td>@item.PeriodStart.ToString("dd/MM/yyyy") - @item.PeriodEnd.ToString("dd/MM/yyyy")</td>
+                            <td>@item.TotalEmployees</td>
+                            <td>@item.TotalGrossEarnings.ToString("N2")</td>
+                            <td>@item.TotalDeductions.ToString("N2")</td>
+                            <td>@item.ExecutedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public List<PayrollReportItemDTO> Data { get; set; } = new();
+
+    [Parameter]
+    public EventCallback OnExport { get; set; }
+
+    [Parameter]
+    public EventCallback OnRefresh { get; set; }
+
+    [Parameter]
+    public bool IsLoading { get; set; }
+}

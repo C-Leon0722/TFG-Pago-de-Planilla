@@ -11,30 +11,30 @@ namespace ApiBackend.Endpoints
         {
             var group = routes.MapGroup("/api/deduction-types").WithTags(nameof(DeductionType));
 
-            group.MapGet("/", async (DeductionTypeUseCase app) =>
-                Results.Ok(await app.GetAll()));
+            group.MapGet("/", async (DeductionTypeUseCase deductionTypeUseCase) =>
+                Results.Ok(await deductionTypeUseCase.GetAll()));
 
-            group.MapGet("/{uuid:guid}", async (Guid uuid, DeductionTypeUseCase app) =>
+            group.MapGet("/{uuid:guid}", async (Guid uuid, DeductionTypeUseCase deductionTypeUseCase) =>
             {
-                var result = await app.GetByUuid(uuid);
+                var result = await deductionTypeUseCase.GetByUuid(uuid);
                 return result is DeductionType d
                     ? Results.Ok(d)
                     : Results.NotFound();
             });
 
-            group.MapPost("/", async (UpsertDeductionTypeDTO dto, DeductionTypeUseCase app) =>
+            group.MapPost("/", async (UpsertDeductionTypeDTO dto, DeductionTypeUseCase deductionTypeUseCase) =>
             {
-                var result = await app.Create(dto);
+                var result = await deductionTypeUseCase.Create(dto);
                 return Results.Created($"/api/deduction-types/{result.Uuid}", result);
             });
 
-            group.MapPut("/{uuid:guid}", async (Guid uuid, UpsertDeductionTypeDTO dto, DeductionTypeUseCase app) =>
-                await app.Update(uuid, dto)
+            group.MapPut("/{uuid:guid}", async (Guid uuid, UpsertDeductionTypeDTO dto, DeductionTypeUseCase deductionTypeUseCase) =>
+                await deductionTypeUseCase.Update(uuid, dto)
                     ? Results.Ok()
                     : Results.NotFound());
 
-            group.MapDelete("/{uuid:guid}", async (Guid uuid, ClaimsPrincipal principal, DeductionTypeUseCase app) =>
-                await app.Delete(uuid, principal)
+            group.MapDelete("/{uuid:guid}", async (Guid uuid, ClaimsPrincipal principal, DeductionTypeUseCase deductionTypeUseCase) =>
+                await deductionTypeUseCase.Delete(uuid, principal)
                     ? Results.Ok()
                     : Results.BadRequest("No se puede eliminar, ya fue usada en planilla"));
         }

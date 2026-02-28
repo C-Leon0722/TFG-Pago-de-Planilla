@@ -14,34 +14,34 @@ namespace ApiBackend.Endpoints
                 .MapGroup("/api/earning-types")
                 .WithTags(nameof(EarningType));
 
-            group.MapGet("/", async (EarningTypeUseCase app) =>
+            group.MapGet("/", async (EarningTypeUseCase earningTypeUseCase) =>
             {
-                return Results.Ok(await app.GetAll());
+                return Results.Ok(await earningTypeUseCase.GetAll());
             });
 
-            group.MapGet("/{uuid:guid}", async (Guid uuid,EarningTypeUseCase app) =>
+            group.MapGet("/{uuid:guid}", async (Guid uuid, EarningTypeUseCase earningTypeUseCase) =>
             {
-                var result = await app.GetByUuid(uuid);
+                var result = await earningTypeUseCase.GetByUuid(uuid);
                 return result is null
                     ? Results.NotFound()
                     : Results.Ok(result);
             });
 
-            group.MapPost("/", async (UpsertEarningTypeDTO dto,EarningTypeUseCase app) =>
+            group.MapPost("/", async (UpsertEarningTypeDTO dto, EarningTypeUseCase earningTypeUseCase) =>
             {
-                var result = await app.Create(dto);
+                var result = await earningTypeUseCase.Create(dto);
                 return Results.Created($"/api/earning-types/{result.Uuid}", result);
             });
 
-            group.MapPut("/{uuid:guid}", async (Guid uuid, UpsertEarningTypeDTO dto, EarningTypeUseCase app) =>
+            group.MapPut("/{uuid:guid}", async (Guid uuid, UpsertEarningTypeDTO dto, EarningTypeUseCase earningTypeUseCase) =>
             {
-                var success = await app.Update(uuid, dto);
+                var success = await earningTypeUseCase.Update(uuid, dto);
                 return success ? Results.Ok() : Results.NotFound();
             });
 
-            group.MapDelete("/{uuid:guid}", async ( Guid uuid, ClaimsPrincipal principal, EarningTypeUseCase app) =>
+            group.MapDelete("/{uuid:guid}", async (Guid uuid, ClaimsPrincipal principal, EarningTypeUseCase earningTypeUseCase) =>
             {
-                var success = await app.Delete(uuid, principal);
+                var success = await earningTypeUseCase.Delete(uuid, principal);
                 return success
                     ? Results.Ok()
                     : Results.BadRequest("No se puede eliminar, ya fue usado");

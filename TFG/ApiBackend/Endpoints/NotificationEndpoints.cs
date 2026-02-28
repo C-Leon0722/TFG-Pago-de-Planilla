@@ -1,5 +1,6 @@
 using Aplicacion.UseCases;
 using Infrastructura.Extensions;
+using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 
 namespace ApiBackend.Endpoints;
@@ -12,7 +13,7 @@ public static class NotificationEndpoints
             .WithTags("Notifications")
             .RequireAuthorization();
 
-        group.MapGet("/feed", async (ClaimsPrincipal principal, NotificationUseCase app) =>
+        group.MapGet("/feed", async (ClaimsPrincipal principal, [FromServices] NotificationUseCase app) =>
         {
             var employeeUuid = principal.GetEmployeeUuid();
             var roleName = principal.FindFirst(ClaimTypes.Role)?.Value ?? string.Empty;

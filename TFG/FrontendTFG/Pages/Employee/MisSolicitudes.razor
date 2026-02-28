@@ -2,6 +2,7 @@
 @attribute [Authorize(Policy = "IsEmployee")]
 @inject ApiService ApiService
 @inject IToastService ToastService
+@inject IJSRuntime JSRuntime
 
 <PageTitle>Mis Solicitudes</PageTitle>
 
@@ -13,6 +14,7 @@
         </button>
     </div>
 
+    <!-- Filtros -->
     <div class="card mb-3">
         <div class="card-body">
             <div class="row g-2">
@@ -43,38 +45,82 @@
                     <label class="form-label">Hasta</label>
                     <InputDate class="form-control" @bind-Value="_endDateFilter" />
                 </div>
+            </div>
+            <div class="row g-2 mt-2">
                 <div class="col-12 col-md-8">
                     <label class="form-label">Buscar</label>
                     <InputText class="form-control" @bind-Value="_searchTerm" placeholder="Buscar por motivo o tipo" />
                 </div>
-                <div class="col-12 col-md-4 d-flex align-items-end justify-content-end">
-                    <button class="btn btn-outline-secondary" @onclick="ClearFilters">Limpiar filtros</button>
+                <div class="col-12 col-md-4 d-flex align-items-end">
+                    <button class="btn btn-outline-secondary w-100" @onclick="ClearFilters">Limpiar filtros</button>
                 </div>
             </div>
         </div>
     </div>
 
-    <DataTable TItem="LeaveRequestListItemDTO"
-               Items="_requests"
-               FilteredItems="FilteredRequests"
-               IsLoading="_isLoading"
-               SearchTerm="_searchTerm"
-               EntityName="Solicitud"
-               EntityNamePlural="Solicitudes"
-               EmptyTitle="No hay solicitudes"
-               EmptyMessage="Aún no has creado solicitudes"
-               EmptyIcon="@IconNames.Docs"
-               ShowAddButton="false"
-               HeaderContent="@TableHeader"
-               RowContent="@TableRow"
-               OnSearchCleared="OnSearchCleared">
-    </DataTable>
+    <!-- Tabla de solicitudes -->
+    @if (_isLoading)
+    {
+        <div class="text-center py-5">
+            <div class="spinner-border" role="status"></div>
+        </div>
+    }
+    else if (!FilteredRequests.Any())
+    {
+        <div class="alert alert-info">No hay solicitudes que mostrar.</div>
+    }
+    else
+    {
+        <div class="card">
+            <div class="table-responsive">
+                <table class="table table-striped mb-0">
+                    <thead>
+                        <tr>
+                            <th>Tipo</th>
+                            <th>Desde</th>
+                            <th>Hasta</th>
+                            <th>Motivo</th>
+                            <th>Estado</th>
+                            <th>Creada</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var request in FilteredRequests)
+                        {
+                            <tr>
+                                <td>@GetLeaveTypeName(request.LeaveTypeUuid)</td>
+                                <td>@request.StartDate.ToString("dd/MM/yyyy")</td>
+                                <td>@request.EndDate.ToString("dd/MM/yyyy")</td>
+                                <td>@request.Reason</td>
+                                <td>
+                                    <span class="badge @GetStatusBadge(request.Status)">
+                                        @GetStatusText(request.Status)
+                                    </span>
+                                </td>
+                                <td>@request.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                                <td>
+                                    @if (IsPending(request.Status))
+                                    {
+                                        <button class="btn btn-sm btn-outline-danger" @onclick="() => ConfirmDeleteRequest(request.Uuid)">
+                                            <Icon Name="@IconNames.Delete" Width="14" Height="14" /> Eliminar
+                                        </button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
 </div>
 
+<!-- Modal: Crear solicitud -->
 @if (_showCreateModal)
 {
     <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0, 0, 0, 0.4);">
-        <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
             <div class="modal-content">
                 <div class="modal-header">
                     <h5 class="modal-title">Nueva Solicitud</h5>
@@ -104,15 +150,6 @@
                             <label class="form-label">Motivo</label>
                             <InputTextArea class="form-control" rows="3" @bind-Value="_createModel.Reason" />
                         </div>
-
-                        @if (IsIncapacityType(_createModel.LeaveTypeUuid))
-                        {
-                            <div class="col-12">
-                                <label class="form-label">Adjuntos de incapacidad</label>
-                                <InputFile OnChange="HandleAttachmentsSelected" multiple class="form-control" />
-                                <small class="text-muted">Este tipo requiere al menos un documento adjunto.</small>
-                            </div>
-                        }
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -130,6 +167,7 @@
     </div>
 }
 
+<!-- Modal: Confirmar eliminación -->
 @if (_showDeleteConfirmModal)
 {
     <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0, 0, 0, 0.4);">
@@ -140,7 +178,7 @@
                     <button type="button" class="btn-close" @onclick="CloseDeleteModal"></button>
                 </div>
                 <div class="modal-body">
-                    ¿Deseas eliminar esta solicitud pendiente?
+                    ¿Deseas eliminar esta solicitud pendiente? Esta acción no se puede deshacer.
                 </div>
                 <div class="modal-footer">
                     <button class="btn btn-outline-secondary" @onclick="CloseDeleteModal">Cancelar</button>
@@ -173,42 +211,8 @@
     private DateTime? _startDateFilter;
     private DateTime? _endDateFilter;
 
-    private CreateRequestModel _createModel = new();
+    private CreateLeaveRequestDTO _createModel = new();
     private Guid? _requestToDelete;
-
-    protected override async Task OnInitializedAsync()
-    {
-        await LoadDataAsync();
-    }
-
-    private RenderFragment TableHeader => @<>
-        <th>Tipo</th>
-        <th>Creada</th>
-        <th>Rango</th>
-        <th>Días</th>
-        <th>Estado</th>
-        <th>Acciones</th>
-    </>;
-
-    private RenderFragment<LeaveRequestListItemDTO> TableRow => request => @<>
-        <td>@GetLeaveTypeName(request.LeaveTypeUuid)</td>
-        <td>@request.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")</td>
-        <td>@request.StartDate.ToString("dd/MM/yyyy") - @request.EndDate.ToString("dd/MM/yyyy")</td>
-        <td>@request.TotalDays</td>
-        <td><span class="badge @GetStatusBadge(request.Status)">@GetStatusText(request.Status)</span></td>
-        <td>
-            @if (IsPending(request.Status))
-            {
-                <button class="btn btn-sm btn-outline-danger" @onclick="() => ConfirmDeleteRequest(request.Uuid)">
-                    <Icon Name="@IconNames.Delete" Width="14" Height="14" />
-                </button>
-            }
-            else
-            {
-                <span class="text-muted">-</span>
-            }
-        </td>
-    </>;
 
     private IEnumerable<LeaveRequestListItemDTO> FilteredRequests
     {
@@ -216,37 +220,34 @@
         {
             var query = _requests.AsEnumerable();
 
-            if (Guid.TryParse(_selectedLeaveTypeFilter, out var leaveTypeUuid))
-            {
-                query = query.Where(r => r.LeaveTypeUuid == leaveTypeUuid);
-            }
+            if (!string.IsNullOrWhiteSpace(_searchTerm))
+                query = query.Where(r => r.Reason.Contains(_searchTerm, StringComparison.OrdinalIgnoreCase));
 
             if (!string.IsNullOrWhiteSpace(_selectedStatusFilter))
-            {
-                query = query.Where(r => string.Equals(r.Status, _selectedStatusFilter, StringComparison.OrdinalIgnoreCase));
-            }
+                query = query.Where(r => r.Status == _selectedStatusFilter);
+
+            if (!string.IsNullOrWhiteSpace(_selectedLeaveTypeFilter) && Guid.TryParse(_selectedLeaveTypeFilter, out var leaveTypeUuid))
+                query = query.Where(r => r.LeaveTypeUuid == leaveTypeUuid);
 
             if (_startDateFilter.HasValue)
             {
-                var start = DateOnly.FromDateTime(_startDateFilter.Value.Date);
+                var start = DateOnly.FromDateTime(_startDateFilter.Value);
                 query = query.Where(r => r.StartDate >= start);
             }
 
             if (_endDateFilter.HasValue)
             {
-                var end = DateOnly.FromDateTime(_endDateFilter.Value.Date);
+                var end = DateOnly.FromDateTime(_endDateFilter.Value);
                 query = query.Where(r => r.EndDate <= end);
-            }
-
-            if (!string.IsNullOrWhiteSpace(_searchTerm))
-            {
-                query = query.Where(r =>
-                    (r.Reason?.Contains(_searchTerm, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                    GetLeaveTypeName(r.LeaveTypeUuid).Contains(_searchTerm, StringComparison.OrdinalIgnoreCase));
             }
 
             return query.OrderByDescending(r => r.CreatedAt).ToList();
         }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDataAsync();
     }
 
     private async Task LoadDataAsync()
@@ -256,20 +257,14 @@
         {
             var leaveTypesResult = await ApiService.GetApiDataAsync<List<LeaveTypeDTO>>("api/LeaveType/");
             if (leaveTypesResult.IsSuccess && leaveTypesResult.Data is not null)
-            {
-                _leaveTypes.Clear();
                 _leaveTypes.AddRange(leaveTypesResult.Data);
-            }
 
             var requestsResult = await ApiService.GetApiDataAsync<List<LeaveRequestListItemDTO>>("api/leave-requests/mine");
-            if (!requestsResult.IsSuccess || requestsResult.Data is null)
-            {
-                ToastService.Error(requestsResult.ErrorMessage ?? "No se pudieron cargar las solicitudes");
-                return;
-            }
-
             _requests.Clear();
-            _requests.AddRange(requestsResult.Data.OrderByDescending(x => x.CreatedAt));
+            if (requestsResult.IsSuccess && requestsResult.Data is not null)
+                _requests.AddRange(requestsResult.Data);
+            else
+                ToastService.Error(requestsResult.ErrorMessage ?? "Error al cargar solicitudes");
         }
         finally
         {
@@ -279,7 +274,7 @@
 
     private void OpenCreateModal()
     {
-        _createModel = new CreateRequestModel();
+        _createModel = new();
         _showCreateModal = true;
     }
 
@@ -288,43 +283,17 @@
         _showCreateModal = false;
     }
 
-    private async Task HandleAttachmentsSelected(InputFileChangeEventArgs args)
-    {
-        _createModel.Attachments.Clear();
-
-        foreach (var file in args.GetMultipleFiles(5))
-        {
-            await using var stream = file.OpenReadStream(2 * 1024 * 1024);
-            using var ms = new MemoryStream();
-            await stream.CopyToAsync(ms);
-
-            _createModel.Attachments.Add(new CreateLeaveAttachmentDTO
-            {
-                FileName = file.Name,
-                ContentType = file.ContentType,
-                ContentBase64 = Convert.ToBase64String(ms.ToArray())
-            });
-        }
-    }
-
     private async Task CreateRequestAsync()
     {
-        var cutoffValidation = PayrollPeriodHelper.ValidateCutoff(DateTime.Now);
-        if (!cutoffValidation.isValid)
-        {
-            ToastService.Warning(cutoffValidation.errorMessage);
-            return;
-        }
-
         if (_createModel.LeaveTypeUuid == Guid.Empty)
         {
-            ToastService.Warning("Selecciona el tipo de solicitud");
+            ToastService.Warning("Selecciona un tipo de solicitud");
             return;
         }
 
-        if (!_createModel.StartDate.HasValue || !_createModel.EndDate.HasValue)
+        if (_createModel.StartDate == null || _createModel.EndDate == null)
         {
-            ToastService.Warning("Selecciona las fechas de inicio y fin");
+            ToastService.Warning("Selecciona las fechas");
             return;
         }
 
@@ -335,59 +304,28 @@
         }
 
         _isSaving = true;
-
         try
         {
-            var selectedType = _leaveTypes.FirstOrDefault(x => x.Uuid == _createModel.LeaveTypeUuid);
-            if (selectedType is null)
+            var payload = new CreateLeaveRequestDTO
             {
-                ToastService.Error("Tipo de solicitud inválido");
-                return;
-            }
+                LeaveTypeUuid = _createModel.LeaveTypeUuid,
+                StartDate = _createModel.StartDate,
+                EndDate = _createModel.EndDate,
+                Reason = _createModel.Reason
+            };
 
-            ApiService.ApiResult<object> result;
+            var result = await ApiService.PostApiDataAsync<LeaveRequestListItemDTO>("api/leave-requests", payload);
 
-            if (string.Equals(selectedType.Code, "INC", StringComparison.OrdinalIgnoreCase))
+            if (result.IsSuccess)
             {
-                if (_createModel.Attachments.Count == 0)
-                {
-                    ToastService.Warning("Debes adjuntar al menos un documento para incapacidad");
-                    return;
-                }
-
-                var incapacityPayload = new CreateLeaveRequestIncapacityDTO
-                {
-                    LeaveTypeUuid = _createModel.LeaveTypeUuid,
-                    StartDate = _createModel.StartDate.Value,
-                    EndDate = _createModel.EndDate.Value,
-                    Reason = _createModel.Reason,
-                    Attachments = _createModel.Attachments
-                };
-
-                result = await ApiService.PostApiDataAsync<object>("api/leave-requests/incapacity", incapacityPayload);
+                ToastService.Success("Solicitud creada correctamente");
+                CloseCreateModal();
+                await LoadDataAsync();
             }
             else
             {
-                var payload = new CreateLeaveRequestDTO
-                {
-                    LeaveTypeUuid = _createModel.LeaveTypeUuid,
-                    StartDate = _createModel.StartDate.Value,
-                    EndDate = _createModel.EndDate.Value,
-                    Reason = _createModel.Reason
-                };
-
-                result = await ApiService.PostApiDataAsync<object>("api/leave-requests/vacation", payload);
+                ToastService.Error(result.ErrorMessage ?? "Error al crear solicitud");
             }
-
-            if (!result.IsSuccess)
-            {
-                ToastService.Error(result.ErrorMessage ?? "No se pudo crear la solicitud");
-                return;
-            }
-
-            ToastService.Success("Solicitud creada correctamente");
-            _showCreateModal = false;
-            await LoadDataAsync();
         }
         finally
         {
@@ -395,25 +333,43 @@
         }
     }
 
-    private async Task DeleteRequestAsync(Guid requestUuid)
+    private void ConfirmDeleteRequest(Guid requestUuid)
     {
-        var result = await ApiService.DeleteApiDataAsync($"api/leave-requests/{requestUuid}");
-        if (!result.Item1)
-        {
-            ToastService.Error(string.IsNullOrWhiteSpace(result.Item2)
-                ? "No se pudo eliminar la solicitud"
-                : result.Item2);
-            return;
-        }
-
-        ToastService.Success("Solicitud eliminada correctamente");
-        await LoadDataAsync();
+        _requestToDelete = requestUuid;
+        _showDeleteConfirmModal = true;
     }
 
-    private Task OnSearchCleared()
+    private void CloseDeleteModal()
     {
-        _searchTerm = string.Empty;
-        return Task.CompletedTask;
+        _showDeleteConfirmModal = false;
+        _requestToDelete = null;
+    }
+
+    private async Task DeleteConfirmedAsync()
+    {
+        if (!_requestToDelete.HasValue)
+            return;
+
+        _isDeleting = true;
+        try
+        {
+            var result = await ApiService.DeleteApiDataAsync($"api/leave-requests/{_requestToDelete}");
+
+            if (result.Item1)
+            {
+                ToastService.Success("Solicitud eliminada correctamente");
+                CloseDeleteModal();
+                await LoadDataAsync();
+            }
+            else
+            {
+                ToastService.Error("Error al eliminar solicitud");
+            }
+        }
+        finally
+        {
+            _isDeleting = false;
+        }
     }
 
     private void ClearFilters()
@@ -427,71 +383,32 @@
 
     private string GetLeaveTypeName(Guid leaveTypeUuid)
     {
-        return _leaveTypes.FirstOrDefault(x => x.Uuid == leaveTypeUuid)?.Name ?? "Sin tipo";
+        return _leaveTypes.FirstOrDefault(lt => lt.Uuid == leaveTypeUuid)?.Name ?? "Desconocido";
     }
 
-    private static bool IsPending(string? status)
-        => string.Equals(status, "PENDING", StringComparison.OrdinalIgnoreCase);
-
-    private static string GetStatusText(string? status) => status?.ToUpperInvariant() switch
+    private string GetStatusBadge(string status) => status switch
     {
-        "PENDING" => "Pendiente",
-        "APPROVED" => "Aprobada",
-        "REJECTED" => "Rechazada",
-        _ => status ?? "Desconocido"
-    };
-
-    private static string GetStatusBadge(string? status) => status?.ToUpperInvariant() switch
-    {
-        "PENDING" => "bg-warning text-dark",
         "APPROVED" => "bg-success",
         "REJECTED" => "bg-danger",
+        "PENDING" => "bg-warning text-dark",
         _ => "bg-secondary"
     };
 
-    private bool IsIncapacityType(Guid leaveTypeUuid)
+    private string GetStatusText(string status) => status switch
     {
-        var type = _leaveTypes.FirstOrDefault(x => x.Uuid == leaveTypeUuid);
-        return string.Equals(type?.Code, "INC", StringComparison.OrdinalIgnoreCase);
-    }
+        "APPROVED" => "Aprobada",
+        "REJECTED" => "Rechazada",
+        "PENDING" => "Pendiente",
+        _ => status
+    };
 
-    private void ConfirmDeleteRequest(Guid requestUuid)
-    {
-        _requestToDelete = requestUuid;
-        _showDeleteConfirmModal = true;
-    }
+    private bool IsPending(string status) => status == "PENDING";
 
-    private void CloseDeleteModal()
-    {
-        _requestToDelete = null;
-        _showDeleteConfirmModal = false;
-    }
-
-    private async Task DeleteConfirmedAsync()
-    {
-        if (!_requestToDelete.HasValue)
-        {
-            return;
-        }
-
-        _isDeleting = true;
-        try
-        {
-            await DeleteRequestAsync(_requestToDelete.Value);
-            CloseDeleteModal();
-        }
-        finally
-        {
-            _isDeleting = false;
-        }
-    }
-
-    private sealed class CreateRequestModel
+    private class CreateLeaveRequestDTO
     {
         public Guid LeaveTypeUuid { get; set; }
-        public DateOnly? StartDate { get; set; }
-        public DateOnly? EndDate { get; set; }
-        public string? Reason { get; set; }
-        public List<CreateLeaveAttachmentDTO> Attachments { get; set; } = new();
+        public DateTime? StartDate { get; set; }
+        public DateTime? EndDate { get; set; }
+        public string Reason { get; set; } = string.Empty;
     }
 }

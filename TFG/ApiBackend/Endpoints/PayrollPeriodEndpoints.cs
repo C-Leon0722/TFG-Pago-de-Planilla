@@ -17,26 +17,26 @@ namespace ApiBackend.Endpoints
             group.MapGet("/", async (TFGContext db) =>
                 Results.Ok(await db.PayrollPeriods.AsNoTracking().OrderByDescending(x => x.StartDate).ToListAsync()));
 
-            group.MapGet("/calendar/{calendarUuid:guid}", async (Guid calendarUuid, PayrollPeriodUseCase app) =>
-                Results.Ok(await app.GetByCalendar(calendarUuid)));
+            group.MapGet("/calendar/{calendarUuid:guid}", async (Guid calendarUuid, PayrollPeriodUseCase payrollPeriodUseCase) =>
+                Results.Ok(await payrollPeriodUseCase.GetByCalendar(calendarUuid)));
 
-            group.MapGet("/{uuid:guid}", async (Guid uuid, PayrollPeriodUseCase app) =>
+            group.MapGet("/{uuid:guid}", async (Guid uuid, PayrollPeriodUseCase payrollPeriodUseCase) =>
             {
-                var result = await app.GetByUuid(uuid);
+                var result = await payrollPeriodUseCase.GetByUuid(uuid);
                 return result is PayrollPeriod pp ? Results.Ok(pp) : Results.NotFound();
             });
 
-            group.MapPost("/", async (CreatePayrollPeriodDTO dto, PayrollPeriodUseCase app) =>
+            group.MapPost("/", async (CreatePayrollPeriodDTO dto, PayrollPeriodUseCase payrollPeriodUseCase) =>
             {
-                var result = await app.Create(dto);
+                var result = await payrollPeriodUseCase.Create(dto);
                 return Results.Created($"/api/payroll-periods/{result.Uuid}", result);
             });
 
-            group.MapPut("/{uuid:guid}", async (Guid uuid, CreatePayrollPeriodDTO dto, PayrollPeriodUseCase app) =>
-                await app.Update(uuid, dto) ? Results.Ok() : Results.NotFound());
+            group.MapPut("/{uuid:guid}", async (Guid uuid, CreatePayrollPeriodDTO dto, PayrollPeriodUseCase payrollPeriodUseCase) =>
+                await payrollPeriodUseCase.Update(uuid, dto) ? Results.Ok() : Results.NotFound());
 
-            group.MapDelete("/{uuid:guid}", async (Guid uuid, ClaimsPrincipal principal, PayrollPeriodUseCase app) =>
-                await app.Delete(uuid, principal) ? Results.Ok() : Results.NotFound());
+            group.MapDelete("/{uuid:guid}", async (Guid uuid, ClaimsPrincipal principal, PayrollPeriodUseCase payrollPeriodUseCase) =>
+                await payrollPeriodUseCase.Delete(uuid, principal) ? Results.Ok() : Results.NotFound());
         }
     }
 }

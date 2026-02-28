@@ -12,40 +12,40 @@ public static class JobPositionEndpoints
     {
         var group = routes.MapGroup("/api/JobPosition").WithTags(nameof(JobPosition));
 
-        group.MapGet("/", async (JobPositionUseCase app) =>
+        group.MapGet("/", async (JobPositionUseCase jobPositionUseCase) =>
         {
-            return await app.GetAllJobPositions();
+            return await jobPositionUseCase.GetAllJobPositions();
         })
         .WithName("GetAllJobPositions");
 
-        group.MapGet("/{uuid}", async Task<Results<Ok<JobPosition>, NotFound>> (Guid uuid, JobPositionUseCase app) =>
+        group.MapGet("/{uuid}", async Task<Results<Ok<JobPosition>, NotFound>> (Guid uuid, JobPositionUseCase jobPositionUseCase) =>
         {
-            return await app.GetJobPositionByUuid(uuid) is JobPosition model ? TypedResults.Ok(model) : TypedResults.NotFound();
+            return await jobPositionUseCase.GetJobPositionByUuid(uuid) is JobPosition model ? TypedResults.Ok(model) : TypedResults.NotFound();
         })
         .WithName("GetJobPositionByUuid");
 
-        group.MapPut("/{uuid}", async Task<Results<Ok, NotFound>> (Guid uuid, UpsertJobPositionDTO department, JobPositionUseCase app) =>
+        group.MapPut("/{uuid}", async Task<Results<Ok, NotFound>> (Guid uuid, UpsertJobPositionDTO department, JobPositionUseCase jobPositionUseCase) =>
         {
-            var success = await app.UpdateJobPosition(uuid, department);
+            var success = await jobPositionUseCase.UpdateJobPosition(uuid, department);
 
             return success ? TypedResults.Ok() : TypedResults.NotFound();
         })
         .WithName("UpdateJobPosition");
 
-        group.MapPost("/", async (UpsertJobPositionDTO department, JobPositionUseCase app) =>
+        group.MapPost("/", async (UpsertJobPositionDTO department, JobPositionUseCase jobPositionUseCase) =>
         {
-            var newJobPosition = await app.CreateJobPosition(department);
+            var newJobPosition = await jobPositionUseCase.CreateJobPosition(department);
 
             return TypedResults.Created($"/api/JobPosition/{newJobPosition.Uuid}", newJobPosition);
         })
         .WithName("CreateJobPosition");
 
-        group.MapDelete("/{uuid}", async Task<Results<Ok, NotFound, BadRequest>> (Guid uuid, ClaimsPrincipal principal, JobPositionUseCase app) =>
+        group.MapDelete("/{uuid}", async Task<Results<Ok, NotFound, BadRequest>> (Guid uuid, ClaimsPrincipal principal, JobPositionUseCase jobPositionUseCase) =>
         {
             if (principal == null)
                 return TypedResults.BadRequest();
 
-            var success = await app.DeleteJobPosition(uuid, principal);
+            var success = await jobPositionUseCase.DeleteJobPosition(uuid, principal);
 
             return success ? TypedResults.Ok() : TypedResults.NotFound();
         })

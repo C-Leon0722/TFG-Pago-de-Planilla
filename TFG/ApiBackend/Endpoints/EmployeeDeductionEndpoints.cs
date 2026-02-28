@@ -11,30 +11,30 @@ public static class EmployeeDeductionEndpoints
     {
         var group = routes.MapGroup("/api/employee-deductions").WithTags(nameof(EmployeeDeduction));
 
-        group.MapGet("/employee/{employeeUuid:guid}", async (Guid employeeUuid, EmployeeDeductionUseCase app) =>
-            Results.Ok(await app.GetByEmployee(employeeUuid)));
+        group.MapGet("/employee/{employeeUuid:guid}", async (Guid employeeUuid, EmployeeDeductionUseCase employeeDeductionUseCase) =>
+            Results.Ok(await employeeDeductionUseCase.GetByEmployee(employeeUuid)));
 
-        group.MapGet("/{uuid:guid}", async (Guid uuid, EmployeeDeductionUseCase app) =>
+        group.MapGet("/{uuid:guid}", async (Guid uuid, EmployeeDeductionUseCase employeeDeductionUseCase) =>
         {
-            var result = await app.GetByUuid(uuid);
+            var result = await employeeDeductionUseCase.GetByUuid(uuid);
             return result is EmployeeDeduction ed
                 ? Results.Ok(ed)
                 : Results.NotFound();
         });
 
-        group.MapPost("/", async (UpsertEmployeeDeductionDTO dto, EmployeeDeductionUseCase app) =>
+        group.MapPost("/", async (UpsertEmployeeDeductionDTO dto, EmployeeDeductionUseCase employeeDeductionUseCase) =>
         {
-            var result = await app.Create(dto);
+            var result = await employeeDeductionUseCase.Create(dto);
             return Results.Created($"/api/employee-deductions/{result.Uuid}", result);
         });
 
-        group.MapPut("/{uuid:guid}", async (Guid uuid, UpsertEmployeeDeductionDTO dto, EmployeeDeductionUseCase app) =>
-            await app.Update(uuid, dto)
+        group.MapPut("/{uuid:guid}", async (Guid uuid, UpsertEmployeeDeductionDTO dto, EmployeeDeductionUseCase employeeDeductionUseCase) =>
+            await employeeDeductionUseCase.Update(uuid, dto)
                 ? Results.Ok()
                 : Results.NotFound());
 
-        group.MapDelete("/{uuid:guid}", async (Guid uuid, ClaimsPrincipal principal, EmployeeDeductionUseCase app) =>
-            await app.Delete(uuid, principal)
+        group.MapDelete("/{uuid:guid}", async (Guid uuid, ClaimsPrincipal principal, EmployeeDeductionUseCase employeeDeductionUseCase) =>
+            await employeeDeductionUseCase.Delete(uuid, principal)
                 ? Results.Ok()
                 : Results.NotFound());
     }

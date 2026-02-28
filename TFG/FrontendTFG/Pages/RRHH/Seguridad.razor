@@ -1,82 +1,244 @@
 @page "/seguridad"
 @attribute [Authorize(Roles = $"{RoleConstants.RRHH},{RoleConstants.Admin}")]
+@using FrontendTFG.DTOs.Security
 @inject ApiService ApiService
 @inject IToastService ToastService
 
-<h1>Seguridad</h1>
+<PageTitle>Seguridad</PageTitle>
+
+<h1>Seguridad y Control de Acceso</h1>
 
 <div class="row g-3 mb-3">
-    <div class="col-md-6"><div class="card"><div class="card-body"><div class="text-muted">Cuentas</div><div class="h4">@_accounts.Count</div></div></div></div>
-    <div class="col-md-6"><div class="card"><div class="card-body"><div class="text-muted">Roles</div><div class="h4">@_roles.Count</div></div></div></div>
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted">Cuentas Totales</div><div class="h4">@_accounts.Count</div></div></div></div>
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted">Activas</div><div class="h4">@_accounts.Count(x => x.Status == "ACTIVE")</div></div></div></div>
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted">Inactivas</div><div class="h4">@_accounts.Count(x => x.Status == "INACTIVE")</div></div></div></div>
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted">Roles</div><div class="h4">@_roles.Count</div></div></div></div>
 </div>
 
-@if (_isLoading)
-{
-    <div class="spinner-border" role="status"></div>
-}
-else
-{
-    <div class="card mb-3">
-        <div class="card-header">Cuentas</div>
-        <div class="table-responsive">
-            <table class="table mb-0">
-                <thead><tr><th>UUID</th><th>Estado</th><th>Rol UUID</th></tr></thead>
-                <tbody>
-                @foreach (var a in _accounts.Take(15))
-                {
-                    <tr>
-                        <td>@a.Uuid</td>
-                        <td>@a.Status</td>
-                        <td>@a.RoleUuid</td>
-                    </tr>
-                }
-                </tbody>
-            </table>
+<div class="card mb-3">
+    <div class="card-body">
+        <div class="row g-2">
+            <div class="col-md-8">
+                <label class="form-label">Buscar cuenta</label>
+                <InputText class="form-control" placeholder="Nombre o rol..." @bind-Value="_searchFilter" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Estado</label>
+                <select class="form-select" @bind="_statusFilter">
+                    <option value="">Todos</option>
+                    <option value="ACTIVE">Activas</option>
+                    <option value="INACTIVE">Inactivas</option>
+                </select>
+            </div>
         </div>
     </div>
+</div>
 
-    <div class="card">
-        <div class="card-header">Roles</div>
-        <div class="table-responsive">
-            <table class="table mb-0">
-                <thead><tr><th>Nombre</th><th>Nivel</th><th>Estado</th></tr></thead>
-                <tbody>
-                @foreach (var r in _roles)
+<div class="card mb-3">
+    <div class="card-header">Cuentas de usuario</div>
+    <div class="table-responsive">
+        <table class="table table-striped mb-0">
+            <thead>
+                <tr>
+                    <th>Nombre</th>
+                    <th>Rol</th>
+                    <th>Estado</th>
+                    <th>Creada</th>
+                    <th>Actualizada</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!FilteredAccounts.Any())
                 {
-                    <tr>
-                        <td>@r.Name</td>
-                        <td>@r.Level</td>
-                        <td>@r.Status</td>
-                    </tr>
+                    <tr><td colspan="6" class="text-center text-muted">Sin cuentas para los filtros aplicados.</td></tr>
                 }
-                </tbody>
-            </table>
-        </div>
+                else
+                {
+                    @foreach (var account in FilteredAccounts)
+                    {
+                        <tr>
+                            <td>@account.PersonName</td>
+                            <td><span class="badge bg-info">@account.RoleName</span></td>
+                            <td>
+                                @if (account.Status == "ACTIVE")
+                                {
+                                    <span class="badge bg-success">Activa</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-danger">Inactiva</span>
+                                }
+                            </td>
+                            <td>@account.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                            <td>@(account.UpdatedAt?.ToString("dd/MM/yyyy HH:mm") ?? "-")</td>
+                            <td>
+                                @if (account.Status == "ACTIVE")
+                                {
+                                    <button class="btn btn-sm btn-outline-danger" @onclick="@(() => DeactivateAsync(account))">Desactivar</button>
+                                }
+                                else
+                                {
+                                    <button class="btn btn-sm btn-outline-success" @onclick="@(() => ActivateAsync(account))">Activar</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
     </div>
-}
+</div>
+
+<div class="card">
+    <div class="card-header">Roles del sistema</div>
+    <div class="table-responsive">
+        <table class="table table-striped mb-0">
+            <thead>
+                <tr>
+                    <th>Nombre</th>
+                    <th>Nivel</th>
+                    <th>Estado</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!_roles.Any())
+                {
+                    <tr><td colspan="3" class="text-center text-muted">Sin roles.</td></tr>
+                }
+                else
+                {
+                    @foreach (var role in _roles.OrderBy(x => x.Level))
+                    {
+                        <tr>
+                            <td>@role.Name</td>
+                            <td>@role.Level</td>
+                            <td>@role.Status</td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
 
 @code {
     private bool _isLoading;
-    private readonly List<AccountDTO> _accounts = new();
+    private string _searchFilter = string.Empty;
+    private string _statusFilter = string.Empty;
+
+    private readonly List<AccountSecurityDTO> _accounts = new();
     private readonly List<RoleDTO> _roles = new();
 
+    private IEnumerable<AccountSecurityDTO> FilteredAccounts
+    {
+        get
+        {
+            var query = _accounts.AsEnumerable();
+
+            if (!string.IsNullOrWhiteSpace(_searchFilter))
+                query = query.Where(x => x.PersonName.Contains(_searchFilter, StringComparison.OrdinalIgnoreCase)
+                    || x.RoleName.Contains(_searchFilter, StringComparison.OrdinalIgnoreCase));
+
+            if (!string.IsNullOrWhiteSpace(_statusFilter))
+                query = query.Where(x => x.Status == _statusFilter);
+
+            return query.OrderByDescending(x => x.UpdatedAt ?? x.CreatedAt).ToList();
+        }
+    }
+
     protected override async Task OnInitializedAsync()
+    {
+        await LoadAllAsync();
+    }
+
+    private async Task LoadAllAsync()
     {
         _isLoading = true;
         try
         {
-            var accounts = await ApiService.GetApiDataAsync<List<AccountDTO>>("api/Account/");
-            var roles = await ApiService.GetApiDataAsync<List<RoleDTO>>("api/Role/");
-
-            if (accounts.IsSuccess && accounts.Data is not null) _accounts.AddRange(accounts.Data);
-            if (roles.IsSuccess && roles.Data is not null) _roles.AddRange(roles.Data.OrderBy(x => x.Level));
-
-            if (!accounts.IsSuccess || !roles.IsSuccess)
-                ToastService.Warning("No se pudo cargar completamente el módulo de seguridad.");
+            await LoadAccountsAsync();
+            await LoadRolesAsync();
         }
         finally
         {
             _isLoading = false;
         }
     }
+
+    private async Task LoadAccountsAsync()
+    {
+        var result = await ApiService.GetApiDataAsync<List<AccountSecurityDTO>>("api/security/accounts");
+        _accounts.Clear();
+        if (result.IsSuccess && result.Data is not null)
+            _accounts.AddRange(result.Data);
+        else
+            ToastService.Error(result.ErrorMessage ?? "No se pudieron cargar las cuentas.");
+    }
+
+    private async Task LoadRolesAsync()
+    {
+        var result = await ApiService.GetApiDataAsync<List<RoleDTO>>("api/Role/");
+        _roles.Clear();
+        if (result.IsSuccess && result.Data is not null)
+            _roles.AddRange(result.Data);
+        else
+            ToastService.Warning("No se pudieron cargar los roles.");
+    }
+
+    private async Task DeactivateAsync(AccountSecurityDTO account)
+    {
+        if (!await ConfirmAsync($"¿Desactivar cuenta de {account.PersonName}?"))
+            return;
+
+        _isLoading = true;
+        try
+        {
+            var result = await ApiService.PutApiDataAsync<object>($"api/security/accounts/{account.Uuid}/deactivate", new { });
+            if (!result.IsSuccess)
+            {
+                ToastService.Error(result.ErrorMessage ?? "Error al desactivar cuenta.");
+                return;
+            }
+
+            ToastService.Success("Cuenta desactivada correctamente.");
+            await LoadAccountsAsync();
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task ActivateAsync(AccountSecurityDTO account)
+    {
+        if (!await ConfirmAsync($"¿Activar cuenta de {account.PersonName}?"))
+            return;
+
+        _isLoading = true;
+        try
+        {
+            var result = await ApiService.PutApiDataAsync<object>($"api/security/accounts/{account.Uuid}/activate", new { });
+            if (!result.IsSuccess)
+            {
+                ToastService.Error(result.ErrorMessage ?? "Error al activar cuenta.");
+                return;
+            }
+
+            ToastService.Success("Cuenta activada correctamente.");
+            await LoadAccountsAsync();
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task<bool> ConfirmAsync(string message)
+    {
+        return await JSRuntime.InvokeAsync<bool>("confirm", message);
+    }
+
+    [Inject]
+    private IJSRuntime JSRuntime { get; set; } = null!;
 }

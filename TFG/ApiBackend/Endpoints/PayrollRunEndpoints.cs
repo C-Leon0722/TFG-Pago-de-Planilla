@@ -1,6 +1,7 @@
 ﻿using Aplicacion.UseCases;
 using Dominio.Entidades;
 using Infrastructura.Contexto;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace ApiBackend.Endpoints
@@ -15,7 +16,7 @@ namespace ApiBackend.Endpoints
             group.MapGet("/", async (TFGContext db) =>
                 Results.Ok(await db.PayrollRuns.AsNoTracking().OrderByDescending(x => x.CreatedAt).ToListAsync()));
 
-            group.MapPost("/execute/{periodUuid:guid}", async (Guid periodUuid, PayrollUseCase app) =>
+            group.MapPost("/execute/{periodUuid:guid}", async (Guid periodUuid, [FromServices] PayrollUseCase app) =>
                 await app.ExecutePayroll(periodUuid)
                     ? Results.Ok()
                     : Results.BadRequest("No se pudo ejecutar la planilla"));

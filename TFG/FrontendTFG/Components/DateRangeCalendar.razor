@@ -1,0 +1,201 @@
+@using System.Globalization
+
+<div class="calendar-wrapper">
+    <div class="calendar-container">
+        <div class="calendar-header">
+            <button type="button" class="btn btn-sm" @onclick="PreviousMonth">? Anterior</button>
+            <span class="calendar-title">@CurrentDate.ToString("MMMM yyyy", new CultureInfo("es-ES"))</span>
+            <button type="button" class="btn btn-sm" @onclick="NextMonth">Siguiente ?</button>
+        </div>
+
+        <div class="calendar-grid">
+            <div class="day-header">L</div>
+            <div class="day-header">M</div>
+            <div class="day-header">X</div>
+            <div class="day-header">J</div>
+            <div class="day-header">V</div>
+            <div class="day-header">S</div>
+            <div class="day-header">D</div>
+
+            @foreach (var date in GetCalendarDays())
+            {
+                var dateOnly = DateOnly.FromDateTime(date);
+                var isInRange = dateOnly >= SelectedStartDate && dateOnly <= SelectedEndDate;
+                var isStart = dateOnly == SelectedStartDate;
+                var isEnd = dateOnly == SelectedEndDate;
+                var isToday = dateOnly == DateOnly.FromDateTime(DateTime.Today);
+                var isCurrentMonth = date.Month == CurrentDate.Month;
+
+                <button type="button"
+                        class="calendar-day @(isCurrentMonth ? "current" : "other") @(isToday ? "today" : "") @(isInRange ? "range" : "") @(isStart ? "start" : "") @(isEnd ? "end" : "")"
+                        @onclick="@(() => SelectDate(dateOnly))"
+                        disabled="@(!isCurrentMonth)">
+                    @date.Day
+                </button>
+            }
+        </div>
+    </div>
+
+    <div class="selected-dates mt-3">
+        <div class="alert alert-light">
+            <strong>Rango seleccionado:</strong><br />
+            @if (SelectedStartDate == DateOnly.MinValue)
+            {
+                <span class="text-muted">Selecciona fechas</span>
+            }
+            else if (SelectedEndDate == DateOnly.MinValue)
+            {
+                <span>Desde: <strong>@SelectedStartDate.ToString("dd/MM/yyyy")</strong></span>
+            }
+            else
+            {
+                <span>
+                    Desde: <strong>@SelectedStartDate.ToString("dd/MM/yyyy")</strong><br />
+                    Hasta: <strong>@SelectedEndDate.ToString("dd/MM/yyyy")</strong><br />
+                    <small class="text-muted">(@((SelectedEndDate.DayNumber - SelectedStartDate.DayNumber) + 1) días)</small>
+                </span>
+            }
+        </div>
+    </div>
+</div>
+
+<style>
+    .calendar-wrapper {
+        padding: 15px;
+        border: 1px solid #dee2e6;
+        border-radius: 8px;
+        background-color: #f8f9fa;
+    }
+
+    .calendar-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 15px;
+    }
+
+    .calendar-title {
+        font-weight: 600;
+        text-transform: capitalize;
+    }
+
+    .calendar-grid {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 2px;
+        margin-bottom: 15px;
+    }
+
+    .day-header {
+        text-align: center;
+        font-weight: 600;
+        color: #495057;
+        padding: 8px 4px;
+        font-size: 0.875rem;
+    }
+
+    .calendar-day {
+        aspect-ratio: 1;
+        padding: 0;
+        border: 1px solid #dee2e6;
+        background: white;
+        cursor: pointer;
+        border-radius: 4px;
+        font-size: 0.875rem;
+        transition: all 0.2s;
+    }
+
+    .calendar-day:not(.other) {
+        font-weight: 500;
+    }
+
+    .calendar-day.other {
+        color: #ccc;
+        cursor: not-allowed;
+    }
+
+    .calendar-day.current:hover:not(:disabled) {
+        background-color: #e9ecef;
+        border-color: #0d6efd;
+    }
+
+    .calendar-day.today {
+        border: 2px solid #0d6efd;
+        color: #0d6efd;
+    }
+
+    .calendar-day.range {
+        background-color: #e7f1ff;
+    }
+
+    .calendar-day.start,
+    .calendar-day.end {
+        background-color: #0d6efd;
+        color: white;
+        border-color: #0d6efd;
+    }
+
+    .selected-dates {
+        margin-top: 15px;
+    }
+</style>
+
+@code {
+    private DateTime CurrentDate = DateTime.Now;
+    private DateOnly SelectedStartDate = DateOnly.MinValue;
+    private DateOnly SelectedEndDate = DateOnly.MinValue;
+
+    [Parameter]
+    public EventCallback<(DateOnly Start, DateOnly End)> OnDateRangeSelected { get; set; }
+
+    private List<DateTime> GetCalendarDays()
+    {
+        var days = new List<DateTime>();
+        var firstDay = new DateTime(CurrentDate.Year, CurrentDate.Month, 1);
+        var startDay = firstDay.AddDays(-(int)firstDay.DayOfWeek + 1); // Comienza en lunes
+
+        for (int i = 0; i < 42; i++) // 6 semanas
+        {
+            days.Add(startDay.AddDays(i));
+        }
+
+        return days;
+    }
+
+    private void SelectDate(DateOnly date)
+    {
+        if (SelectedStartDate == DateOnly.MinValue)
+        {
+            SelectedStartDate = date;
+        }
+        else if (SelectedEndDate == DateOnly.MinValue)
+        {
+            if (date < SelectedStartDate)
+            {
+                SelectedEndDate = SelectedStartDate;
+                SelectedStartDate = date;
+            }
+            else
+            {
+                SelectedEndDate = date;
+            }
+            OnDateRangeSelected.InvokeAsync((SelectedStartDate, SelectedEndDate));
+        }
+        else
+        {
+            // Reset y comenzar nuevo rango
+            SelectedStartDate = date;
+            SelectedEndDate = DateOnly.MinValue;
+        }
+    }
+
+    private void PreviousMonth()
+    {
+        CurrentDate = CurrentDate.AddMonths(-1);
+    }
+
+    private void NextMonth()
+    {
+        CurrentDate = CurrentDate.AddMonths(1);
+    }
+}

@@ -1,46 +1,189 @@
 @page "/reportes"
 @attribute [Authorize(Roles = $"{RoleConstants.RRHH},{RoleConstants.Admin}")]
+@using FrontendTFG.DTOs.Reports
 @inject ApiService ApiService
+@inject IToastService ToastService
+
+<PageTitle>Reportes</PageTitle>
 
 <h1>Reportes</h1>
 
-<div class="alert alert-light border">
-    Esta fase muestra validación base de contratos para los módulos RRHH/Admin.
+<div class="card mb-3">
+    <div class="card-body">
+        <div class="btn-group" role="group">
+            <button type="button" class="btn @(_activeTab == "asistencia" ? "btn-primary" : "btn-outline-primary")" @onclick="@(() => SwitchTab("asistencia"))">Asistencia</button>
+            <button type="button" class="btn @(_activeTab == "solicitudes" ? "btn-primary" : "btn-outline-primary")" @onclick="@(() => SwitchTab("solicitudes"))">Solicitudes</button>
+            <button type="button" class="btn @(_activeTab == "nomina" ? "btn-primary" : "btn-outline-primary")" @onclick="@(() => SwitchTab("nomina"))">Nómina</button>
+        </div>
+    </div>
 </div>
 
-<div class="table-responsive">
-    <table class="table table-striped">
-        <thead><tr><th>Módulo</th><th>Endpoint probado</th><th>Estado</th></tr></thead>
-        <tbody>
-            @foreach (var row in _rows)
-            {
-                <tr>
-                    <td>@row.Module</td>
-                    <td>@row.Endpoint</td>
-                    <td><span class="badge @(row.Ok ? "bg-success" : "bg-danger")">@(row.Ok ? "OK" : "Error")</span></td>
-                </tr>
-            }
-        </tbody>
-    </table>
-</div>
+@if (_isLoading)
+{
+    <div class="spinner-border" role="status"></div>
+}
+else
+{
+    @switch (_activeTab)
+    {
+        case "asistencia":
+            <AttendanceReportPanel Data="_attendanceData" OnExport="ExportAttendanceAsync" OnRefresh="LoadAttendanceAsync" IsLoading="_isLoading" />
+            break;
+        case "solicitudes":
+            <LeaveRequestReportPanel Data="_leaveRequestData" OnExport="ExportLeaveRequestsAsync" OnRefresh="LoadLeaveRequestsAsync" IsLoading="_isLoading" />
+            break;
+        case "nomina":
+            <PayrollReportPanel Data="_payrollData" OnExport="ExportPayrollAsync" OnRefresh="LoadPayrollAsync" IsLoading="_isLoading" />
+            break;
+    }
+}
 
 @code {
-    private readonly List<Row> _rows = new();
+    private string _activeTab = "asistencia";
+    private bool _isLoading;
+
+    private readonly List<AttendanceReportItemDTO> _attendanceData = new();
+    private readonly List<LeaveRequestReportItemDTO> _leaveRequestData = new();
+    private readonly List<PayrollReportItemDTO> _payrollData = new();
+
+    private DateOnly _fromDate = DateOnly.FromDateTime(DateTime.Now.AddMonths(-1));
+    private DateOnly _toDate = DateOnly.FromDateTime(DateTime.Now);
 
     protected override async Task OnInitializedAsync()
     {
-        await ProbeAsync("Nómina", "api/payroll-periods/");
-        await ProbeAsync("Aguinaldo", $"api/Bonus/mine?year={DateTime.Now.Year}");
-        await ProbeAsync("Liquidación", "api/employee-admin/active-summary");
-        await ProbeAsync("Mantenimientos", "api/deduction-types/");
-        await ProbeAsync("Seguridad", "api/Role/");
+        await LoadAllAsync();
     }
 
-    private async Task ProbeAsync(string module, string endpoint)
+    private void SwitchTab(string tab)
     {
-        var result = await ApiService.GetApiDataAsync<object>(endpoint);
-        _rows.Add(new Row(module, endpoint, result.IsSuccess));
+        _activeTab = tab;
     }
 
-    private sealed record Row(string Module, string Endpoint, bool Ok);
+    private async Task LoadAllAsync()
+    {
+        await LoadAttendanceAsync();
+        await LoadLeaveRequestsAsync();
+        await LoadPayrollAsync();
+    }
+
+    private async Task LoadAttendanceAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            var result = await ApiService.GetApiDataAsync<List<AttendanceReportItemDTO>>(
+                $"api/reports/attendance?fromDate={_fromDate}&toDate={_toDate}");
+            _attendanceData.Clear();
+            if (result.IsSuccess && result.Data is not null)
+                _attendanceData.AddRange(result.Data);
+            else
+                ToastService.Error(result.ErrorMessage ?? "Error al cargar reporte de asistencia.");
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task LoadLeaveRequestsAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            var result = await ApiService.GetApiDataAsync<List<LeaveRequestReportItemDTO>>(
+                $"api/reports/leave-requests?fromDate={_fromDate}&toDate={_toDate}");
+            _leaveRequestData.Clear();
+            if (result.IsSuccess && result.Data is not null)
+                _leaveRequestData.AddRange(result.Data);
+            else
+                ToastService.Error(result.ErrorMessage ?? "Error al cargar reporte de solicitudes.");
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task LoadPayrollAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            var result = await ApiService.GetApiDataAsync<List<PayrollReportItemDTO>>("api/reports/payroll");
+            _payrollData.Clear();
+            if (result.IsSuccess && result.Data is not null)
+                _payrollData.AddRange(result.Data);
+            else
+                ToastService.Error(result.ErrorMessage ?? "Error al cargar reporte de nómina.");
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task ExportAttendanceAsync()
+    {
+        var csv = GenerateCsv("Asistencia", new[] { "Colaborador", "Departamento", "Fecha", "Entrada", "Salida", "Horas" },
+            _attendanceData.Select(a => new object[]
+            {
+                a.EmployeeName,
+                a.DepartmentName,
+                a.WorkDate.ToString("dd/MM/yyyy"),
+                a.CheckIn?.ToLocalTime().ToString("HH:mm") ?? "-",
+                a.CheckOut?.ToLocalTime().ToString("HH:mm") ?? "-",
+                a.HoursWorked?.ToString("N2") ?? "-"
+            }));
+        await DownloadCsvAsync("Reporte_Asistencia.csv", csv);
+    }
+
+    private async Task ExportLeaveRequestsAsync()
+    {
+        var csv = GenerateCsv("Solicitudes", new[] { "Colaborador", "Tipo", "Desde", "Hasta", "Estado", "Fecha" },
+            _leaveRequestData.Select(lr => new object[]
+            {
+                lr.EmployeeName,
+                lr.LeaveType,
+                lr.StartDate.ToString("dd/MM/yyyy"),
+                lr.EndDate.ToString("dd/MM/yyyy"),
+                lr.Status,
+                lr.CreatedAt.ToString("dd/MM/yyyy")
+            }));
+        await DownloadCsvAsync("Reporte_Solicitudes.csv", csv);
+    }
+
+    private async Task ExportPayrollAsync()
+    {
+        var csv = GenerateCsv("Nómina", new[] { "Período", "Rango", "Empleados", "Ingresos Brutos", "Deducciones", "Ejecutada" },
+            _payrollData.Select(p => new object[]
+            {
+                p.PeriodNo,
+                $"{p.PeriodStart:dd/MM/yyyy} - {p.PeriodEnd:dd/MM/yyyy}",
+                p.TotalEmployees,
+                p.TotalGrossEarnings.ToString("N2"),
+                p.TotalDeductions.ToString("N2"),
+                p.ExecutedAt.ToString("dd/MM/yyyy HH:mm")
+            }));
+        await DownloadCsvAsync("Reporte_Nomina.csv", csv);
+    }
+
+    private string GenerateCsv(string sheetName, string[] headers, IEnumerable<object[]> rows)
+    {
+        var csv = new System.Text.StringBuilder();
+        csv.AppendLine(string.Join(",", headers));
+        foreach (var row in rows)
+        {
+            csv.AppendLine(string.Join(",", row.Select(x => $"\"{x}\"")));
+        }
+        return csv.ToString();
+    }
+
+    private async Task DownloadCsvAsync(string filename, string content)
+    {
+        var bytes = System.Text.Encoding.UTF8.GetBytes(content);
+        await JSRuntime.InvokeVoidAsync("downloadFile", bytes, filename, "text/csv");
+    }
+
+    [Inject]
+    private IJSRuntime JSRuntime { get; set; } = null!;
 }

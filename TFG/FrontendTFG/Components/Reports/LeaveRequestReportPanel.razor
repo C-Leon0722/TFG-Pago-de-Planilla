@@ -1,0 +1,66 @@
+@using FrontendTFG.DTOs.Reports
+
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span>Reporte de Solicitudes</span>
+        <div class="btn-group" role="group">
+            <button class="btn btn-sm btn-outline-primary" @onclick="OnRefresh">Refrescar</button>
+            <button class="btn btn-sm btn-success" @onclick="OnExport">Descargar CSV</button>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-striped mb-0">
+            <thead>
+                <tr>
+                    <th>Colaborador</th>
+                    <th>Tipo de Permiso</th>
+                    <th>Desde</th>
+                    <th>Hasta</th>
+                    <th>Estado</th>
+                    <th>Solicitada</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Data.Any())
+                {
+                    <tr><td colspan="6" class="text-center text-muted">Sin datos</td></tr>
+                }
+                else
+                {
+                    @foreach (var item in Data)
+                    {
+                        <tr>
+                            <td>@item.EmployeeName</td>
+                            <td>@item.LeaveType</td>
+                            <td>@item.StartDate.ToString("dd/MM/yyyy")</td>
+                            <td>@item.EndDate.ToString("dd/MM/yyyy")</td>
+                            <td><span class="badge @GetStatusBadge(item.Status)">@item.Status</span></td>
+                            <td>@item.CreatedAt.ToString("dd/MM/yyyy")</td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public List<LeaveRequestReportItemDTO> Data { get; set; } = new();
+
+    [Parameter]
+    public EventCallback OnExport { get; set; }
+
+    [Parameter]
+    public EventCallback OnRefresh { get; set; }
+
+    [Parameter]
+    public bool IsLoading { get; set; }
+
+    private static string GetStatusBadge(string status) => status switch
+    {
+        "APPROVED" => "bg-success",
+        "REJECTED" => "bg-danger",
+        _ => "bg-warning text-dark"
+    };
+}

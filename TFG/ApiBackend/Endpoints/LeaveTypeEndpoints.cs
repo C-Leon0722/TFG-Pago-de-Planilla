@@ -13,40 +13,40 @@ public static class LeaveTypeEndpoints
         var group = routes.MapGroup("/api/LeaveType")
             .WithTags(nameof(LeaveType));
 
-        group.MapGet("/", async (LeaveTypeUseCase app) =>
+        group.MapGet("/", async (LeaveTypeUseCase leaveTypeUseCase) =>
         {
-            return await app.GetAllLeaveTypes();
+            return await leaveTypeUseCase.GetAllLeaveTypes();
         })
         .WithName("GetAllLeaveTypes");
 
-        group.MapGet("/{uuid}", async Task<Results<Ok<LeaveType>, NotFound>> (Guid uuid, LeaveTypeUseCase app) =>
+        group.MapGet("/{uuid}", async Task<Results<Ok<LeaveType>, NotFound>> (Guid uuid, LeaveTypeUseCase leaveTypeUseCase) =>
         {
-            return await app.GetLeaveTypeByUuid(uuid) is LeaveType model ? TypedResults.Ok(model) : TypedResults.NotFound();
+            return await leaveTypeUseCase.GetLeaveTypeByUuid(uuid) is LeaveType model ? TypedResults.Ok(model) : TypedResults.NotFound();
         })
         .WithName("GetLeaveTypeByUuid");
 
-        group.MapPut("/{uuid}", async Task<Results<Ok, NotFound>> (Guid uuid, UpsertLeaveTypeDTO account, LeaveTypeUseCase app) =>
+        group.MapPut("/{uuid}", async Task<Results<Ok, NotFound>> (Guid uuid, UpsertLeaveTypeDTO account, LeaveTypeUseCase leaveTypeUseCase) =>
         {
-            var success = await app.UpdateLeaveType(uuid, account);
+            var success = await leaveTypeUseCase.UpdateLeaveType(uuid, account);
 
             return success ? TypedResults.Ok() : TypedResults.NotFound();
         })
         .WithName("UpdateLeaveType");
 
-        group.MapPost("/", async (UpsertLeaveTypeDTO account, LeaveTypeUseCase app) =>
+        group.MapPost("/", async (UpsertLeaveTypeDTO account, LeaveTypeUseCase leaveTypeUseCase) =>
         {
-            var newLeaveType = await app.CreateLeaveType(account);
+            var newLeaveType = await leaveTypeUseCase.CreateLeaveType(account);
 
             return TypedResults.Created($"/api/LeaveType/{newLeaveType.Uuid}", newLeaveType);
         })
         .WithName("CreateLeaveType");
 
-        group.MapDelete("/{uuid}", async Task<Results<Ok, NotFound, BadRequest>> (Guid uuid, ClaimsPrincipal principal, LeaveTypeUseCase app) =>
+        group.MapDelete("/{uuid}", async Task<Results<Ok, NotFound, BadRequest>> (Guid uuid, ClaimsPrincipal principal, LeaveTypeUseCase leaveTypeUseCase) =>
         {
             if (principal == null)
                 return TypedResults.BadRequest();
 
-            var success = await app.DeleteLeaveType(uuid, principal);
+            var success = await leaveTypeUseCase.DeleteLeaveType(uuid, principal);
 
             return success ? TypedResults.Ok() : TypedResults.NotFound();
         })

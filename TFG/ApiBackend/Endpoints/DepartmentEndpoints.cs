@@ -12,40 +12,40 @@ public static class DepartmentEndpoints
     {
         var group = routes.MapGroup("/api/Department").WithTags(nameof(Department));
 
-        group.MapGet("/", async (DepartmentUseCase app) =>
+        group.MapGet("/", async (DepartmentUseCase departmentUseCase) =>
         {
-            return await app.GetAllCompanies();
+            return await departmentUseCase.GetAllCompanies();
         })
         .WithName("GetAllDepartments");
 
-        group.MapGet("/{uuid}", async Task<Results<Ok<Department>, NotFound>> (Guid uuid, DepartmentUseCase app) =>
+        group.MapGet("/{uuid}", async Task<Results<Ok<Department>, NotFound>> (Guid uuid, DepartmentUseCase departmentUseCase) =>
         {
-            return await app.GetDepartmentByUuid(uuid) is Department model ? TypedResults.Ok(model) : TypedResults.NotFound();
+            return await departmentUseCase.GetDepartmentByUuid(uuid) is Department model ? TypedResults.Ok(model) : TypedResults.NotFound();
         })
         .WithName("GetDepartmentByUuid");
 
-        group.MapPut("/{uuid}", async Task<Results<Ok, NotFound>> (Guid uuid, UpsertDepartmentDTO department, DepartmentUseCase app) =>
+        group.MapPut("/{uuid}", async Task<Results<Ok, NotFound>> (Guid uuid, UpsertDepartmentDTO department, DepartmentUseCase departmentUseCase) =>
         {
-            var success = await app.UpdateDepartment(uuid,department);
+            var success = await departmentUseCase.UpdateDepartment(uuid, department);
 
             return success ? TypedResults.Ok() : TypedResults.NotFound();
         })
         .WithName("UpdateDepartment");
 
-        group.MapPost("/", async (UpsertDepartmentDTO department, DepartmentUseCase app) =>
+        group.MapPost("/", async (UpsertDepartmentDTO department, DepartmentUseCase departmentUseCase) =>
         {
-            var newDepartment = await app.CreateDepartment(department);
+            var newDepartment = await departmentUseCase.CreateDepartment(department);
 
             return TypedResults.Created($"/api/Department/{newDepartment.Uuid}", newDepartment);
         })
         .WithName("CreateDepartment");
 
-        group.MapDelete("/{uuid}", async Task<Results<Ok, NotFound, BadRequest>> (Guid uuid, ClaimsPrincipal principal, DepartmentUseCase app) =>
+        group.MapDelete("/{uuid}", async Task<Results<Ok, NotFound, BadRequest>> (Guid uuid, ClaimsPrincipal principal, DepartmentUseCase departmentUseCase) =>
         {
             if(principal == null)
                 return TypedResults.BadRequest();
 
-            var success = await app.DeleteDepartment(uuid, principal);
+            var success = await departmentUseCase.DeleteDepartment(uuid, principal);
 
             return success ? TypedResults.Ok() : TypedResults.NotFound();
         })

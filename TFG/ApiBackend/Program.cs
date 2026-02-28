@@ -107,6 +107,7 @@ builder.Services.AddAuthentication(options =>
 
             var cache = context.HttpContext.RequestServices.GetRequiredService<IMemoryCache>();
             var cacheKey = $"tv:{userId}";
+            
 
             if (!cache.TryGetValue(cacheKey, out int verNow))
             {
@@ -116,6 +117,7 @@ builder.Services.AddAuthentication(options =>
                     .Where(u => u.AccountUu!.Uuid == userId)
                     .Select(u => (int?)u.TokenVersion)
                     .SingleOrDefaultAsync(context.HttpContext.RequestAborted);
+
 
                 if (!verFromDb.HasValue)
                 {
@@ -287,11 +289,15 @@ builder.Services.AddScoped<PayrollCalendarUseCase>();
 builder.Services.AddScoped<PayrollPeriodUseCase>();
 builder.Services.AddScoped<PersonUseCase>();
 builder.Services.AddScoped<PayslipUseCase>();
+builder.Services.AddScoped<ReportUseCase>();
 builder.Services.AddScoped<RoleUseCase>();
+builder.Services.AddScoped<SecurityUseCase>();
 builder.Services.AddScoped<TerminationUseCase>();
+builder.Services.AddScoped<ValidationUseCase>();
 builder.Services.AddScoped<SystemSeedUseCase>();
 builder.Services.AddScoped<ValidationService>();
 builder.Services.AddScoped<WorkScheduleUseCase>();
+builder.Services.AddScoped<NotificationUseCase>();
 
 #endregion
 
@@ -329,8 +335,8 @@ if (app.Environment.IsDevelopment())
     app.Use(async (ctx, next) =>
     {
         var sw = System.Diagnostics.Stopwatch.StartNew();
-
         
+
 
 
         ctx.Response.OnStarting(() =>
@@ -352,12 +358,12 @@ else
         errorApp.Run(async context =>
         {
             context.Response.StatusCode = StatusCodes.Status500InternalServerError;
-            context.Response.ContentType = "application/json";
+
 
             var feature = context.Features.Get<IExceptionHandlerPathFeature>();
 
             // Puedes loguear aqu� con tu logger real
-            Console.WriteLine($"[ERROR] {feature?.Error.Message}");
+
 
             await context.Response.WriteAsJsonAsync(new
             {
@@ -376,32 +382,32 @@ else
 
 app.MapAccountEndpoints();       
 app.MapBonusEndpoints();      
-app.MapAttendanceEndpoints();      
-app.MapAuthEndpoints();         
-app.MapCompanyEndpoints();         
-app.MapDeductionTypeEndpoints();     
-app.MapDepartmentEndpoints();   
-app.MapEarningTypeEndpoints();  
-app.MapEmployeeDeductionEndpoints(); 
-app.MapEmployeeEndpoints();     
+app.MapAttendanceEndpoints();
+app.MapAuthEndpoints();
+app.MapCompanyEndpoints();
+app.MapDeductionTypeEndpoints();
+app.MapDepartmentEndpoints();
+app.MapEarningTypeEndpoints();
+app.MapEmployeeDeductionEndpoints();
+app.MapEmployeeEndpoints();
 app.MapEmployeeAdminEndpoints();
 app.MapEmploymentContractEndpoints();
-app.MapHealthEndpoints();           
-app.MapHolidayEndpoints();      
-app.MapJobPositionEndpoints();    
-app.MapLeaveRequestEndpoints();      
-app.MapLeaveTypeEndpoints(); 
+app.MapHealthEndpoints();
+app.MapHolidayEndpoints();
+app.MapJobPositionEndpoints();
+app.MapLeaveRequestEndpoints();
+app.MapLeaveTypeEndpoints();
 app.MapNotificationEndpoints();
-app.MapOvertimeEndpoints();      
-app.MapPayrollCalendarEndpoints();  
-app.MapPayrollRunEndpoints();      
-app.MapPayrollPeriodEndpoints();   
-app.MapPayslipEndpoints();        
-app.MapPersonEndpoints();          
-app.MapRoleEndpoints();            
-app.MapTerminationEndpoints();  
+app.MapOvertimeEndpoints();
+app.MapPayrollCalendarEndpoints();
+app.MapPayrollRunEndpoints();
+app.MapPayrollPeriodEndpoints();
+app.MapPayslipEndpoints();
+app.MapPersonEndpoints();
+app.MapRoleEndpoints();
+app.MapSecurityEndpoints();
+app.MapTerminationEndpoints();
 app.MapWorkScheduleEndpoints();
-
 
 #endregion
 
@@ -419,6 +425,59 @@ app.MapWorkScheduleEndpoints();
 //}
 
 app.Run();
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
