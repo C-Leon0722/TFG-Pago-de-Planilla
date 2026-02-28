@@ -16,6 +16,9 @@
             <button type="button" class="btn @(_activeTab == "puestos" ? "btn-primary" : "btn-outline-primary")" @onclick="@(() => SwitchTab("puestos"))">Puestos</button>
             <button type="button" class="btn @(_activeTab == "permisos" ? "btn-primary" : "btn-outline-primary")" @onclick="@(() => SwitchTab("permisos"))">Permisos</button>
         </div>
+        <button class="btn btn-success ms-2" @onclick="OpenCreateModal">
+            ? Agregar @GetTabTitle()
+        </button>
     </div>
 </div>
 
@@ -117,15 +120,123 @@ else
     </div>
 }
 
+<!-- Modal Crear -->
+@if (_showCreateModal)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0, 0, 0, 0.4);">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Agregar @GetTabTitle()</h5>
+                    <button type="button" class="btn-close" @onclick="CloseCreateModal"></button>
+                </div>
+                <div class="modal-body">
+                    @switch (_activeTab)
+                    {
+                        case "deducciones":
+                            <div class="mb-3">
+                                <label class="form-label">Nombre</label>
+                                <input type="text" class="form-control" @bind="_deductionForm.Name" />
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Código</label>
+                                <input type="text" class="form-control" @bind="_deductionForm.Code" />
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Descripción</label>
+                                <textarea class="form-control" @bind="_deductionForm.Description" rows="3"></textarea>
+                            </div>
+                            break;
+
+                        case "ingresos":
+                            <div class="mb-3">
+                                <label class="form-label">Nombre</label>
+                                <input type="text" class="form-control" @bind="_earningForm.Name" />
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Código</label>
+                                <input type="text" class="form-control" @bind="_earningForm.Code" />
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Descripción</label>
+                                <textarea class="form-control" @bind="_earningForm.Description" rows="3"></textarea>
+                            </div>
+                            break;
+
+                        case "departamentos":
+                            <div class="mb-3">
+                                <label class="form-label">Nombre</label>
+                                <input type="text" class="form-control" @bind="_departmentForm.Name" />
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Estado</label>
+                                <select class="form-select" @bind="_departmentForm.Status">
+                                    <option value="Activo">Activo</option>
+                                    <option value="Inactivo">Inactivo</option>
+                                </select>
+                            </div>
+                            break;
+
+                        case "puestos":
+                            <div class="mb-3">
+                                <label class="form-label">Nombre</label>
+                                <input type="text" class="form-control" @bind="_jobPositionForm.Name" />
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Descripción</label>
+                                <textarea class="form-control" @bind="_jobPositionForm.Description" rows="3"></textarea>
+                            </div>
+                            break;
+
+                        case "permisos":
+                            <div class="mb-3">
+                                <label class="form-label">Nombre</label>
+                                <input type="text" class="form-control" @bind="_leaveTypeForm.Name" />
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Código</label>
+                                <input type="text" class="form-control" @bind="_leaveTypeForm.Code" />
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Días Máximos por Año</label>
+                                <input type="number" class="form-control" @bind="_leaveTypeForm.MaxDaysPerYear" />
+                            </div>
+                            break;
+                    }
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" @onclick="CloseCreateModal">Cancelar</button>
+                    <button type="button" class="btn btn-primary" @onclick="CreateNewAsync" disabled="@_isCreating">
+                        @if (_isCreating)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                        }
+                        Crear
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
 @code {
     private string _activeTab = "deducciones";
     private bool _isLoading;
+    private bool _showCreateModal;
+    private bool _isCreating;
 
     private readonly List<DeductionTypeDTO> _deductions = new();
     private readonly List<EarningTypeDTO> _earnings = new();
     private readonly List<DepartmentDTO> _departments = new();
     private readonly List<JobPositionDTO> _jobPositions = new();
     private readonly List<RHHLeaveTypeDTO> _leaveTypes = new();
+
+    // Formularios
+    private DeductionTypeDTO _deductionForm = new();
+    private EarningTypeDTO _earningForm = new();
+    private DepartmentDTO _departmentForm = new();
+    private JobPositionDTO _jobPositionForm = new();
+    private RHHLeaveTypeDTO _leaveTypeForm = new();
 
     protected override async Task OnInitializedAsync()
     {
@@ -135,6 +246,131 @@ else
     private void SwitchTab(string tab)
     {
         _activeTab = tab;
+    }
+
+    private void OpenCreateModal()
+    {
+        _showCreateModal = true;
+        ResetForms();
+    }
+
+    private void CloseCreateModal()
+    {
+        _showCreateModal = false;
+        ResetForms();
+    }
+
+    private void ResetForms()
+    {
+        _deductionForm = new();
+        _earningForm = new();
+        _departmentForm = new();
+        _jobPositionForm = new();
+        _leaveTypeForm = new();
+    }
+
+    private async Task CreateNewAsync()
+    {
+        _isCreating = true;
+        try
+        {
+            switch (_activeTab)
+            {
+                case "deducciones":
+                    if (string.IsNullOrWhiteSpace(_deductionForm.Name))
+                    {
+                        ToastService.Warning("El nombre es obligatorio");
+                        return;
+                    }
+                    var deductionResult = await ApiService.PostApiDataAsync<DeductionTypeDTO>(
+                        "api/deduction-types/", _deductionForm);
+                    if (deductionResult.IsSuccess)
+                    {
+                        _deductions.Add(_deductionForm);
+                        ToastService.Success("Deducción creada exitosamente");
+                        CloseCreateModal();
+                    }
+                    else
+                        ToastService.Error(deductionResult.ErrorMessage ?? "Error al crear");
+                    break;
+
+                case "ingresos":
+                    if (string.IsNullOrWhiteSpace(_earningForm.Name))
+                    {
+                        ToastService.Warning("El nombre es obligatorio");
+                        return;
+                    }
+                    var earningResult = await ApiService.PostApiDataAsync<EarningTypeDTO>(
+                        "api/earning-types/", _earningForm);
+                    if (earningResult.IsSuccess)
+                    {
+                        _earnings.Add(_earningForm);
+                        ToastService.Success("Ingreso creado exitosamente");
+                        CloseCreateModal();
+                    }
+                    else
+                        ToastService.Error(earningResult.ErrorMessage ?? "Error al crear");
+                    break;
+
+                case "departamentos":
+                    if (string.IsNullOrWhiteSpace(_departmentForm.Name))
+                    {
+                        ToastService.Warning("El nombre es obligatorio");
+                        return;
+                    }
+                    var deptResult = await ApiService.PostApiDataAsync<DepartmentDTO>(
+                        "api/Department/", _departmentForm);
+                    if (deptResult.IsSuccess)
+                    {
+                        _departments.Add(_departmentForm);
+                        ToastService.Success("Departamento creado exitosamente");
+                        CloseCreateModal();
+                    }
+                    else
+                        ToastService.Error(deptResult.ErrorMessage ?? "Error al crear");
+                    break;
+
+                case "puestos":
+                    if (string.IsNullOrWhiteSpace(_jobPositionForm.Name))
+                    {
+                        ToastService.Warning("El nombre es obligatorio");
+                        return;
+                    }
+                    var jobResult = await ApiService.PostApiDataAsync<JobPositionDTO>(
+                        "api/JobPosition/", _jobPositionForm);
+                    if (jobResult.IsSuccess)
+                    {
+                        _jobPositions.Add(_jobPositionForm);
+                        ToastService.Success("Puesto creado exitosamente");
+                        CloseCreateModal();
+                    }
+                    else
+                        ToastService.Error(jobResult.ErrorMessage ?? "Error al crear");
+                    break;
+
+                case "permisos":
+                    if (string.IsNullOrWhiteSpace(_leaveTypeForm.Name))
+                    {
+                        ToastService.Warning("El nombre es obligatorio");
+                        return;
+                    }
+                    var leaveResult = await ApiService.PostApiDataAsync<RHHLeaveTypeDTO>(
+                        "api/LeaveType/", _leaveTypeForm);
+                    if (leaveResult.IsSuccess)
+                    {
+                        _leaveTypes.Add(_leaveTypeForm);
+                        ToastService.Success("Tipo de permiso creado exitosamente");
+                        CloseCreateModal();
+                    }
+                    else
+                        ToastService.Error(leaveResult.ErrorMessage ?? "Error al crear");
+                    break;
+            }
+        }
+        finally
+        {
+            _isCreating = false;
+        }
     }
 
     private string GetTabTitle() => _activeTab switch

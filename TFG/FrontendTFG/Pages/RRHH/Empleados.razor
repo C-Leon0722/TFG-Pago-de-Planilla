@@ -1,0 +1,298 @@
+@page "/empleados"
+@attribute [Authorize(Roles = $"{RoleConstants.RRHH},{RoleConstants.Admin}")]
+@using FrontendTFG.DTOs.RRHH
+@inject ApiService ApiService
+@inject IToastService ToastService
+@inject IJSRuntime JSRuntime
+
+<h1>Gestión de Empleados</h1>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <button class="btn btn-success" @onclick="OpenCreateModal">
+            ? Agregar Nuevo Empleado
+        </button>
+    </div>
+</div>
+
+@if (_isLoading)
+{
+    <div class="spinner-border" role="status"></div>
+}
+else if (!_employees.Any())
+{
+    <div class="alert alert-info">No hay empleados registrados.</div>
+}
+else
+{
+    <div class="card">
+        <div class="card-header">Empleados</div>
+        <div class="table-responsive">
+            <table class="table mb-0">
+                <thead>
+                    <tr>
+                        <th>Nombre Completo</th>
+                        <th>Departamento</th>
+                        <th>Estado</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var employee in _employees)
+                    {
+                        <tr>
+                            <td>@employee.FullName</td>
+                            <td>@(employee.DepartmentUuid.HasValue && employee.DepartmentUuid != Guid.Empty ? GetDepartmentName(employee.DepartmentUuid.Value) : "N/A")</td>
+                            <td>
+                                <span class="badge @(employee.Status == "Activo" ? "bg-success" : "bg-danger")">
+                                    @(employee.Status ?? "Activo")
+                                </span>
+                            </td>
+                            <td>
+                                <button class="btn btn-sm btn-outline-danger" @onclick="@(() => DeleteEmployeeAsync(employee))">
+                                    Eliminar
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+<!-- Modal Crear Empleado -->
+@if (_showCreateModal)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0, 0, 0, 0.4);">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Agregar Nuevo Empleado</h5>
+                    <button type="button" class="btn-close" @onclick="CloseCreateModal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-12 col-md-6">
+                            <label class="form-label">Nombre</label>
+                            <input type="text" class="form-control" @bind="_firstName" placeholder="Nombre" />
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label">Apellido</label>
+                            <input type="text" class="form-control" @bind="_lastName" placeholder="Apellido" />
+                        </div>
+
+                        <div class="col-12 col-md-6">
+                            <label class="form-label">Cédula</label>
+                            <input type="text" class="form-control" @bind="_identification" placeholder="Cédula" />
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label">Email</label>
+                            <input type="email" class="form-control" @bind="_email" placeholder="Email" />
+                        </div>
+
+                        <div class="col-12 col-md-6">
+                            <label class="form-label">Teléfono</label>
+                            <input type="tel" class="form-control" @bind="_phoneNumber" placeholder="Teléfono" />
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label">Departamento</label>
+                            <select class="form-select" @bind="_departmentUuid">
+                                <option value="">Seleccionar departamento</option>
+                                @foreach (var dept in _departments)
+                                {
+                                    <option value="@dept.Uuid">@dept.Name</option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label">Rol</label>
+                            <select class="form-select" @bind="_roleUuid">
+                                <option value="">Seleccionar rol</option>
+                                @foreach (var role in _roles)
+                                {
+                                    <option value="@role.Uuid">@role.Name</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" @onclick="CloseCreateModal">Cancelar</button>
+                    <button type="button" class="btn btn-primary" @onclick="CreateNewEmployeeAsync" disabled="@_isCreating">
+                        @if (_isCreating)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                        }
+                        Crear
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private bool _isLoading;
+    private bool _showCreateModal;
+    private bool _isCreating;
+
+    private readonly List<EmployeeSummaryDTO> _employees = new();
+    private readonly List<DepartmentDTO> _departments = new();
+    private readonly List<RoleDTO> _roles = new();
+
+    // Campos del formulario
+    private string _firstName = string.Empty;
+    private string _lastName = string.Empty;
+    private string _identification = string.Empty;
+    private string _email = string.Empty;
+    private string _phoneNumber = string.Empty;
+    private string _departmentUuid = string.Empty;
+    private string _roleUuid = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAllAsync();
+    }
+
+    private void OpenCreateModal()
+    {
+        _showCreateModal = true;
+        ResetForm();
+        LoadDropdowns();
+    }
+
+    private void CloseCreateModal()
+    {
+        _showCreateModal = false;
+        ResetForm();
+    }
+
+    private void ResetForm()
+    {
+        _firstName = string.Empty;
+        _lastName = string.Empty;
+        _identification = string.Empty;
+        _email = string.Empty;
+        _phoneNumber = string.Empty;
+        _departmentUuid = string.Empty;
+        _roleUuid = string.Empty;
+    }
+
+    private async Task LoadAllAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            await LoadEmployeesAsync();
+            await LoadDropdowns();
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task LoadDropdowns()
+    {
+        // Cargar departamentos
+        var deptResult = await ApiService.GetApiDataAsync<List<DepartmentDTO>>("api/Department/");
+        _departments.Clear();
+        if (deptResult.IsSuccess && deptResult.Data is not null)
+            _departments.AddRange(deptResult.Data);
+
+        // Cargar roles
+        var roleResult = await ApiService.GetApiDataAsync<List<RoleDTO>>("api/roles/");
+        _roles.Clear();
+        if (roleResult.IsSuccess && roleResult.Data is not null)
+            _roles.AddRange(roleResult.Data);
+    }
+
+    private async Task LoadEmployeesAsync()
+    {
+        var result = await ApiService.GetApiDataAsync<List<EmployeeSummaryDTO>>("api/employees/");
+        _employees.Clear();
+        if (result.IsSuccess && result.Data is not null)
+            _employees.AddRange(result.Data);
+    }
+
+    private string GetDepartmentName(Guid departmentUuid)
+    {
+        return _departments.FirstOrDefault(d => d.Uuid == departmentUuid)?.Name ?? "N/A";
+    }
+
+    private async Task CreateNewEmployeeAsync()
+    {
+        // Validaciones
+        if (string.IsNullOrWhiteSpace(_firstName))
+        {
+            ToastService.Warning("El nombre es obligatorio");
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(_identification))
+        {
+            ToastService.Warning("La cédula es obligatoria");
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(_email))
+        {
+            ToastService.Warning("El email es obligatorio");
+            return;
+        }
+        if (string.IsNullOrEmpty(_departmentUuid))
+        {
+            ToastService.Warning("Selecciona un departamento");
+            return;
+        }
+
+        _isCreating = true;
+        try
+        {
+            var payload = new
+            {
+                FirstName = _firstName,
+                LastName = _lastName,
+                Identification = _identification,
+                Email = _email,
+                PhoneNumber = _phoneNumber,
+                DepartmentUuid = string.IsNullOrEmpty(_departmentUuid) ? Guid.Empty : Guid.Parse(_departmentUuid),
+                RoleUuid = string.IsNullOrEmpty(_roleUuid) ? (Guid?)null : Guid.Parse(_roleUuid)
+            };
+
+            var result = await ApiService.PostApiDataAsync<EmployeeSummaryDTO>("api/employees/", payload);
+            if (result.IsSuccess && result.Data is not null)
+            {
+                _employees.Add(result.Data);
+                ToastService.Success("Empleado creado exitosamente");
+                CloseCreateModal();
+                await LoadEmployeesAsync();
+            }
+            else
+                ToastService.Error(result.ErrorMessage ?? "Error al crear empleado");
+        }
+        finally
+        {
+            _isCreating = false;
+        }
+    }
+
+    private async Task DeleteEmployeeAsync(EmployeeSummaryDTO employee)
+    {
+        if (!await ConfirmAsync($"¿Eliminar empleado '{employee.FullName}'?")) return;
+        
+        var result = await ApiService.DeleteApiDataAsync($"api/employees/{employee.Uuid}");
+        if (result.Item1)
+        {
+            _employees.Remove(employee);
+            ToastService.Success("Empleado eliminado.");
+        }
+        else
+            ToastService.Error(result.Item2);
+    }
+
+    private async Task<bool> ConfirmAsync(string message)
+    {
+        return await JSRuntime.InvokeAsync<bool>("confirm", message);
+    }
+}
