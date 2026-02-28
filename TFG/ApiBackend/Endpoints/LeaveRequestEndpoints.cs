@@ -2,6 +2,7 @@
 using Aplicacion.UseCases;
 using Dominio.Entidades;
 using Infrastructura.Extensions;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using System.Security.Claims;
 
@@ -13,7 +14,8 @@ public static class LeaveRequestEndpoints
     {
         var group = routes
             .MapGroup("/api/leave-requests")
-            .WithTags("LeaveRequests");
+            .WithTags("LeaveRequests")
+            .RequireAuthorization();
 
 
         // Solicitar vacaciones
@@ -28,7 +30,7 @@ public static class LeaveRequestEndpoints
         .WithName("RequestVacations");
 
         // Solicitar incapacidad
-        group.MapPost("/incapacity", async ( CreateLeaveRequestIncapacityDTO dto, ClaimsPrincipal principal, LeaveRequestUseCase app) =>
+        group.MapPost("/incapacity", async (CreateLeaveRequestIncapacityDTO dto, ClaimsPrincipal principal, LeaveRequestUseCase app) =>
         {
             var employeeUuid = principal.GetEmployeeUuid();
 
@@ -38,35 +40,53 @@ public static class LeaveRequestEndpoints
         });
 
         // Ver mis solicitudes
-        group.MapGet("/mine", async (ClaimsPrincipal principal, Guid? leaveTypeUuid ,LeaveRequestUseCase app ) =>
+        group.MapGet("/mine", async (ClaimsPrincipal principal, Guid? leaveTypeUuid, LeaveRequestUseCase app) =>
         {
             var employeeUuid = principal.GetEmployeeUuid();
 
             List<LeaveRequest> data;
 
-            if (leaveTypeUuid is null) 
+            if (leaveTypeUuid is null)
             {
                 data = await app.GetEmployeeRequests(employeeUuid);
             }
-            else 
+            else
             {
                 data = await app.GetEmployeeRequests(employeeUuid, leaveTypeUuid.Value);
-            }               
+            }
 
             return Results.Ok(data);
         })
         .WithName("GetMyLeaveRequests");
 
+        // Ver solicitudes pendientes para director
+        group.MapGet("/pending", async (ClaimsPrincipal principal, LeaveRequestUseCase app) =>
+        {
+            var employeeUuid = principal.GetEmployeeUuid();
+            var data = await app.GetPendingForDirector(employeeUuid);
+            return Results.Ok(data);
+        })
+        .WithName("GetPendingLeaveRequestsForDirector");
+
+        // Ver historial de solicitudes para director
+        group.MapGet("/history", async (ClaimsPrincipal principal, LeaveRequestUseCase app) =>
+        {
+            var employeeUuid = principal.GetEmployeeUuid();
+            var data = await app.GetHistoryForDirector(employeeUuid);
+            return Results.Ok(data);
+        })
+        .WithName("GetLeaveRequestsHistoryForDirector");
+
         // Ver solicitudes de la empresa
-        group.MapGet("/company", async (Guid companyUuid, Guid ? leaveTypeUuid, LeaveRequestUseCase app ) =>
+        group.MapGet("/company", async (Guid companyUuid, Guid? leaveTypeUuid, LeaveRequestUseCase app) =>
         {
 
             List<LeaveRequest> data;
-            if (leaveTypeUuid is not null) 
+            if (leaveTypeUuid is not null)
             {
                 data = await app.GetByCompany(companyUuid, leaveTypeUuid.Value);
             }
-            else 
+            else
             {
                 data = await app.GetByCompany(companyUuid);
             }
@@ -75,10 +95,17 @@ public static class LeaveRequestEndpoints
         })
         .WithName("GetCompanyLeaveRequests");
 
+        group.MapDelete("/{uuid:guid}", async (Guid uuid, ClaimsPrincipal principal, LeaveRequestUseCase app) =>
+        {
+            var deleted = await app.DeletePending(uuid, principal);
+            return deleted ? Results.Ok() : Results.BadRequest("Solo puedes eliminar solicitudes pendientes");
+        })
+        .WithName("DeletePendingLeaveRequest");
+
         #region approve/reject
 
         // Aprobar solicitud
-        group.MapPatch("/{uuid:guid}/approve", async ( Guid uuid, ClaimsPrincipal principal, LeaveRequestUseCase app) =>
+        group.MapPatch("/{uuid:guid}/approve", async (Guid uuid, ClaimsPrincipal principal, LeaveRequestUseCase app) =>
         {
             var success = await app.Approve(uuid, principal);
 
@@ -91,7 +118,7 @@ public static class LeaveRequestEndpoints
         // Rechazar solicitud
         group.MapPatch("/{uuid:guid}/reject", async (Guid uuid, string dto, ClaimsPrincipal principal, LeaveRequestUseCase app) =>
         {
-            var success = await app.Reject( uuid, dto,principal);
+            var success = await app.Reject(uuid, dto, principal);
 
             return success
                 ? Results.Ok()
@@ -103,14 +130,14 @@ public static class LeaveRequestEndpoints
 
         #region Incapacities Documents
 
-        group.MapGet("/{leaveRequestUuid:guid}/attachments", async ( Guid leaveRequestUuid, LeaveRequestUseCase app) =>
+        group.MapGet("/{leaveRequestUuid:guid}/attachments", async (Guid leaveRequestUuid, LeaveRequestUseCase app) =>
         {
             var attachments = await app.GetAttachments(leaveRequestUuid);
             return Results.Ok(attachments);
         })
         .WithName("GetLeaveRequestAttachments");
 
-        group.MapGet("/attachments/{attachmentUuid:guid}/download", async ( Guid attachmentUuid, LeaveRequestUseCase app) =>
+        group.MapGet("/attachments/{attachmentUuid:guid}/download", async (Guid attachmentUuid, LeaveRequestUseCase app) =>
         {
             var attachment = await app.GetAttachmentFile(attachmentUuid);
 

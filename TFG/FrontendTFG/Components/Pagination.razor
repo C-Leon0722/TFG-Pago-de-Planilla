@@ -1,0 +1,185 @@
+<nav aria-label="Navegación de páginas" class="@CssClass">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <!-- Selector de elementos por página -->
+        <div class="d-flex align-items-center gap-2">
+            <label class="text-muted small mb-0 fw-medium">Elementos por página:</label>
+            <select class="form-select form-select-sm pagination-select"
+                    style="min-width: 70px; width: auto;"
+                    value="@PageSize"
+                    @onchange="HandlePageSizeChanged">
+                @foreach (var size in PageSizeOptions)
+                {
+                    <option value="@size">@size</option>
+                }
+            </select>
+        </div>
+
+        <!-- Controles de navegación -->
+        <ul class="pagination pagination-sm mb-0">
+            <!-- Botón Primera Página -->
+            <li class="page-item @(CurrentPage == 1 ? "disabled" : "")">
+                <button class="page-link" 
+                        @onclick="() => GoToPage(1)" 
+                        disabled="@(CurrentPage == 1)" 
+                        title="Primera página"
+                        type="button">
+                    «
+                </button>
+            </li>
+
+            <!-- Botón Página Anterior -->
+            <li class="page-item @(CurrentPage == 1 ? "disabled" : "")">
+                <button class="page-link" 
+                        @onclick="GoToPreviousPage" 
+                        disabled="@(CurrentPage == 1)" 
+                        title="Página anterior"
+                        type="button">
+                    ‹
+                </button>
+            </li>
+
+            <!-- Números de página -->
+            @foreach (var pageNum in GetPageNumbers())
+            {
+                @if (pageNum == -1)
+                {
+                    <li class="page-item disabled">
+                        <span class="page-link">...</span>
+                    </li>
+                }
+                else
+                {
+                    <li class="page-item @(pageNum == CurrentPage ? "active" : "")">
+                        <button class="page-link" 
+                                @onclick="() => GoToPage(pageNum)"
+                                type="button">
+                            @pageNum
+                        </button>
+                    </li>
+                }
+            }
+
+            <!-- Botón Página Siguiente -->
+            <li class="page-item @(CurrentPage == TotalPages ? "disabled" : "")">
+                <button class="page-link" 
+                        @onclick="GoToNextPage" 
+                        disabled="@(CurrentPage == TotalPages)" 
+                        title="Página siguiente"
+                        type="button">
+                    ›
+                </button>
+            </li>
+
+            <!-- Botón Última Página -->
+            <li class="page-item @(CurrentPage == TotalPages ? "disabled" : "")">
+                <button class="page-link" 
+                        @onclick="() => GoToPage(TotalPages)" 
+                        disabled="@(CurrentPage == TotalPages)" 
+                        title="Última página"
+                        type="button">
+                    »
+                </button>
+            </li>
+        </ul>
+    </div>
+</nav>
+
+@code {
+    [Parameter]
+    public int CurrentPage { get; set; } = 1;
+    [Parameter]
+    public int TotalItems { get; set; }
+    [Parameter]
+    public int PageSize { get; set; } = 10;
+    [Parameter]
+    public int[] PageSizeOptions { get; set; } = new[] { 10, 25, 50, 100 };
+    [Parameter]
+    public int MaxVisiblePages { get; set; } = 5;
+    [Parameter]
+    public string CssClass { get; set; } = string.Empty;
+    [Parameter]
+    public EventCallback<int> OnPageChanged { get; set; }
+    [Parameter]
+    public EventCallback<int> OnPageSizeChanged { get; set; }
+    private int TotalPages => TotalItems > 0 ? (int)Math.Ceiling((double)TotalItems / PageSize) : 1;
+
+    private async Task GoToPage(int page)
+    {
+        if (page < 1 || page > TotalPages || page == CurrentPage)
+            return;
+
+        await OnPageChanged.InvokeAsync(page);
+    }
+
+    private async Task GoToNextPage()
+    {
+        await GoToPage(CurrentPage + 1);
+    }
+
+    private async Task GoToPreviousPage()
+    {
+        await GoToPage(CurrentPage - 1);
+    }
+
+    private async Task HandlePageSizeChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var newSize))
+        {
+            await OnPageSizeChanged.InvokeAsync(newSize);
+        }
+    }
+
+    private List<int> GetPageNumbers()
+    {
+        var pages = new List<int>();
+
+        if (TotalPages <= MaxVisiblePages)
+        {
+            for (int i = 1; i <= TotalPages; i++)
+            {
+                pages.Add(i);
+            }
+        }
+        else
+        {
+            pages.Add(1);
+
+            int startPage = Math.Max(2, CurrentPage - 1);
+            int endPage = Math.Min(TotalPages - 1, CurrentPage + 1);
+
+            if (CurrentPage <= 3)
+            {
+                endPage = Math.Min(MaxVisiblePages - 1, TotalPages - 1);
+                startPage = 2;
+            }
+
+            else if (CurrentPage >= TotalPages - 2)
+            {
+                startPage = Math.Max(2, TotalPages - MaxVisiblePages + 2);
+                endPage = TotalPages - 1;
+            }
+
+            if (startPage > 2)
+            {
+                pages.Add(-1);
+            }
+
+            for (int i = startPage; i <= endPage; i++)
+            {
+                pages.Add(i);
+            }
+
+            if (endPage < TotalPages - 1)
+            {
+                pages.Add(-1);
+            }
+
+            if (TotalPages > 1)
+            {
+                pages.Add(TotalPages);
+            }
+        }
+
+        return pages;
+    }
+}

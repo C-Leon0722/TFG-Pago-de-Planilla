@@ -1,0 +1,199 @@
+@page "/aguinaldo"
+@attribute [Authorize(Roles = $"{RoleConstants.RRHH},{RoleConstants.Admin}")]
+@inject ApiService ApiService
+@inject IToastService ToastService
+
+<h1>Aguinaldo</h1>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-2">
+                <label class="form-label">Año</label>
+                <input class="form-control" type="number" @bind="_year" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Empleado</label>
+                <select class="form-select" @bind="_employeeFilter">
+                    <option value="">Todos</option>
+                    @foreach (var e in _employees)
+                    {
+                        <option value="@e.Uuid">@e.FullName</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Estado de pago</label>
+                <select class="form-select" @bind="_paymentFilter">
+                    <option value="">Todos</option>
+                    <option value="Pendiente">Pendiente</option>
+                    <option value="Pagado">Pagado</option>
+                </select>
+            </div>
+            <div class="col-md-4 d-flex gap-2 justify-content-md-end">
+                <button class="btn btn-outline-secondary" @onclick="LoadAsync" disabled="_isLoading">Consultar</button>
+                <button class="btn btn-primary" @onclick="CalculateAsync" disabled="_isLoading">Calcular</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted">Registros</div><div class="h4">@FilteredRecords.Count()</div></div></div></div>
+    <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted">Pendientes</div><div class="h4">@FilteredRecords.Count(x => x.PaidAt is null)</div></div></div></div>
+    <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted">Monto total</div><div class="h4">@FilteredRecords.Sum(x => x.BonusAmount).ToString("N2")</div></div></div></div>
+</div>
+
+@if (_isLoading)
+{
+    <div class="spinner-border" role="status"></div>
+}
+else
+{
+    <div class="card">
+        <div class="card-header">Resultados (@FilteredRecords.Count())</div>
+        <div class="table-responsive">
+            <table class="table mb-0">
+                <thead><tr><th>Empleado</th><th>Período</th><th>Base</th><th>Aguinaldo</th><th>Estado</th><th>Acciones</th></tr></thead>
+                <tbody>
+                    @foreach (var r in FilteredRecords)
+                    {
+                        <tr>
+                            <td>@GetEmployeeName(r.EmployeeUuid)</td>
+                            <td>@r.PeriodStart.ToString("dd/MM/yyyy") - @r.PeriodEnd.ToString("dd/MM/yyyy")</td>
+                            <td>@r.BaseAmount.ToString("N2")</td>
+                            <td>@r.BonusAmount.ToString("N2")</td>
+                            <td>
+                                @if (r.PaidAt is null)
+                                {
+                                    <span class="badge bg-warning text-dark">Pendiente</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-success">Pagado (@r.PaidAt.Value.ToString("dd/MM/yyyy"))</span>
+                                }
+                            </td>
+                            <td>
+                                @if (r.PaidAt is null)
+                                {
+                                    <button class="btn btn-sm btn-outline-success" @onclick="() => MarkPaidAsync(r.Uuid)">Marcar pagado</button>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">-</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@code {
+    private bool _isLoading;
+    private int _year = DateTime.Now.Year;
+    private string _employeeFilter = string.Empty;
+    private string _paymentFilter = string.Empty;
+
+    private readonly List<BonusRecordDTO> _records = new();
+    private readonly List<EmployeeSummaryDTO> _employees = new();
+
+    private IEnumerable<BonusRecordDTO> FilteredRecords
+    {
+        get
+        {
+            var query = _records.AsEnumerable();
+
+            if (Guid.TryParse(_employeeFilter, out var employeeUuid))
+                query = query.Where(x => x.EmployeeUuid == employeeUuid);
+
+            if (_paymentFilter == "Pendiente")
+                query = query.Where(x => x.PaidAt is null);
+            else if (_paymentFilter == "Pagado")
+                query = query.Where(x => x.PaidAt is not null);
+
+            return query.OrderByDescending(x => x.BonusAmount).ToList();
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadEmployeesAsync();
+        await LoadAsync();
+    }
+
+    private async Task LoadEmployeesAsync()
+    {
+        var employees = await ApiService.GetApiDataAsync<List<EmployeeSummaryDTO>>("api/employee-admin/active-summary");
+        if (employees.IsSuccess && employees.Data is not null)
+            _employees.AddRange(employees.Data);
+    }
+
+    private async Task LoadAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            _records.Clear();
+            var result = await ApiService.GetApiDataAsync<List<BonusRecordDTO>>($"api/Bonus/mine?year={_year}");
+            if (!result.IsSuccess || result.Data is null)
+            {
+                ToastService.Error(result.ErrorMessage ?? "No se pudo consultar aguinaldo.");
+                return;
+            }
+
+            _records.AddRange(result.Data);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task CalculateAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            var result = await ApiService.PostApiDataAsync<List<BonusRecordDTO>>("api/Bonus/calculate-mine", new CalculateMyBonusRequestDTO
+            {
+                Year = _year,
+                OnlyActiveEmployees = true
+            });
+
+            if (!result.IsSuccess || result.Data is null)
+            {
+                ToastService.Error(result.ErrorMessage ?? "No se pudo calcular aguinaldo.");
+                return;
+            }
+
+            _records.Clear();
+            _records.AddRange(result.Data);
+            ToastService.Success("Aguinaldo calculado correctamente.");
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task MarkPaidAsync(Guid bonusUuid)
+    {
+        var result = await ApiService.PostApiDataAsync<object>($"api/Bonus/{bonusUuid}/pay", new { });
+        if (!result.IsSuccess)
+        {
+            ToastService.Error(result.ErrorMessage ?? "No se pudo marcar como pagado.");
+            return;
+        }
+
+        ToastService.Success("Registro marcado como pagado.");
+        await LoadAsync();
+    }
+
+    private string GetEmployeeName(Guid employeeUuid)
+    {
+        return _employees.FirstOrDefault(x => x.Uuid == employeeUuid)?.FullName ?? employeeUuid.ToString();
+    }
+}

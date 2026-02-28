@@ -1,0 +1,339 @@
+@page "/aprobaciones"
+@attribute [Authorize(Policy = "IsDirector")]
+@inject ApiService ApiService
+@inject IToastService ToastService
+
+<PageTitle>Aprobaciones</PageTitle>
+
+<div class="container-fluid py-3">
+    <h1 class="h3 mb-3">Aprobaciones de Solicitudes</h1>
+
+    <ul class="nav nav-tabs mb-3">
+        <li class="nav-item">
+            <button class="nav-link @(_activeTab == "pending" ? "active" : string.Empty)" @onclick='() => SwitchTab("pending")'>Pendientes</button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link @(_activeTab == "history" ? "active" : string.Empty)" @onclick='() => SwitchTab("history")'>Historial</button>
+        </li>
+    </ul>
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <div class="row g-2">
+                <div class="col-12 col-md-4">
+                    <label class="form-label">Colaborador</label>
+                    <InputText class="form-control" @bind-Value="_employeeFilter" placeholder="Nombre del colaborador" />
+                </div>
+                <div class="col-12 col-md-4">
+                    <label class="form-label">Tipo de solicitud</label>
+                    <InputText class="form-control" @bind-Value="_typeFilter" placeholder="Tipo" />
+                </div>
+                <div class="col-12 col-md-4 d-flex align-items-end justify-content-end">
+                    <button class="btn btn-outline-secondary" @onclick="ClearFilters">Limpiar filtros</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (_isLoading)
+    {
+        <div class="d-flex justify-content-center py-4">
+            <div class="spinner-border" role="status"></div>
+        </div>
+    }
+    else if (!FilteredItems.Any())
+    {
+        <div class="alert alert-light border">No hay solicitudes para mostrar.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-striped align-middle">
+                <thead>
+                    <tr>
+                        <th>Colaborador</th>
+                        <th>Departamento</th>
+                        <th>Tipo</th>
+                        <th>Período</th>
+                        <th>Días</th>
+                        <th>Estado</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in FilteredItems)
+                    {
+                        <tr>
+                            <td>@item.EmployeeName</td>
+                            <td>@item.DepartmentName</td>
+                            <td>@item.LeaveTypeName</td>
+                            <td>@item.StartDate.ToString("dd/MM/yyyy") - @item.EndDate.ToString("dd/MM/yyyy")</td>
+                            <td>@item.TotalDays</td>
+                            <td><span class="badge @GetStatusBadge(item.Status)">@GetStatusText(item.Status)</span></td>
+                            <td>
+                                @if (_activeTab == "pending")
+                                {
+                                    <button class="btn btn-sm btn-outline-success me-1" @onclick="() => OpenApproveModal(item)">Aprobar</button>
+                                    <button class="btn btn-sm btn-outline-danger" @onclick="() => OpenRejectModal(item)">Rechazar</button>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">-</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@if (_showApproveModal && _selectedItem is not null)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0, 0, 0, 0.4);">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Confirmar aprobación</h5>
+                    <button type="button" class="btn-close" @onclick="CloseApproveModal"></button>
+                </div>
+                <div class="modal-body">
+                    ¿Aprobar solicitud de <strong>@_selectedItem.EmployeeName</strong>?
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-outline-secondary" @onclick="CloseApproveModal">Cancelar</button>
+                    <button class="btn btn-success" @onclick="ApproveAsync" disabled="@_isActing">
+                        @if (_isActing)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                        }
+                        Aprobar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (_showRejectModal && _selectedItem is not null)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0, 0, 0, 0.4);">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Rechazar solicitud</h5>
+                    <button type="button" class="btn-close" @onclick="CloseRejectModal"></button>
+                </div>
+                <div class="modal-body">
+                    <label class="form-label">Motivo del rechazo</label>
+                    <InputTextArea class="form-control" rows="3" @bind-Value="_rejectReason" />
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-outline-secondary" @onclick="CloseRejectModal">Cancelar</button>
+                    <button class="btn btn-danger" @onclick="RejectAsync" disabled="@_isActing">
+                        @if (_isActing)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                        }
+                        Rechazar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private readonly List<DirectorApprovalItemDTO> _pendingItems = new();
+    private readonly List<DirectorApprovalItemDTO> _historyItems = new();
+
+    private bool _isLoading;
+    private bool _isActing;
+    private string _activeTab = "pending";
+
+    private string _employeeFilter = string.Empty;
+    private string _typeFilter = string.Empty;
+
+    private bool _showApproveModal;
+    private bool _showRejectModal;
+    private DirectorApprovalItemDTO? _selectedItem;
+    private string _rejectReason = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDataAsync();
+    }
+
+    private IEnumerable<DirectorApprovalItemDTO> CurrentItems => _activeTab == "pending" ? _pendingItems : _historyItems;
+
+    private IEnumerable<DirectorApprovalItemDTO> FilteredItems
+    {
+        get
+        {
+            var query = CurrentItems.AsEnumerable();
+
+            if (!string.IsNullOrWhiteSpace(_employeeFilter))
+            {
+                query = query.Where(x => x.EmployeeName.Contains(_employeeFilter, StringComparison.OrdinalIgnoreCase));
+            }
+
+            if (!string.IsNullOrWhiteSpace(_typeFilter))
+            {
+                query = query.Where(x => x.LeaveTypeName.Contains(_typeFilter, StringComparison.OrdinalIgnoreCase));
+            }
+
+            return query.ToList();
+        }
+    }
+
+    private async Task LoadDataAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            var pending = await ApiService.GetApiDataAsync<List<DirectorApprovalItemDTO>>("api/leave-requests/pending");
+            var history = await ApiService.GetApiDataAsync<List<DirectorApprovalItemDTO>>("api/leave-requests/history");
+
+            _pendingItems.Clear();
+            _historyItems.Clear();
+
+            if (pending.IsSuccess && pending.Data is not null)
+            {
+                _pendingItems.AddRange(pending.Data);
+            }
+            else if (!pending.IsSuccess)
+            {
+                ToastService.Error(pending.ErrorMessage ?? "No se pudieron cargar pendientes");
+            }
+
+            if (history.IsSuccess && history.Data is not null)
+            {
+                _historyItems.AddRange(history.Data);
+            }
+            else if (!history.IsSuccess)
+            {
+                ToastService.Error(history.ErrorMessage ?? "No se pudo cargar historial");
+            }
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void SwitchTab(string tab)
+    {
+        _activeTab = tab;
+    }
+
+    private void ClearFilters()
+    {
+        _employeeFilter = string.Empty;
+        _typeFilter = string.Empty;
+    }
+
+    private void OpenApproveModal(DirectorApprovalItemDTO item)
+    {
+        _selectedItem = item;
+        _showApproveModal = true;
+    }
+
+    private void CloseApproveModal()
+    {
+        _selectedItem = null;
+        _showApproveModal = false;
+    }
+
+    private async Task ApproveAsync()
+    {
+        if (_selectedItem is null)
+        {
+            return;
+        }
+
+        _isActing = true;
+        try
+        {
+            var result = await ApiService.PatchApiDataAsync<object>($"api/leave-requests/{_selectedItem.RequestUuid}/approve");
+            if (!result.IsSuccess)
+            {
+                ToastService.Error(result.ErrorMessage ?? "No se pudo aprobar la solicitud");
+                return;
+            }
+
+            ToastService.Success("Solicitud aprobada correctamente");
+            CloseApproveModal();
+            await LoadDataAsync();
+        }
+        finally
+        {
+            _isActing = false;
+        }
+    }
+
+    private void OpenRejectModal(DirectorApprovalItemDTO item)
+    {
+        _selectedItem = item;
+        _rejectReason = string.Empty;
+        _showRejectModal = true;
+    }
+
+    private void CloseRejectModal()
+    {
+        _selectedItem = null;
+        _rejectReason = string.Empty;
+        _showRejectModal = false;
+    }
+
+    private async Task RejectAsync()
+    {
+        if (_selectedItem is null)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_rejectReason))
+        {
+            ToastService.Warning("Debes indicar el motivo del rechazo");
+            return;
+        }
+
+        _isActing = true;
+        try
+        {
+            var encoded = Uri.EscapeDataString(_rejectReason);
+            var result = await ApiService.PatchApiDataAsync<object>($"api/leave-requests/{_selectedItem.RequestUuid}/reject?dto={encoded}");
+
+            if (!result.IsSuccess)
+            {
+                ToastService.Error(result.ErrorMessage ?? "No se pudo rechazar la solicitud");
+                return;
+            }
+
+            ToastService.Success("Solicitud rechazada correctamente");
+            CloseRejectModal();
+            await LoadDataAsync();
+        }
+        finally
+        {
+            _isActing = false;
+        }
+    }
+
+    private static string GetStatusText(string? status) => status?.ToUpperInvariant() switch
+    {
+        "PENDING" => "Pendiente",
+        "APPROVED" => "Aprobada",
+        "REJECTED" => "Rechazada",
+        _ => status ?? "Desconocido"
+    };
+
+    private static string GetStatusBadge(string? status) => status?.ToUpperInvariant() switch
+    {
+        "PENDING" => "bg-warning text-dark",
+        "APPROVED" => "bg-success",
+        "REJECTED" => "bg-danger",
+        _ => "bg-secondary"
+    };
+}

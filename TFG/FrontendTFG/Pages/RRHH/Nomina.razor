@@ -1,0 +1,215 @@
+@page "/nomina"
+@attribute [Authorize(Roles = $"{RoleConstants.RRHH},{RoleConstants.Admin}")]
+@inject ApiService ApiService
+@inject IToastService ToastService
+
+<h1>Nómina</h1>
+
+<div class="row g-3 mb-3">
+    <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted">Calendarios</div><div class="h4">@_calendars.Count</div></div></div></div>
+    <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted">Períodos</div><div class="h4">@_periods.Count</div></div></div></div>
+    <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted">Corridas Totales</div><div class="h4">@_allRuns.Count</div></div></div></div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-7">
+                <label class="form-label">Período de nómina</label>
+                <select class="form-select" value="@_selectedPeriodUuidString" @onchange="OnPeriodChanged">
+                    <option value="">Selecciona un período...</option>
+                    @foreach (var p in _periods)
+                    {
+                        <option value="@p.Uuid">#@p.PeriodNo | @p.StartDate.ToString("dd/MM/yyyy") - @p.EndDate.ToString("dd/MM/yyyy") | @p.Status</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-5 d-flex gap-2 justify-content-md-end">
+                <button class="btn btn-outline-secondary" @onclick="RefreshAllAsync" disabled="_isLoading">Refrescar</button>
+                <button class="btn btn-primary" @onclick="ExecutePayrollAsync" disabled="@(!_canExecute || _isExecuting)">
+                    @if (_isExecuting)
+                    {
+                        <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                    }
+                    Ejecutar planilla
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (_isLoading)
+{
+    <div class="spinner-border" role="status"></div>
+}
+else
+{
+    @if (_selectedPeriod is not null)
+    {
+        <div class="alert alert-light border">
+            <div><strong>Período:</strong> #@_selectedPeriod.PeriodNo</div>
+            <div><strong>Rango:</strong> @_selectedPeriod.StartDate.ToString("dd/MM/yyyy") - @_selectedPeriod.EndDate.ToString("dd/MM/yyyy")</div>
+            <div><strong>Pago:</strong> @_selectedPeriod.PayDate.ToString("dd/MM/yyyy")</div>
+            <div><strong>Estado:</strong> @_selectedPeriod.Status</div>
+        </div>
+    }
+
+    <div class="card mb-3">
+        <div class="card-header">Últimos períodos</div>
+        <div class="table-responsive">
+            <table class="table mb-0">
+                <thead><tr><th>#</th><th>Rango</th><th>Pago</th><th>Estado</th></tr></thead>
+                <tbody>
+                    @foreach (var p in _periods.Take(10))
+                    {
+                        <tr>
+                            <td>@p.PeriodNo</td>
+                            <td>@p.StartDate.ToString("dd/MM/yyyy") - @p.EndDate.ToString("dd/MM/yyyy")</td>
+                            <td>@p.PayDate.ToString("dd/MM/yyyy")</td>
+                            <td>@p.Status</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">Corridas del período seleccionado (@_periodRuns.Count)</div>
+        <div class="table-responsive">
+            <table class="table mb-0">
+                <thead><tr><th>Run #</th><th>Ejecutada</th><th>Estado</th><th>Creada</th></tr></thead>
+                <tbody>
+                    @if (!_periodRuns.Any())
+                    {
+                        <tr><td colspan="4" class="text-center text-muted">Selecciona un período para ver corridas.</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var r in _periodRuns)
+                        {
+                            <tr>
+                                <td>@r.RunNo</td>
+                                <td>@(r.ExecutedAt?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? "-")</td>
+                                <td>@r.Status</td>
+                                <td>@r.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@code {
+    private bool _isLoading;
+    private bool _isExecuting;
+    private string _selectedPeriodUuidString = string.Empty;
+
+    private readonly List<PayrollCalendarDTO> _calendars = new();
+    private readonly List<PayrollPeriodDTO> _periods = new();
+    private readonly List<PayrollRunDTO> _allRuns = new();
+    private readonly List<PayrollRunDTO> _periodRuns = new();
+
+    private PayrollPeriodDTO? _selectedPeriod;
+    private bool _canExecute => _selectedPeriod is not null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await RefreshAllAsync();
+    }
+
+    private async Task RefreshAllAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            _calendars.Clear();
+            _periods.Clear();
+            _allRuns.Clear();
+
+            var calendars = await ApiService.GetApiDataAsync<List<PayrollCalendarDTO>>("api/payroll-calendars/");
+            var periods = await ApiService.GetApiDataAsync<List<PayrollPeriodDTO>>("api/payroll-periods/");
+            var runs = await ApiService.GetApiDataAsync<List<PayrollRunDTO>>("api/payroll-runs/");
+
+            if (calendars.IsSuccess && calendars.Data is not null) _calendars.AddRange(calendars.Data);
+            if (periods.IsSuccess && periods.Data is not null) _periods.AddRange(periods.Data.OrderByDescending(x => x.StartDate));
+            if (runs.IsSuccess && runs.Data is not null) _allRuns.AddRange(runs.Data.OrderByDescending(x => x.CreatedAt));
+
+            if (!calendars.IsSuccess || !periods.IsSuccess || !runs.IsSuccess)
+                ToastService.Warning("Algunos datos de nómina no se pudieron cargar.");
+
+            if (Guid.TryParse(_selectedPeriodUuidString, out var selected) && _periods.Any(p => p.Uuid == selected))
+            {
+                await LoadPeriodRunsAsync(selected);
+            }
+            else
+            {
+                _selectedPeriod = null;
+                _periodRuns.Clear();
+            }
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task OnPeriodChanged(ChangeEventArgs e)
+    {
+        _selectedPeriodUuidString = e.Value?.ToString() ?? string.Empty;
+
+        if (!Guid.TryParse(_selectedPeriodUuidString, out var periodUuid))
+        {
+            _selectedPeriod = null;
+            _periodRuns.Clear();
+            return;
+        }
+
+        await LoadPeriodRunsAsync(periodUuid);
+    }
+
+    private async Task LoadPeriodRunsAsync(Guid periodUuid)
+    {
+        _selectedPeriod = _periods.FirstOrDefault(p => p.Uuid == periodUuid);
+
+        var runs = await ApiService.GetApiDataAsync<List<PayrollRunDTO>>($"api/payroll-runs/period/{periodUuid}");
+        _periodRuns.Clear();
+
+        if (!runs.IsSuccess || runs.Data is null)
+        {
+            ToastService.Error(runs.ErrorMessage ?? "No se pudieron cargar las corridas del período.");
+            return;
+        }
+
+        _periodRuns.AddRange(runs.Data.OrderByDescending(x => x.RunNo));
+    }
+
+    private async Task ExecutePayrollAsync()
+    {
+        if (_selectedPeriod is null)
+        {
+            ToastService.Warning("Selecciona un período antes de ejecutar.");
+            return;
+        }
+
+        _isExecuting = true;
+        try
+        {
+            var result = await ApiService.PostApiDataAsync<object>($"api/payroll-runs/execute/{_selectedPeriod.Uuid}", new { });
+            if (!result.IsSuccess)
+            {
+                ToastService.Error(result.ErrorMessage ?? "No se pudo ejecutar la nómina.");
+                return;
+            }
+
+            ToastService.Success("Nómina ejecutada correctamente.");
+            await RefreshAllAsync();
+        }
+        finally
+        {
+            _isExecuting = false;
+        }
+    }
+}

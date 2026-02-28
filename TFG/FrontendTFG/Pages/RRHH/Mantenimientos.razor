@@ -1,0 +1,52 @@
+@page "/mantenimientos"
+@attribute [Authorize(Roles = $"{RoleConstants.RRHH},{RoleConstants.Admin}")]
+@inject ApiService ApiService
+@inject IToastService ToastService
+
+<h1>Mantenimientos</h1>
+
+@if (_isLoading)
+{
+    <div class="spinner-border" role="status"></div>
+}
+else
+{
+    <div class="row g-3">
+        <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted">Deducciones</div><div class="h4">@_deductionCount</div></div></div></div>
+        <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted">Ingresos</div><div class="h4">@_earningCount</div></div></div></div>
+        <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted">Departamentos</div><div class="h4">@_departmentCount</div></div></div></div>
+        <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted">Roles</div><div class="h4">@_roleCount</div></div></div></div>
+    </div>
+}
+
+@code {
+    private bool _isLoading;
+    private int _deductionCount;
+    private int _earningCount;
+    private int _departmentCount;
+    private int _roleCount;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            var deductions = await ApiService.GetApiDataAsync<List<object>>("api/deduction-types/");
+            var earnings = await ApiService.GetApiDataAsync<List<object>>("api/earning-types/");
+            var departments = await ApiService.GetApiDataAsync<List<object>>("api/Department/");
+            var roles = await ApiService.GetApiDataAsync<List<object>>("api/Role/");
+
+            _deductionCount = deductions.Data?.Count ?? 0;
+            _earningCount = earnings.Data?.Count ?? 0;
+            _departmentCount = departments.Data?.Count ?? 0;
+            _roleCount = roles.Data?.Count ?? 0;
+
+            if (!deductions.IsSuccess || !earnings.IsSuccess || !departments.IsSuccess || !roles.IsSuccess)
+                ToastService.Warning("Algunos catálogos no se pudieron cargar.");
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+}

@@ -5,6 +5,6 @@
   <Project Path="ApiBackend/ApiBackend.csproj" />
   <Project Path="Aplicacion/Aplicacion.csproj" />
   <Project Path="Dominio/Dominio.csproj" />
-  <Project Path="FrontendTFG/FrontendTFG.csproj" Id="59db8542-3ec0-44db-a8bc-e3afa34fbda2" />
+  <Project Path="FrontendTFG/FrontendTFG.csproj" Id="eb74a3ce-76a9-4a9e-98b6-73e8da8e95c3" />
   <Project Path="Infrastructura/Infrastructura.csproj" />
 </Solution>

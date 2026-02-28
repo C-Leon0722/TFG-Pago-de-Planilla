@@ -1,91 +1,191 @@
-﻿@using Microsoft.AspNetCore.Components.Authorization
-@using FrontendTFG.Utils
+﻿@inject CustomAuthStateProvider AuthProvider
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@implements IDisposable
 
-<div class="@NavMenuCssClass nav-scrollable" @onclick="ToggleNavMenu">
+<div class="top-row ps-3 navbar navbar-dark">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="dashboard">FrontendTFG</a>
+        <button title="Navigation menu" class="navbar-toggler" @onclick="ToggleNavMenu">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+    </div>
+</div>
+
+<div class="@NavMenuCssClass nav-scrollable">
     <nav class="nav flex-column">
+        <AuthorizeView>
+            <Authorized>
+                <div class="px-3 py-3 text-white border-bottom border-secondary-subtle">
+                    <div class="fw-semibold">@(_user?.UserName ?? context.User.Identity?.Name)</div>
+                    <small class="opacity-75">@(_user?.RoleName ?? "Usuario")</small>
+                </div>
+            </Authorized>
+        </AuthorizeView>
 
         <div class="nav-item px-3">
-            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
-                <span class="bi bi-house-door-fill"></span> Inicio
+            <NavLink class="nav-link" href="dashboard" @onclick="HandleNavItemClick">
+                <Icon Name="@IconNames.Dashboard" Width="18" Height="18" Class="me-2" /> Dashboard
             </NavLink>
         </div>
 
-        <!-- SOLO COLABORADOR -->
-        <AuthorizeView Roles="@RoleConstants.Colaborador">
-            <div class="nav-item px-3">
-                <NavLink class="nav-link" href="mis-solicitudes">
-                    <span class="bi bi-list-check"></span> Mis solicitudes
-                </NavLink>
-            </div>
-            <div class="nav-item px-3">
-                <NavLink class="nav-link" href="vacaciones">
-                    <span class="bi bi-calendar-heart"></span> Vacaciones
-                </NavLink>
-            </div>
-            <div class="nav-item px-3">
-                <NavLink class="nav-link" href="permisos">
-                    <span class="bi bi-calendar-plus"></span> Permisos
-                </NavLink>
-            </div>
-            <div class="nav-item px-3">
-                <NavLink class="nav-link" href="incapacidades">
-                    <span class="bi bi-heart-pulse"></span> Incapacidades
-                </NavLink>
-            </div>
-            <div class="nav-item px-3">
-                <NavLink class="nav-link" href="horas-extra">
-                    <span class="bi bi-clock-history"></span> Horas extra
-                </NavLink>
-            </div>
-            <div class="nav-item px-3">
-                <NavLink class="nav-link" href="mis-colillas">
-                    <span class="bi bi-receipt"></span> Mis colillas
-                </NavLink>
-            </div>
+        <AuthorizeView Policy="IsEmployee">
+            <Authorized>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="mis-solicitudes" @onclick="HandleNavItemClick">
+                        <Icon Name="@IconNames.Docs" Width="18" Height="18" Class="me-2" /> Mis Solicitudes
+                    </NavLink>
+                </div>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="mis-colillas" @onclick="HandleNavItemClick">
+                        <Icon Name="@IconNames.Download" Width="18" Height="18" Class="me-2" /> Mis Colillas
+                    </NavLink>
+                </div>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="asistencia" @onclick="HandleNavItemClick">
+                        <Icon Name="@IconNames.Calendar" Width="18" Height="18" Class="me-2" /> Asistencia
+                    </NavLink>
+                </div>
+            </Authorized>
         </AuthorizeView>
 
-        <!-- APROBADORES (Admin/RRHH/Director) -->
-        <AuthorizeView Roles="@($"{RoleConstants.Admin},{RoleConstants.RRHH},{RoleConstants.DirectorDepartamento}")">
-            <div class="nav-item px-3 mt-2">
-                <div class="text-uppercase small text-muted px-2">Gestión</div>
-            </div>
-
-            <div class="nav-item px-3">
-                <NavLink class="nav-link" href="aprobaciones">
-                    <span class="bi bi-check2-square"></span> Aprobaciones
-                </NavLink>
-            </div>
+        <AuthorizeView Policy="IsDirector">
+            <Authorized>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="aprobaciones" @onclick="HandleNavItemClick">
+                        <Icon Name="@IconNames.CheckCircle" Width="18" Height="18" Class="me-2" /> Aprobaciones
+                    </NavLink>
+                </div>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="asistencia" @onclick="HandleNavItemClick">
+                        <Icon Name="@IconNames.Calendar" Width="18" Height="18" Class="me-2" /> Mi Asistencia
+                    </NavLink>
+                </div>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="asistencia-equipo" @onclick="HandleNavItemClick">
+                        <Icon Name="@IconNames.Calendar" Width="18" Height="18" Class="me-2" /> Asistencia Equipo
+                    </NavLink>
+                </div>
+            </Authorized>
         </AuthorizeView>
 
-        <!-- SOLO RRHH/ADMIN -->
-        <AuthorizeView Roles="@($"{RoleConstants.Admin},{RoleConstants.RRHH}")">
-            <div class="nav-item px-3">
-                <NavLink class="nav-link" href="pagos-nomina">
-                    <span class="bi bi-cash-coin"></span> Nómina
-                </NavLink>
-            </div>
-            <div class="nav-item px-3">
-                <NavLink class="nav-link" href="liquidacion">
-                    <span class="bi bi-file-earmark-text"></span> Liquidaciones
-                </NavLink>
-            </div>
-            <div class="nav-item px-3">
-                <NavLink class="nav-link" href="mantenimientos">
-                    <span class="bi bi-gear"></span> Mantenimientos
-                </NavLink>
-            </div>
-            <div class="nav-item px-3">
-                <NavLink class="nav-link" href="reportes">
-                    <span class="bi bi-file-earmark-bar-graph"></span> Reportes
-                </NavLink>
-            </div>
+        <AuthorizeView Policy="IsHR">
+            <Authorized>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="asistencia" @onclick="HandleNavItemClick">
+                        <Icon Name="@IconNames.Calendar" Width="18" Height="18" Class="me-2" /> Mi Asistencia
+                    </NavLink>
+                </div>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="nomina" @onclick="HandleNavItemClick">
+                        <Icon Name="@IconNames.Records" Width="18" Height="18" Class="me-2" /> Nómina
+                    </NavLink>
+                </div>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="aguinaldo" @onclick="HandleNavItemClick">
+                        <Icon Name="@IconNames.Excel" Width="18" Height="18" Class="me-2" /> Aguinaldo
+                    </NavLink>
+                </div>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="liquidacion" @onclick="HandleNavItemClick">
+                        <Icon Name="@IconNames.Docs" Width="18" Height="18" Class="me-2" /> Liquidación
+                    </NavLink>
+                </div>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="mantenimientos" @onclick="HandleNavItemClick">
+                        <Icon Name="@IconNames.Edit" Width="18" Height="18" Class="me-2" /> Mantenimientos
+                    </NavLink>
+                </div>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="reportes" @onclick="HandleNavItemClick">
+                        <Icon Name="@IconNames.Search" Width="18" Height="18" Class="me-2" /> Reportes
+                    </NavLink>
+                </div>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="seguridad" @onclick="HandleNavItemClick">
+                        <Icon Name="@IconNames.Lock" Width="18" Height="18" Class="me-2" /> Seguridad
+                    </NavLink>
+                </div>
+            </Authorized>
         </AuthorizeView>
 
+        <AuthorizeView Policy="IsAdmin">
+            <Authorized>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="asistencia" @onclick="HandleNavItemClick">
+                        <Icon Name="@IconNames.Calendar" Width="18" Height="18" Class="me-2" /> Mi Asistencia
+                    </NavLink>
+                </div>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="nomina" @onclick="HandleNavItemClick">
+                        <Icon Name="@IconNames.Records" Width="18" Height="18" Class="me-2" /> Nómina
+                    </NavLink>
+                </div>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="aguinaldo" @onclick="HandleNavItemClick">
+                        <Icon Name="@IconNames.Excel" Width="18" Height="18" Class="me-2" /> Aguinaldo
+                    </NavLink>
+                </div>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="liquidacion" @onclick="HandleNavItemClick">
+                        <Icon Name="@IconNames.Docs" Width="18" Height="18" Class="me-2" /> Liquidación
+                    </NavLink>
+                </div>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="mantenimientos" @onclick="HandleNavItemClick">
+                        <Icon Name="@IconNames.Edit" Width="18" Height="18" Class="me-2" /> Mantenimientos
+                    </NavLink>
+                </div>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="reportes" @onclick="HandleNavItemClick">
+                        <Icon Name="@IconNames.Search" Width="18" Height="18" Class="me-2" /> Reportes
+                    </NavLink>
+                </div>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="seguridad" @onclick="HandleNavItemClick">
+                        <Icon Name="@IconNames.Lock" Width="18" Height="18" Class="me-2" /> Seguridad
+                    </NavLink>
+                </div>
+            </Authorized>
+        </AuthorizeView>
+
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="notificaciones" @onclick="HandleNavItemClick">
+                <Icon Name="@IconNames.Bell" Width="18" Height="18" Class="me-2" /> Notificaciones
+            </NavLink>
+        </div>
     </nav>
 </div>
 
 @code {
     private bool collapseNavMenu = true;
+    private LoginResponse? _user;
+
     private string? NavMenuCssClass => collapseNavMenu ? "collapse" : null;
-    private void ToggleNavMenu() => collapseNavMenu = !collapseNavMenu;
+
+    protected override async Task OnInitializedAsync()
+    {
+        AuthenticationStateProvider.AuthenticationStateChanged += OnAuthenticationStateChanged;
+        _user = await AuthProvider.GetCurrentUser();
+    }
+
+    private async void OnAuthenticationStateChanged(Task<AuthenticationState> _)
+    {
+        _user = await AuthProvider.GetCurrentUser();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private void ToggleNavMenu()
+    {
+        collapseNavMenu = !collapseNavMenu;
+    }
+
+    private void HandleNavItemClick()
+    {
+        collapseNavMenu = true;
+    }
+
+    public void Dispose()
+    {
+        AuthenticationStateProvider.AuthenticationStateChanged -= OnAuthenticationStateChanged;
+    }
 }

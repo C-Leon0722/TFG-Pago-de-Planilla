@@ -34,6 +34,9 @@ namespace Aplicacion.UseCases
             if (employee is null)
                 throw new InvalidOperationException("Empleado no válido");
 
+            if (dto.TerminationDate < employee.HireDate)
+                throw new InvalidOperationException("La fecha de liquidación no puede ser menor a la fecha de contratación.");
+
             var contract = employee.EmploymentContracts
                 .Where(c => c.Status == EntitiesStatus.Active)
                 .OrderByDescending(c => c.StartDate)
@@ -102,6 +105,29 @@ namespace Aplicacion.UseCases
             return await _db.Terminations
                 .AsNoTracking()
                 .FirstOrDefaultAsync(t => t.EmployeeUuid == employeeUuid);
+        }
+
+        public async Task<List<TerminationListItemDTO>> GetByCompany(Guid companyUuid)
+        {
+            return await _db.Terminations
+                .AsNoTracking()
+                .Include(t => t.EmployeeUu)
+                    .ThenInclude(e => e.PersonUu)
+                .Where(t => t.EmployeeUu.CompanyUuid == companyUuid)
+                .OrderByDescending(t => t.CreatedAt)
+                .Select(t => new TerminationListItemDTO
+                {
+                    Uuid = t.Uuid,
+                    EmployeeUuid = t.EmployeeUuid,
+                    EmployeeName = $"{t.EmployeeUu.PersonUu.FirstName} {t.EmployeeUu.PersonUu.LastName}",
+                    TerminationDate = t.TerminationDate,
+                    Reason = t.Reason,
+                    NoticePaid = t.NoticePaid,
+                    UnusedVacationPaid = t.UnusedVacationPaid,
+                    SeverancePaid = t.SeverancePaid,
+                    CreatedAt = t.CreatedAt
+                })
+                .ToListAsync();
         }
 
         #region Helpers

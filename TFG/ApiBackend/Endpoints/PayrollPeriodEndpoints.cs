@@ -1,6 +1,8 @@
 ﻿using Aplicacion.DTOs.Payrolls;
 using Aplicacion.UseCases;
 using Dominio.Entidades;
+using Infrastructura.Contexto;
+using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 
 namespace ApiBackend.Endpoints
@@ -11,6 +13,9 @@ namespace ApiBackend.Endpoints
         {
             var group = routes.MapGroup("/api/payroll-periods")
                               .WithTags(nameof(PayrollPeriod));
+
+            group.MapGet("/", async (TFGContext db) =>
+                Results.Ok(await db.PayrollPeriods.AsNoTracking().OrderByDescending(x => x.StartDate).ToListAsync()));
 
             group.MapGet("/calendar/{calendarUuid:guid}", async (Guid calendarUuid, PayrollPeriodUseCase app) =>
                 Results.Ok(await app.GetByCalendar(calendarUuid)));

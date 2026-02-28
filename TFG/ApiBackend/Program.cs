@@ -267,6 +267,7 @@ builder.Services.AddScoped<AccountUseCase>();
 builder.Services.AddScoped<BonusUseCase>();
 builder.Services.AddScoped<AttendanceUseCase>();
 builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<IPdfGeneratorService, PdfGeneratorService>();
 builder.Services.AddScoped<CompanyUseCase>();
 builder.Services.AddScoped<DeductionTypeUseCase>();
 builder.Services.AddScoped<DemoDataSeedUseCase>();
@@ -300,7 +301,7 @@ var app = builder.Build();
 // === Pipeline ===
 app.UseHttpsRedirection();
 app.UseRouting();
-
+app.UseCors();
 
 app.UseAuthentication();
 app.UseRateLimiter();
@@ -383,12 +384,14 @@ app.MapDepartmentEndpoints();
 app.MapEarningTypeEndpoints();  
 app.MapEmployeeDeductionEndpoints(); 
 app.MapEmployeeEndpoints();     
+app.MapEmployeeAdminEndpoints();
 app.MapEmploymentContractEndpoints();
 app.MapHealthEndpoints();           
 app.MapHolidayEndpoints();      
 app.MapJobPositionEndpoints();    
 app.MapLeaveRequestEndpoints();      
 app.MapLeaveTypeEndpoints(); 
+app.MapNotificationEndpoints();
 app.MapOvertimeEndpoints();      
 app.MapPayrollCalendarEndpoints();  
 app.MapPayrollRunEndpoints();      
@@ -416,6 +419,22 @@ app.MapWorkScheduleEndpoints();
 //}
 
 app.Run();
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

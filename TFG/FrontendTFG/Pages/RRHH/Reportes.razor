@@ -1,0 +1,46 @@
+@page "/reportes"
+@attribute [Authorize(Roles = $"{RoleConstants.RRHH},{RoleConstants.Admin}")]
+@inject ApiService ApiService
+
+<h1>Reportes</h1>
+
+<div class="alert alert-light border">
+    Esta fase muestra validación base de contratos para los módulos RRHH/Admin.
+</div>
+
+<div class="table-responsive">
+    <table class="table table-striped">
+        <thead><tr><th>Módulo</th><th>Endpoint probado</th><th>Estado</th></tr></thead>
+        <tbody>
+            @foreach (var row in _rows)
+            {
+                <tr>
+                    <td>@row.Module</td>
+                    <td>@row.Endpoint</td>
+                    <td><span class="badge @(row.Ok ? "bg-success" : "bg-danger")">@(row.Ok ? "OK" : "Error")</span></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    private readonly List<Row> _rows = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ProbeAsync("Nómina", "api/payroll-periods/");
+        await ProbeAsync("Aguinaldo", $"api/Bonus/mine?year={DateTime.Now.Year}");
+        await ProbeAsync("Liquidación", "api/employee-admin/active-summary");
+        await ProbeAsync("Mantenimientos", "api/deduction-types/");
+        await ProbeAsync("Seguridad", "api/Role/");
+    }
+
+    private async Task ProbeAsync(string module, string endpoint)
+    {
+        var result = await ApiService.GetApiDataAsync<object>(endpoint);
+        _rows.Add(new Row(module, endpoint, result.IsSuccess));
+    }
+
+    private sealed record Row(string Module, string Endpoint, bool Ok);
+}

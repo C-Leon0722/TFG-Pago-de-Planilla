@@ -1,0 +1,13 @@
+namespace FrontendTFG.DTOs.RRHH;
+
+public class TerminationDTO
+{
+    public Guid Uuid { get; set; }
+    public Guid EmployeeUuid { get; set; }
+    public DateOnly TerminationDate { get; set; }
+    public string? Reason { get; set; }
+    public decimal NoticePaid { get; set; }
+    public decimal UnusedVacationPaid { get; set; }
+    public decimal SeverancePaid { get; set; }
+    public DateTime CreatedAt { get; set; }
+}

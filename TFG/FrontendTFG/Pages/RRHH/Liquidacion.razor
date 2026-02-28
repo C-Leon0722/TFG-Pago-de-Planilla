@@ -1,0 +1,208 @@
+@page "/liquidacion"
+@attribute [Authorize(Roles = $"{RoleConstants.RRHH},{RoleConstants.Admin}")]
+@inject ApiService ApiService
+@inject IToastService ToastService
+
+<h1>Liquidación</h1>
+
+<div class="card mb-3">
+    <div class="card-header">Nueva liquidación</div>
+    <div class="card-body">
+        <div class="row g-2">
+            <div class="col-md-6">
+                <label class="form-label">Colaborador</label>
+                <select class="form-select" @bind="_model.EmployeeUuid">
+                    <option value="@Guid.Empty">Selecciona...</option>
+                    @foreach (var e in _employees)
+                    {
+                        <option value="@e.Uuid">@e.FullName</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Fecha de salida</label>
+                <InputDate class="form-control" @bind-Value="_model.TerminationDate" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Motivo</label>
+                <InputText class="form-control" @bind-Value="_model.Reason" />
+            </div>
+            <div class="col-md-4 form-check mt-3 ms-2">
+                <InputCheckbox class="form-check-input" @bind-Value="_model.IsWithEmployerLiability" />
+                <label class="form-check-label">Con responsabilidad patronal</label>
+            </div>
+            <div class="col-md-4 form-check mt-3 ms-2">
+                <InputCheckbox class="form-check-input" @bind-Value="_model.PayNotice" />
+                <label class="form-check-label">Pagar preaviso</label>
+            </div>
+            <div class="col-12 mt-2">
+                <button class="btn btn-primary" @onclick="CreateAsync" disabled="_isLoading">Registrar liquidación</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (_lastTermination is not null)
+{
+    <div class="alert alert-info">
+        <div><strong>Última liquidación creada:</strong> @_lastTermination.Uuid</div>
+        <div>Preaviso: @_lastTermination.NoticePaid.ToString("N2")</div>
+        <div>Vacaciones: @_lastTermination.UnusedVacationPaid.ToString("N2")</div>
+        <div>Cesantía: @_lastTermination.SeverancePaid.ToString("N2")</div>
+    </div>
+}
+
+<div class="card mb-3">
+    <div class="card-header">Historial de liquidaciones</div>
+    <div class="card-body">
+        <div class="row g-2">
+            <div class="col-md-6">
+                <label class="form-label">Buscar colaborador</label>
+                <InputText class="form-control" @bind-Value="_employeeSearch" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Desde</label>
+                <InputDate class="form-control" @bind-Value="_fromDate" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Hasta</label>
+                <InputDate class="form-control" @bind-Value="_toDate" />
+            </div>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="table mb-0">
+            <thead>
+                <tr>
+                    <th>Colaborador</th>
+                    <th>Fecha salida</th>
+                    <th>Motivo</th>
+                    <th>Preaviso</th>
+                    <th>Vacaciones</th>
+                    <th>Cesantía</th>
+                    <th>Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!FilteredHistory.Any())
+                {
+                    <tr><td colspan="7" class="text-center text-muted">No hay liquidaciones para los filtros aplicados.</td></tr>
+                }
+                else
+                {
+                    @foreach (var item in FilteredHistory)
+                    {
+                        <tr>
+                            <td>@item.EmployeeName</td>
+                            <td>@item.TerminationDate.ToString("dd/MM/yyyy")</td>
+                            <td>@item.Reason</td>
+                            <td>@item.NoticePaid.ToString("N2")</td>
+                            <td>@item.UnusedVacationPaid.ToString("N2")</td>
+                            <td>@item.SeverancePaid.ToString("N2")</td>
+                            <td class="fw-semibold">@((item.NoticePaid + item.UnusedVacationPaid + item.SeverancePaid).ToString("N2"))</td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@code {
+    private bool _isLoading;
+    private readonly List<EmployeeSummaryDTO> _employees = new();
+    private readonly List<TerminationListItemDTO> _history = new();
+
+    private CreateTerminationDTO _model = new() { TerminationDate = DateOnly.FromDateTime(DateTime.Today) };
+    private TerminationDTO? _lastTermination;
+
+    private string _employeeSearch = string.Empty;
+    private DateOnly? _fromDate;
+    private DateOnly? _toDate;
+
+    private IEnumerable<TerminationListItemDTO> FilteredHistory
+    {
+        get
+        {
+            var query = _history.AsEnumerable();
+
+            if (!string.IsNullOrWhiteSpace(_employeeSearch))
+                query = query.Where(x => x.EmployeeName.Contains(_employeeSearch, StringComparison.OrdinalIgnoreCase));
+
+            if (_fromDate.HasValue)
+                query = query.Where(x => x.TerminationDate >= _fromDate.Value);
+
+            if (_toDate.HasValue)
+                query = query.Where(x => x.TerminationDate <= _toDate.Value);
+
+            return query.OrderByDescending(x => x.TerminationDate).ToList();
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadEmployeesAsync();
+        await LoadHistoryAsync();
+    }
+
+    private async Task LoadEmployeesAsync()
+    {
+        var result = await ApiService.GetApiDataAsync<List<EmployeeSummaryDTO>>("api/employee-admin/active-summary");
+        _employees.Clear();
+        if (result.IsSuccess && result.Data is not null)
+            _employees.AddRange(result.Data);
+        else
+            ToastService.Error(result.ErrorMessage ?? "No se pudo cargar colaboradores.");
+    }
+
+    private async Task LoadHistoryAsync()
+    {
+        var result = await ApiService.GetApiDataAsync<List<TerminationListItemDTO>>("api/terminations/company/mine");
+        _history.Clear();
+        if (result.IsSuccess && result.Data is not null)
+            _history.AddRange(result.Data);
+        else
+            ToastService.Error(result.ErrorMessage ?? "No se pudo cargar historial de liquidaciones.");
+    }
+
+    private async Task CreateAsync()
+    {
+        if (_model.EmployeeUuid == Guid.Empty)
+        {
+            ToastService.Warning("Selecciona un colaborador.");
+            return;
+        }
+
+        if (_model.TerminationDate > DateOnly.FromDateTime(DateTime.Today))
+        {
+            ToastService.Warning("La fecha de liquidación no puede estar en el futuro.");
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_model.Reason))
+        {
+            ToastService.Warning("El motivo de liquidación es requerido.");
+            return;
+        }
+
+        _isLoading = true;
+        try
+        {
+            var create = await ApiService.PostApiDataAsync<TerminationDTO>("api/terminations", _model);
+            if (!create.IsSuccess || create.Data is null)
+            {
+                ToastService.Error(create.ErrorMessage ?? "No se pudo registrar liquidación.");
+                return;
+            }
+
+            _lastTermination = create.Data;
+            ToastService.Success("Liquidación registrada correctamente.");
+            await LoadEmployeesAsync();
+            await LoadHistoryAsync();
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+}

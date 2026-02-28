@@ -1,0 +1,82 @@
+@page "/seguridad"
+@attribute [Authorize(Roles = $"{RoleConstants.RRHH},{RoleConstants.Admin}")]
+@inject ApiService ApiService
+@inject IToastService ToastService
+
+<h1>Seguridad</h1>
+
+<div class="row g-3 mb-3">
+    <div class="col-md-6"><div class="card"><div class="card-body"><div class="text-muted">Cuentas</div><div class="h4">@_accounts.Count</div></div></div></div>
+    <div class="col-md-6"><div class="card"><div class="card-body"><div class="text-muted">Roles</div><div class="h4">@_roles.Count</div></div></div></div>
+</div>
+
+@if (_isLoading)
+{
+    <div class="spinner-border" role="status"></div>
+}
+else
+{
+    <div class="card mb-3">
+        <div class="card-header">Cuentas</div>
+        <div class="table-responsive">
+            <table class="table mb-0">
+                <thead><tr><th>UUID</th><th>Estado</th><th>Rol UUID</th></tr></thead>
+                <tbody>
+                @foreach (var a in _accounts.Take(15))
+                {
+                    <tr>
+                        <td>@a.Uuid</td>
+                        <td>@a.Status</td>
+                        <td>@a.RoleUuid</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">Roles</div>
+        <div class="table-responsive">
+            <table class="table mb-0">
+                <thead><tr><th>Nombre</th><th>Nivel</th><th>Estado</th></tr></thead>
+                <tbody>
+                @foreach (var r in _roles)
+                {
+                    <tr>
+                        <td>@r.Name</td>
+                        <td>@r.Level</td>
+                        <td>@r.Status</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@code {
+    private bool _isLoading;
+    private readonly List<AccountDTO> _accounts = new();
+    private readonly List<RoleDTO> _roles = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            var accounts = await ApiService.GetApiDataAsync<List<AccountDTO>>("api/Account/");
+            var roles = await ApiService.GetApiDataAsync<List<RoleDTO>>("api/Role/");
+
+            if (accounts.IsSuccess && accounts.Data is not null) _accounts.AddRange(accounts.Data);
+            if (roles.IsSuccess && roles.Data is not null) _roles.AddRange(roles.Data.OrderBy(x => x.Level));
+
+            if (!accounts.IsSuccess || !roles.IsSuccess)
+                ToastService.Warning("No se pudo cargar completamente el módulo de seguridad.");
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+}

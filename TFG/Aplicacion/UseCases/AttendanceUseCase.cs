@@ -1,10 +1,8 @@
-﻿using Dominio.Entidades;
+﻿using Aplicacion.DTOs.Employee.Attendances;
+using Dominio.Entidades;
 using Dominio.Enums;
 using Infrastructura.Contexto;
 using Microsoft.EntityFrameworkCore;
-using System;
-using System.Collections.Generic;
-using System.Text;
 
 namespace Aplicacion.UseCases
 {
@@ -74,7 +72,6 @@ namespace Aplicacion.UseCases
                 return false;
 
             var checkout = DateTime.UtcNow;
-
             var hours = (decimal)(checkout - attendance.CheckIn.Value).TotalHours;
 
             attendance.CheckOut = checkout;
@@ -84,6 +81,97 @@ namespace Aplicacion.UseCases
             await _db.SaveChangesAsync();
 
             return true;
+        }
+
+        public async Task<bool> DirectorCheckIn(Guid directorEmployeeUuid, Guid targetEmployeeUuid)
+        {
+            var canManage = await CanDirectorManageEmployee(directorEmployeeUuid, targetEmployeeUuid);
+            if (!canManage)
+            {
+                return false;
+            }
+
+            return await CheckIn(targetEmployeeUuid, "DIRECTOR");
+        }
+
+        public async Task<bool> DirectorCheckOut(Guid directorEmployeeUuid, Guid targetEmployeeUuid)
+        {
+            var canManage = await CanDirectorManageEmployee(directorEmployeeUuid, targetEmployeeUuid);
+            if (!canManage)
+            {
+                return false;
+            }
+
+            return await CheckOut(targetEmployeeUuid);
+        }
+
+        public async Task<List<TeamAttendanceItemDTO>> GetDirectorTeamToday(Guid directorEmployeeUuid)
+        {
+            var directorAccount = await _db.Accounts
+                .AsNoTracking()
+                .Include(a => a.RoleUu)
+                .Include(a => a.EmployeeUu)
+                .FirstOrDefaultAsync(a => a.EmployeeUuid == directorEmployeeUuid && a.DeletedAt == null);
+
+            if (directorAccount is null ||
+                !string.Equals(directorAccount.RoleUu.Name, "Director", StringComparison.OrdinalIgnoreCase))
+            {
+                return [];
+            }
+
+            var directorDepartmentUuid = directorAccount.EmployeeUu.DepartmentUuid;
+            var directorCompanyUuid = directorAccount.EmployeeUu.CompanyUuid;
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+            var employeesQuery = _db.Employees
+                .AsNoTracking()
+                .Include(e => e.PersonUu)
+                .Include(e => e.DepartmentUu)
+                .Where(e => e.DeletedAt == null && e.Status == EntitiesStatus.Active)
+                .Where(e => e.Uuid != directorEmployeeUuid);
+
+            if (directorDepartmentUuid.HasValue)
+            {
+                employeesQuery = employeesQuery.Where(e => e.DepartmentUuid == directorDepartmentUuid.Value);
+            }
+            else
+            {
+                employeesQuery = employeesQuery.Where(e => e.CompanyUuid == directorCompanyUuid);
+            }
+
+            var employees = await employeesQuery.ToListAsync();
+            var employeeUuids = employees.Select(e => e.Uuid).ToList();
+
+            var attendances = await _db.Attendances
+                .AsNoTracking()
+                .Where(a => employeeUuids.Contains(a.EmployeeUuid) && a.WorkDate == today && a.DeletedAt == null)
+                .ToListAsync();
+
+            var attendancesByEmployee = attendances.ToDictionary(a => a.EmployeeUuid, a => a);
+
+            var result = employees
+                .Select(e =>
+                {
+                    attendancesByEmployee.TryGetValue(e.Uuid, out var attendance);
+                    return new TeamAttendanceItemDTO
+                    {
+                        EmployeeUuid = e.Uuid,
+                        EmployeeName = $"{e.PersonUu.FirstName} {e.PersonUu.LastName}",
+                        DepartmentName = e.DepartmentUu?.Name ?? "Sin departamento",
+                        CheckIn = attendance?.CheckIn,
+                        CheckOut = attendance?.CheckOut,
+                        HoursWorked = attendance?.HoursWorked,
+                        Status = attendance is null
+                            ? "Sin marca"
+                            : attendance.CheckOut.HasValue
+                                ? "Completo"
+                                : "Incompleto"
+                    };
+                })
+                .OrderBy(x => x.EmployeeName)
+                .ToList();
+
+            return result;
         }
 
         // 🔹 CONSULTA POR EMPLEADO
@@ -109,6 +197,45 @@ namespace Aplicacion.UseCases
                     a.DeletedAt == null)
                 .OrderBy(a => a.WorkDate)
                 .ToListAsync();
+        }
+
+        private async Task<bool> CanDirectorManageEmployee(Guid directorEmployeeUuid, Guid targetEmployeeUuid)
+        {
+            var directorAccount = await _db.Accounts
+                .AsNoTracking()
+                .Include(a => a.RoleUu)
+                .Include(a => a.EmployeeUu)
+                .FirstOrDefaultAsync(a => a.EmployeeUuid == directorEmployeeUuid && a.DeletedAt == null);
+
+            if (directorAccount is null ||
+                !string.Equals(directorAccount.RoleUu.Name, "Director", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            var targetEmployee = await _db.Employees
+                .AsNoTracking()
+                .FirstOrDefaultAsync(e =>
+                    e.Uuid == targetEmployeeUuid &&
+                    e.DeletedAt == null &&
+                    e.Status == EntitiesStatus.Active);
+
+            if (targetEmployee is null)
+            {
+                return false;
+            }
+
+            if (targetEmployee.Uuid == directorEmployeeUuid)
+            {
+                return false;
+            }
+
+            if (directorAccount.EmployeeUu.DepartmentUuid.HasValue)
+            {
+                return targetEmployee.DepartmentUuid == directorAccount.EmployeeUu.DepartmentUuid;
+            }
+
+            return targetEmployee.CompanyUuid == directorAccount.EmployeeUu.CompanyUuid;
         }
     }
 }

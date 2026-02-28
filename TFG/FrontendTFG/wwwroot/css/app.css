@@ -476,6 +476,58 @@ table .dropdown-menu {
 
 
 /* ============================================
+   PAGINATION
+   ============================================ */
+
+/* Selector de elementos por página */
+.pagination-select:hover {
+    border-color: #008E95;
+}
+
+.pagination-select:focus {
+    border-color: #008E95;
+    box-shadow: 0 0 0 0.2rem rgba(0, 142, 149, 0.15);
+}
+
+/* Botones de paginación */
+.pagination .page-link {
+    color: #495057;
+    border-color: #dee2e6;
+    transition: all 0.2s ease;
+}
+
+.pagination .page-link:hover {
+    color: #008E95;
+    background-color: #f8f9fa;
+    border-color: #008E95;
+}
+
+.pagination .page-link:focus {
+    box-shadow: 0 0 0 0.2rem rgba(0, 142, 149, 0.15);
+}
+
+/* Botón activo */
+.pagination .page-item.active .page-link {
+    background-color: #008E95;
+    border-color: #008E95;
+    color: white;
+}
+
+.pagination .page-item.active .page-link:hover {
+    background-color: #53B4BA;
+    border-color: #53B4BA;
+}
+
+/* Botón deshabilitado */
+.pagination .page-item.disabled .page-link {
+    color: #adb5bd;
+    background-color: #fff;
+    border-color: #dee2e6;
+    opacity: 0.65;
+}
+
+
+/* ============================================
    UTILITY CLASSES
    ============================================ */
 

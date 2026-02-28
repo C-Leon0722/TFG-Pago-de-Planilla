@@ -1,0 +1,308 @@
+﻿@typeparam TValue
+@using Microsoft.AspNetCore.Components.Web
+
+<div class="d-flex flex-column align-items-start" @ref="containerRef">
+    @if (!string.IsNullOrEmpty(Label))
+    {
+        <label class="form-label text-black @GetLabelClass()" for="@InputId">
+            <strong>
+                @Label
+                @if (Required)
+                {
+                    <span class="text-danger">*</span>
+                }
+            </strong>
+        </label>
+    }
+
+    <div class="position-relative w-100">
+        @* Input *@
+        <input type="text"
+               id="@InputId"
+               name="@Name"
+               class="form-control rounded-pill @GetInputClass() @Class"
+               style="@Style"
+               value="@DisplayValue"
+               placeholder="@GetPlaceholder()"
+               disabled="@Disabled"
+               readonly="@(!Searchable)"
+               autocomplete="off"
+               @onfocus="HandleFocus"
+               @onblur="HandleBlur"
+               @oninput="HandleInput"
+               @ref="inputRef" />
+
+        @* Right Icons (Clear/Arrow) *@
+        <div class="position-absolute end-0 top-50 translate-middle-y pe-3">
+            @if (Clearable && SelectedOption != null && !Disabled)
+            {
+                <button type="button"
+                        class="btn btn-link btn-sm p-0 text-danger"
+                        @onclick="HandleClear"
+                        @onclick:stopPropagation="true"
+                        tabindex="-1">
+                    <Icon Name="@IconNames.XCircle" Width="18" Height="18" />
+                </button>
+            }
+            else
+            {
+                <Icon Name="@IconNames.ChevronDown" Width="18" Height="18" Class="@(IsOpen ? "rotate-180" : "rotate-0")" />
+            }
+        </div>
+
+        @* Dropdown *@
+        @if (IsOpen && !Disabled)
+        {
+            <div class="dropdown-menu show w-100 mt-1"
+                 style="max-height: 300px; overflow-y: auto; position: absolute; z-index: 1050;"
+                 @ref="dropdownRef">
+                @if (FilteredOptions.Any())
+                {
+                    @foreach (var (option, index) in FilteredOptions.Select((opt, idx) => (opt, idx)))
+                    {
+                        <button type="button"
+                                class="dropdown-item @GetOptionClass(option, index)"
+                                disabled="@option.Disabled"
+                                @onclick="() => HandleOptionSelect(option)"
+                                @onclick:stopPropagation="true"
+                                @onmouseenter="() => HighlightedIndex = index">
+                            @if (RenderOption != null)
+                            {
+                                @RenderOption(option)
+                            }
+                            else
+                            {
+                                @DefaultOptionTemplate(option)
+                            }
+                        </button>
+                    }
+                }
+                else
+                {
+                    <div class="text-center p-3 text-muted">
+                        @(NoOptionsMessage ?? "No hay opciones disponibles")
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    @* Helper Text / Error / Success *@
+    @if (!string.IsNullOrEmpty(Error) || !string.IsNullOrEmpty(HelperText) || (Success && !string.IsNullOrEmpty(SuccessMessage)))
+    {
+        <div class="form-text mt-2">
+            @if (!string.IsNullOrEmpty(Error))
+            {
+                <div class="text-danger d-flex align-items-center gap-2">
+                    <Icon Name="@IconNames.ExclamationCircle" Width="18" Height="18" />
+                    @Error
+                </div>
+            }
+            else if (Success && !string.IsNullOrEmpty(SuccessMessage))
+            {
+                <div class="text-success d-flex align-items-center gap-2">
+                    <Icon Name="@IconNames.CheckCircle" Width="18" Height="18" />
+                    @SuccessMessage
+                </div>
+            }
+            else if (!string.IsNullOrEmpty(HelperText))
+            {
+                <div class="text-muted">@HelperText</div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    // Parameters
+    [Parameter] public TValue? Value { get; set; }
+    [Parameter] public EventCallback<TValue?> ValueChanged { get; set; }
+    [Parameter] public EventCallback<TValue?> OnValueChanged { get; set; }
+    [Parameter] public EventCallback OnBlur { get; set; }
+    [Parameter] public EventCallback OnFocus { get; set; }
+    [Parameter] public List<CustomSelectOption<TValue>> Options { get; set; } = new();
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public string? Style { get; set; }
+    [Parameter] public string? Label { get; set; }
+    [Parameter] public string? Placeholder { get; set; }
+    [Parameter] public string? HelperText { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public bool Searchable { get; set; } = true;
+    [Parameter] public bool Clearable { get; set; } = true;
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public bool Required { get; set; }
+    [Parameter] public bool Success { get; set; }
+    [Parameter] public string? SuccessMessage { get; set; }
+    [Parameter] public string? Name { get; set; }
+    [Parameter] public string? Id { get; set; }
+    [Parameter] public RenderFragment<CustomSelectOption<TValue>>? RenderOption { get; set; }
+    [Parameter] public Func<CustomSelectOption<TValue>, string, bool>? FilterFunction { get; set; }
+    [Parameter] public string? NoOptionsMessage { get; set; }
+
+    // State
+    private ElementReference containerRef;
+    private ElementReference inputRef;
+    private ElementReference dropdownRef;
+    private bool IsOpen { get; set; }
+    private bool IsFocused { get; set; }
+    private string SearchTerm { get; set; } = string.Empty;
+    private int HighlightedIndex { get; set; } = -1;
+    private string InputId => Id ?? $"select-{Guid.NewGuid()}";
+
+    // Computed properties
+    private CustomSelectOption<TValue>? SelectedOption =>
+        Options.FirstOrDefault(o => EqualityComparer<TValue>.Default.Equals(o.Value, Value));
+
+    private List<CustomSelectOption<TValue>> FilteredOptions
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(SearchTerm))
+                return Options;
+
+            if (FilterFunction != null)
+                return Options.Where(o => FilterFunction(o, SearchTerm)).ToList();
+
+            return Options.Where(o =>
+                o.Label.Contains(SearchTerm, StringComparison.OrdinalIgnoreCase) ||
+                (!string.IsNullOrEmpty(o.Description) && o.Description.Contains(SearchTerm, StringComparison.OrdinalIgnoreCase))
+            ).ToList();
+        }
+    }
+
+    private string DisplayValue =>
+        IsOpen && Searchable ? SearchTerm : SelectedOption?.Label ?? string.Empty;
+
+    // Event handlers
+    private async Task HandleFocus()
+    {
+        IsFocused = true;
+        IsOpen = true;
+        if (Searchable && SelectedOption != null)
+        {
+            SearchTerm = string.Empty;
+        }
+        await OnFocus.InvokeAsync();
+    }
+
+    private async Task HandleBlur()
+    {
+        await Task.Delay(200); // Delay para permitir selección de opciones
+        IsFocused = false;
+        IsOpen = false;
+
+        if (Searchable && SelectedOption == null && !string.IsNullOrEmpty(SearchTerm))
+        {
+            SearchTerm = string.Empty;
+        }
+
+        HighlightedIndex = -1;
+        await OnBlur.InvokeAsync();
+    }
+
+    private void HandleInput(ChangeEventArgs e)
+    {
+        SearchTerm = e.Value?.ToString() ?? string.Empty;
+        HighlightedIndex = -1;
+        if (!IsOpen)
+        {
+            IsOpen = true;
+        }
+    }
+
+    private async Task HandleOptionSelect(CustomSelectOption<TValue> option)
+    {
+        if (option.Disabled) return;
+
+        await ValueChanged.InvokeAsync(option.Value);
+
+        if (OnValueChanged.HasDelegate)
+            await OnValueChanged.InvokeAsync(option.Value);
+
+        SearchTerm = string.Empty;
+        IsOpen = false;
+        HighlightedIndex = -1;
+    }
+
+    private async Task HandleClear()
+    {
+        await ValueChanged.InvokeAsync(default);
+
+        if (OnValueChanged.HasDelegate)
+            await OnValueChanged.InvokeAsync(default);
+
+        SearchTerm = string.Empty;
+        IsOpen = false;
+        HighlightedIndex = -1;
+    }
+
+    // CSS Classes
+    private string GetLabelClass()
+    {
+        if (!string.IsNullOrEmpty(Error))
+            return "text-danger";
+        if (Success)
+            return "text-Success";
+        if (IsFocused)
+            return "text-primary";
+        return string.Empty;
+    }
+
+    private string GetInputClass()
+    {
+        if (!string.IsNullOrEmpty(Error))
+            return "is-invalid";
+        if (Success)
+            return "is-valid";
+        return string.Empty;
+    }
+
+    private string GetOptionClass(CustomSelectOption<TValue> option, int index)
+    {
+        var classes = new List<string>();
+
+        if (index == HighlightedIndex)
+            classes.Add("active");
+
+        if (SelectedOption != null && EqualityComparer<TValue>.Default.Equals(option.Value, SelectedOption.Value))
+            classes.Add("bg-primary bg-opacity-75");
+
+        if (option.Disabled)
+            classes.Add("disabled");
+
+        return string.Join(" ", classes);
+    }
+
+    private string GetPlaceholder()
+    {
+        if (IsOpen && Searchable)
+            return "Buscar...";
+        return Placeholder ?? "Seleccione una opción";
+    }
+
+    // Template para renderizar opciones por defecto
+    private RenderFragment<CustomSelectOption<TValue>> DefaultOptionTemplate => (option) => @<div class="d-flex align-items-center gap-2">
+@if (!string.IsNullOrEmpty(option.Image))
+    {
+    <img src="@option.Image" alt="@option.Label" class="rounded-circle" style="width: 32px; height: 32px; object-fit: cover;" />
+    }
+    <div class="flex-grow-1">
+        <div class="fw-medium">@option.Label</div>
+        @if (!string.IsNullOrEmpty(option.Description))
+                {
+        <small class="text-muted">@option.Description</small>
+                }
+    </div>
+</div>;
+
+    // Public methods
+    public async Task Focus()
+    {
+        await inputRef.FocusAsync();
+    }
+
+    public async Task Clear()
+    {
+        await HandleClear();
+    }
+}

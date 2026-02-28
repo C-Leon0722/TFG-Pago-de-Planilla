@@ -1,6 +1,5 @@
-﻿using Aplicacion.DTOs.Login;
-using Blazored.SessionStorage;
-using Microsoft.AspNetCore.Components.WebAssembly.Http;
+﻿using Blazored.SessionStorage;
+using FrontendTFG.DTOs.Auth;
 using System.Net.Http.Json;
 
 namespace FrontendTFG.Services
@@ -8,14 +7,15 @@ namespace FrontendTFG.Services
     public class AccessTokenService : IAccessTokenService
     {
         private readonly ISessionStorageService _sessionStorage;
-        private readonly SemaphoreSlim _refreshLock = new SemaphoreSlim(1, 1);
+        private readonly SemaphoreSlim _refreshLock = new(1, 1);
 
         private const string AccessTokenKey = "AccessToken";
         private const string AccessTokenExpirationKey = "AccessTokenExpiration";
+        private const string RefreshTokenKey = "RefreshToken";
 
-        // ⚠️ CRÍTICO: Caché en memoria para evitar race conditions de SessionStorage
-        private static string? _cachedAccessToken = null;
-        private static DateTime? _cachedExpiration = null;
+        private static string? _cachedAccessToken;
+        private static DateTime? _cachedExpiration;
+        private static string? _cachedRefreshToken;
 
         public AccessTokenService(ISessionStorageService sessionStorage)
         {
@@ -26,7 +26,7 @@ namespace FrontendTFG.Services
         {
             _cachedAccessToken = token;
             _cachedExpiration = expiration;
-            
+
             await _sessionStorage.SetItemAsync(AccessTokenKey, token);
             await _sessionStorage.SetItemAsync(AccessTokenExpirationKey, expiration);
         }
@@ -89,80 +89,98 @@ namespace FrontendTFG.Services
         public async Task<bool> IsAccessTokenExpiredAsync()
         {
             var expiration = await GetAccessTokenExpirationAsync();
-            if (expiration == null)
-            {
-                return true;
-            }
-            return DateTime.UtcNow >= expiration.Value;
+            return !expiration.HasValue || DateTime.UtcNow >= expiration.Value;
         }
 
         public async Task RemoveAccessTokenAsync()
         {
-            // 1. Limpiar caché en memoria
             _cachedAccessToken = null;
             _cachedExpiration = null;
-            
-            // 2. Limpiar SessionStorage
+
             await _sessionStorage.RemoveItemAsync(AccessTokenKey);
             await _sessionStorage.RemoveItemAsync(AccessTokenExpirationKey);
         }
 
+        public async Task<string> GetRefreshTokenAsync()
+        {
+            if (!string.IsNullOrEmpty(_cachedRefreshToken))
+            {
+                return _cachedRefreshToken;
+            }
+
+            var refreshToken = await _sessionStorage.GetItemAsync<string>(RefreshTokenKey);
+            if (!string.IsNullOrEmpty(refreshToken))
+            {
+                _cachedRefreshToken = refreshToken;
+                return refreshToken;
+            }
+
+            return string.Empty;
+        }
+
+        public async Task SetRefreshTokenAsync(string refreshToken)
+        {
+            _cachedRefreshToken = refreshToken;
+            await _sessionStorage.SetItemAsync(RefreshTokenKey, refreshToken);
+        }
+
+        public async Task RemoveRefreshTokenAsync()
+        {
+            _cachedRefreshToken = null;
+            await _sessionStorage.RemoveItemAsync(RefreshTokenKey);
+        }
 
         public async Task<bool> RefreshAccessTokenAsync(HttpClient httpClient)
         {
-            //await _refreshLock.WaitAsync();
-            //try
-            //{
-            //    // Verificar nuevamente si el token ha sido renovado por otra solicitud mientras se esperaba el lock
-            //    if (!await IsAccessTokenExpiredAsync())
-            //    {
-            //        return true;
-            //    }
+            await _refreshLock.WaitAsync();
+            try
+            {
+                if (!await IsAccessTokenExpiredAsync())
+                {
+                    return true;
+                }
 
-            //    // Crear request con cookies habilitadas (necesario para enviar refreshToken cookie)
-            //    //Esta para produccion
-            //    var request = new HttpRequestMessage(HttpMethod.Post, "api/auth/refresh");
+                var refreshToken = await GetRefreshTokenAsync();
+                if (string.IsNullOrWhiteSpace(refreshToken))
+                {
+                    await RemoveAccessTokenAsync();
+                    return false;
+                }
 
-            //    //esta para pruebas
-            //    //var request = new HttpRequestMessage(HttpMethod.Post, "api/auth/refresh");
-            //    request.SetBrowserRequestCredentials(BrowserRequestCredentials.Include);
+                var response = await httpClient.PostAsJsonAsync("api/auth/refresh", new RefreshRequestDTO
+                {
+                    RefreshToken = refreshToken
+                });
 
-            //    // Realizar la solicitud para renovar el token
-            //    var response = await httpClient.SendAsync(request);
+                if (!response.IsSuccessStatusCode)
+                {
+                    await RemoveAccessTokenAsync();
+                    await RemoveRefreshTokenAsync();
+                    return false;
+                }
 
-            //    if (response.IsSuccessStatusCode)
-            //    {
-            //        var responseContent = await response.Content.ReadFromJsonAsync<RefreshTokenResponse>();
+                var refreshResponse = await response.Content.ReadFromJsonAsync<RefreshResponseDTO>();
+                if (refreshResponse is null || string.IsNullOrWhiteSpace(refreshResponse.AccessToken))
+                {
+                    await RemoveAccessTokenAsync();
+                    await RemoveRefreshTokenAsync();
+                    return false;
+                }
 
-            //        if (responseContent?.refreshResponse != null &&
-            //            !string.IsNullOrEmpty(responseContent.refreshResponse.accessToken))
-            //        {
-            //            // Almacenar el nuevo token y su fecha de expiración
-            //            await SetAccessTokenAsync(
-            //                responseContent.refreshResponse.accessToken,
-            //                responseContent.refreshResponse.accessTokenExpiration);
-
-            //            return true;
-            //        }
-            //    }
-            //}
-            //catch (Exception)
-            //{
-            //    // Log error if needed
-            //}
-            //finally
-            //{
-            //    _refreshLock.Release();
-            //}
-
-            //// Si la renovación falla, limpiar el token y posiblemente redirigir al usuario al inicio de sesión
-            //await RemoveAccessTokenAsync();
-            return false;
-        }
-
-        private class RefreshTokenResponse
-        {
-            public RefreshResponseDTO refreshResponse { get; set; }
+                await SetAccessTokenAsync(refreshResponse.AccessToken, refreshResponse.AccessTokenExpiration);
+                await SetRefreshTokenAsync(refreshResponse.RefreshToken);
+                return true;
+            }
+            catch
+            {
+                await RemoveAccessTokenAsync();
+                await RemoveRefreshTokenAsync();
+                return false;
+            }
+            finally
+            {
+                _refreshLock.Release();
+            }
         }
     }
 }

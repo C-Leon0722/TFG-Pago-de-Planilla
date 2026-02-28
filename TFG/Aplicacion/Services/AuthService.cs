@@ -146,6 +146,7 @@ namespace Aplicacion.Services
             return new UserBasicInformation
             {
                 Uuid = account.Uuid,
+                RoleUuid = account.RoleUuid,
                 FullName = $"{account.PersonUu!.FirstName} {account.PersonUu.LastName}",
                 Email = account.PersonUu.Email,
                 PhoneNumber = account.PersonUu.Phone,

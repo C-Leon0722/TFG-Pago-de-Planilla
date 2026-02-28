@@ -321,6 +321,112 @@ namespace Aplicacion.UseCases
 
         #endregion
 
+        #region Director Approval
+
+        public async Task<List<DirectorApprovalItemDTO>> GetPendingForDirector(Guid directorEmployeeUuid)
+        {
+            var director = await _db.Employees
+                .AsNoTracking()
+                .FirstOrDefaultAsync(e => e.Uuid == directorEmployeeUuid && e.DeletedAt == null);
+
+            if (director is null)
+            {
+                return [];
+            }
+
+            var query = _db.LeaveRequests
+                .AsNoTracking()
+                .Include(lr => lr.EmployeeUu)
+                    .ThenInclude(e => e.PersonUu)
+                .Include(lr => lr.EmployeeUu)
+                    .ThenInclude(e => e.DepartmentUu)
+                .Include(lr => lr.LeaveTypeUu)
+                .Where(lr => lr.DeletedAt == null)
+                .Where(lr => lr.Status == EntitiesStatus.Pending)
+                .Where(lr => lr.EmployeeUuid != directorEmployeeUuid);
+
+            if (director.DepartmentUuid.HasValue)
+            {
+                query = query.Where(lr => lr.EmployeeUu.DepartmentUuid == director.DepartmentUuid);
+            }
+            else
+            {
+                query = query.Where(lr => lr.EmployeeUu.CompanyUuid == director.CompanyUuid);
+            }
+
+            return await query
+                .OrderByDescending(lr => lr.CreatedAt)
+                .Select(lr => new DirectorApprovalItemDTO
+                {
+                    RequestUuid = lr.Uuid,
+                    EmployeeUuid = lr.EmployeeUuid,
+                    EmployeeName = $"{lr.EmployeeUu.PersonUu.FirstName} {lr.EmployeeUu.PersonUu.LastName}",
+                    DepartmentName = lr.EmployeeUu.DepartmentUu != null ? lr.EmployeeUu.DepartmentUu.Name : "Sin departamento",
+                    LeaveTypeName = lr.LeaveTypeUu.Name,
+                    Reason = lr.Reason,
+                    StartDate = lr.StartDate,
+                    EndDate = lr.EndDate,
+                    TotalDays = lr.TotalDays,
+                    Status = lr.Status,
+                    CreatedAt = lr.CreatedAt,
+                    ApprovedAt = lr.ApprovedAt
+                })
+                .ToListAsync();
+        }
+
+        public async Task<List<DirectorApprovalItemDTO>> GetHistoryForDirector(Guid directorEmployeeUuid)
+        {
+            var director = await _db.Employees
+                .AsNoTracking()
+                .FirstOrDefaultAsync(e => e.Uuid == directorEmployeeUuid && e.DeletedAt == null);
+
+            if (director is null)
+            {
+                return [];
+            }
+
+            var query = _db.LeaveRequests
+                .AsNoTracking()
+                .Include(lr => lr.EmployeeUu)
+                    .ThenInclude(e => e.PersonUu)
+                .Include(lr => lr.EmployeeUu)
+                    .ThenInclude(e => e.DepartmentUu)
+                .Include(lr => lr.LeaveTypeUu)
+                .Where(lr => lr.DeletedAt == null)
+                .Where(lr => lr.Status == EntitiesStatus.Approved || lr.Status == EntitiesStatus.Rejected)
+                .Where(lr => lr.EmployeeUuid != directorEmployeeUuid);
+
+            if (director.DepartmentUuid.HasValue)
+            {
+                query = query.Where(lr => lr.EmployeeUu.DepartmentUuid == director.DepartmentUuid);
+            }
+            else
+            {
+                query = query.Where(lr => lr.EmployeeUu.CompanyUuid == director.CompanyUuid);
+            }
+
+            return await query
+                .OrderByDescending(lr => lr.ApprovedAt ?? lr.CreatedAt)
+                .Select(lr => new DirectorApprovalItemDTO
+                {
+                    RequestUuid = lr.Uuid,
+                    EmployeeUuid = lr.EmployeeUuid,
+                    EmployeeName = $"{lr.EmployeeUu.PersonUu.FirstName} {lr.EmployeeUu.PersonUu.LastName}",
+                    DepartmentName = lr.EmployeeUu.DepartmentUu != null ? lr.EmployeeUu.DepartmentUu.Name : "Sin departamento",
+                    LeaveTypeName = lr.LeaveTypeUu.Name,
+                    Reason = lr.Reason,
+                    StartDate = lr.StartDate,
+                    EndDate = lr.EndDate,
+                    TotalDays = lr.TotalDays,
+                    Status = lr.Status,
+                    CreatedAt = lr.CreatedAt,
+                    ApprovedAt = lr.ApprovedAt
+                })
+                .ToListAsync();
+        }
+
+        #endregion
+
         #region Helpers
 
         /// <summary>
@@ -362,6 +468,28 @@ namespace Aplicacion.UseCases
                 e.Uuid == employeeUuid &&
                 e.Status == EntitiesStatus.Active &&
                 e.DeletedAt == null);
+        }
+
+        #endregion
+
+        #region Delete
+
+        public async Task<bool> DeletePending(Guid leaveRequestUuid, ClaimsPrincipal principal)
+        {
+            var employeeUuid = principal.GetEmployeeUuid();
+
+            var affected = await _db.LeaveRequests
+                .Where(lr =>
+                    lr.Uuid == leaveRequestUuid &&
+                    lr.EmployeeUuid == employeeUuid &&
+                    lr.Status == EntitiesStatus.Pending &&
+                    lr.DeletedAt == null)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(lr => lr.DeletedAt, DateTime.UtcNow)
+                    .SetProperty(lr => lr.Status, EntitiesStatus.Deleted)
+                    .SetProperty(lr => lr.DeletedBy, principal.GetPersonId()));
+
+            return affected == 1;
         }
 
         #endregion

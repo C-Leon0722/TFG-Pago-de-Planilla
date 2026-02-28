@@ -1,18 +1,46 @@
-﻿<CascadingAuthenticationState>
-    <Router AppAssembly="@typeof(App).Assembly">
-        <Found Context="routeData">
-            <AuthorizeRouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)">
-                <NotAuthorized>
-                    <LayoutView Layout="@typeof(MainLayout)">
-                        <p>No estás autorizado para acceder a esta página.</p>
-                    </LayoutView>
-                </NotAuthorized>
-            </AuthorizeRouteView>
-        </Found>
-        <NotFound>
-            <LayoutView Layout="@typeof(MainLayout)">
-                <p>Página no encontrada.</p>
-            </LayoutView>
-        </NotFound>
-    </Router>
+﻿@using Microsoft.AspNetCore.Components.Authorization
+@inject CustomAuthStateProvider AuthStateProvider
+@inject ApiService ApiService
+
+<CascadingAuthenticationState>
+    @if (_isInitialized)
+    {
+        <Router AppAssembly="@typeof(Program).Assembly" NotFoundPage="typeof(Pages.NotFound)">
+            <Found Context="routeData">
+                @if (routeData.PageType == typeof(FrontendTFG.Pages.Login))
+                {
+                    <RouteView RouteData="@routeData" />
+                }
+                else
+                {
+                    <AuthorizeRouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)">
+                        <NotAuthorized>
+                            <RedirectToLogin />
+                        </NotAuthorized>
+                    </AuthorizeRouteView>
+                }
+                <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+            </Found>
+        </Router>
+
+        <ToastContainer />
+    }
+    else
+    {
+        <div class="d-flex justify-content-center align-items-center" style="min-height: 100vh;">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Cargando...</span>
+            </div>
+        </div>
+    }
 </CascadingAuthenticationState>
+
+@code {
+    private bool _isInitialized;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await AuthStateProvider.TryRestoreSessionFromCookiesAsync(() => ApiService.GetCurrentUserAsync());
+        _isInitialized = true;
+    }
+}

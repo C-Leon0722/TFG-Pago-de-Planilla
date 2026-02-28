@@ -1,6 +1,6 @@
-﻿using Aplicacion.DTOs.Login;
+﻿using FrontendTFG.DTOs.Auth;
+using FrontendTFG.DTOs.User;
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.WebAssembly.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 
@@ -12,13 +12,10 @@ namespace FrontendTFG.Services
         private readonly IAccessTokenService _accessTokenService;
         private readonly NavigationManager _navigationManager;
 
-        private static bool _isRefreshing = false;
+        private static bool _isRefreshing;
         private static readonly SemaphoreSlim _refreshLock = new(1, 1);
 
-        public ApiService(
-            HttpClient httpClient,
-            IAccessTokenService accessTokenService,
-            NavigationManager navigationManager)
+        public ApiService(HttpClient httpClient, IAccessTokenService accessTokenService, NavigationManager navigationManager)
         {
             _httpClient = httpClient;
             _accessTokenService = accessTokenService;
@@ -28,41 +25,28 @@ namespace FrontendTFG.Services
         #region CRUD Genérico con Retry Automático
 
         public async Task<ApiResult<T>> GetApiDataAsync<T>(string apiRequest, CancellationToken cancellationToken = default)
-        {
-            return await ExecuteWithRetryAsync<T>(HttpMethod.Get, apiRequest, null, cancellationToken);
-        }
+            => await ExecuteWithRetryAsync<T>(HttpMethod.Get, apiRequest, null, cancellationToken);
 
         public async Task<ApiResult<T>> PostApiDataAsync<T>(string apiRequest, object data, CancellationToken cancellationToken = default)
-        {
-            return await ExecuteWithRetryAsync<T>(HttpMethod.Post, apiRequest, data, cancellationToken);
-        }
+            => await ExecuteWithRetryAsync<T>(HttpMethod.Post, apiRequest, data, cancellationToken);
 
         public async Task<ApiResult<T>> PutApiDataAsync<T>(string apiRequest, object data, CancellationToken cancellationToken = default)
-        {
-            return await ExecuteWithRetryAsync<T>(HttpMethod.Put, apiRequest, data, cancellationToken);
-        }
+            => await ExecuteWithRetryAsync<T>(HttpMethod.Put, apiRequest, data, cancellationToken);
 
         public async Task<ApiResult<T>> PatchApiDataAsync<T>(string apiRequest, CancellationToken cancellationToken = default)
-        {
-            return await ExecuteWithRetryAsync<T>(HttpMethod.Patch, apiRequest, new { }, cancellationToken);
-        }
+            => await ExecuteWithRetryAsync<T>(HttpMethod.Patch, apiRequest, new { }, cancellationToken);
 
         public async Task<(bool, string)> DeleteApiDataAsync(string apiRequest, CancellationToken cancellationToken = default)
         {
             var result = await ExecuteWithRetryAsync<object>(HttpMethod.Delete, apiRequest, null, cancellationToken);
-            return (result.IsSuccess, result.ErrorMessage ?? "");
+            return (result.IsSuccess, result.ErrorMessage ?? string.Empty);
         }
 
         #endregion
 
         #region Core: Retry Logic
 
-        private async Task<ApiResult<T>> ExecuteWithRetryAsync<T>(
-            HttpMethod method,
-            string endpoint,
-            object? data,
-            CancellationToken cancellationToken,
-            bool isRetry = false)
+        private async Task<ApiResult<T>> ExecuteWithRetryAsync<T>(HttpMethod method, string endpoint, object? data, CancellationToken cancellationToken, bool isRetry = false)
         {
             try
             {
@@ -70,8 +54,7 @@ namespace FrontendTFG.Services
                 {
                     if (!await RefreshTokenAsync())
                     {
-                        _navigationManager.NavigateTo("/auth", forceLoad: true);
-
+                        _navigationManager.NavigateTo("/login", forceLoad: true);
                         return new ApiResult<T>
                         {
                             IsSuccess = false,
@@ -89,17 +72,14 @@ namespace FrontendTFG.Services
                     {
                         return await ExecuteWithRetryAsync<T>(method, endpoint, data, cancellationToken, isRetry: true);
                     }
-                    else
-                    {
-                        _navigationManager.NavigateTo("/auth", forceLoad: true);
 
-                        return new ApiResult<T>
-                        {
-                            IsSuccess = false,
-                            ErrorMessage = "Sesión expirada. Redirigiendo a login...",
-                            StatusCode = 401
-                        };
-                    }
+                    _navigationManager.NavigateTo("/login", forceLoad: true);
+                    return new ApiResult<T>
+                    {
+                        IsSuccess = false,
+                        ErrorMessage = "Sesión expirada. Redirigiendo a login...",
+                        StatusCode = 401
+                    };
                 }
 
                 return result;
@@ -124,59 +104,47 @@ namespace FrontendTFG.Services
             }
         }
 
-        private async Task<ApiResult<T>> SendRequestAsync<T>(
-            HttpMethod method,
-            string endpoint,
-            object? data,
-            CancellationToken cancellationToken)
+        private async Task<ApiResult<T>> SendRequestAsync<T>(HttpMethod method, string endpoint, object? data, CancellationToken cancellationToken)
         {
             var request = new HttpRequestMessage(method, endpoint);
 
             var token = await _accessTokenService.GetAccessTokenAsync();
-            if (!string.IsNullOrEmpty(token))
+            if (!string.IsNullOrWhiteSpace(token))
             {
                 request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             }
 
-            if (data != null && (method == HttpMethod.Post || method == HttpMethod.Put || method == HttpMethod.Patch))
+            if (data is not null && (method == HttpMethod.Post || method == HttpMethod.Put || method == HttpMethod.Patch))
             {
                 request.Content = JsonContent.Create(data);
             }
 
-            request.SetBrowserRequestCredentials(BrowserRequestCredentials.Include);
-
             var response = await _httpClient.SendAsync(request, cancellationToken);
 
-            if (response.IsSuccessStatusCode)
-            {
-                T? resultData = default;
-                var contentType = response.Content.Headers.ContentType?.MediaType;
-
-                if (contentType == "application/json" && response.Content.Headers.ContentLength > 0)
-                {
-                    resultData = await response.Content.ReadFromJsonAsync<T>(cancellationToken: cancellationToken);
-                }
-
-                return new ApiResult<T>
-                {
-                    IsSuccess = true,
-                    Data = resultData,
-                    StatusCode = (int)response.StatusCode
-                };
-            }
-            else
+            if (!response.IsSuccessStatusCode)
             {
                 var errorResponse = await response.Content.ReadAsStringAsync(cancellationToken);
-
                 return new ApiResult<T>
                 {
                     IsSuccess = false,
-                    ErrorMessage = string.IsNullOrEmpty(errorResponse)
-                        ? $"Error: {response.StatusCode}"
-                        : errorResponse,
+                    ErrorMessage = string.IsNullOrEmpty(errorResponse) ? $"Error: {response.StatusCode}" : errorResponse,
                     StatusCode = (int)response.StatusCode
                 };
             }
+
+            T? resultData = default;
+            var contentType = response.Content.Headers.ContentType?.MediaType;
+            if (contentType == "application/json" && response.Content.Headers.ContentLength > 0)
+            {
+                resultData = await response.Content.ReadFromJsonAsync<T>(cancellationToken: cancellationToken);
+            }
+
+            return new ApiResult<T>
+            {
+                IsSuccess = true,
+                Data = resultData,
+                StatusCode = (int)response.StatusCode
+            };
         }
 
         private async Task<bool> RefreshTokenAsync()
@@ -184,9 +152,7 @@ namespace FrontendTFG.Services
             await _refreshLock.WaitAsync();
             try
             {
-                var isExpired = await _accessTokenService.IsAccessTokenExpiredAsync();
-
-                if (!isExpired)
+                if (!await _accessTokenService.IsAccessTokenExpiredAsync())
                 {
                     return true;
                 }
@@ -197,14 +163,11 @@ namespace FrontendTFG.Services
                 }
 
                 _isRefreshing = true;
-
                 var success = await _accessTokenService.RefreshAccessTokenAsync(_httpClient);
-
                 _isRefreshing = false;
-
                 return success;
             }
-            catch (Exception)
+            catch
             {
                 _isRefreshing = false;
                 return false;
@@ -224,43 +187,46 @@ namespace FrontendTFG.Services
             try
             {
                 await _accessTokenService.RemoveAccessTokenAsync();
+                await _accessTokenService.RemoveRefreshTokenAsync();
 
                 var request = new HttpRequestMessage(HttpMethod.Post, "api/auth/login")
                 {
                     Content = JsonContent.Create(new LoginDTO { Email = email, Password = password })
                 };
 
-                request.SetBrowserRequestCredentials(BrowserRequestCredentials.Include);
-
                 var response = await _httpClient.SendAsync(request);
 
-                if (response.IsSuccessStatusCode)
+                if (!response.IsSuccessStatusCode)
                 {
-                    var loginResponse = await response.Content.ReadFromJsonAsync<LoginResponse>();
-
-                    if (loginResponse != null && !string.IsNullOrEmpty(loginResponse.AccessToken))
-                    {
-                        await _accessTokenService.SetAccessTokenAsync(
-                            loginResponse.AccessToken,
-                            loginResponse.AccessTokenExpiration);
-
-                        return new ApiResult<LoginResponse>
-                        {
-                            Data = loginResponse,
-                            StatusCode = 200
-                        };
-                    }
-                }
-                else
-                {
-                    var error = await response.Content.ReadFromJsonAsync<ErrorMessage>();
+                    var errorText = await response.Content.ReadAsStringAsync();
                     return new ApiResult<LoginResponse>
                     {
                         IsSuccess = false,
-                        ErrorMessage = error?.Message ?? "Error al iniciar sesión",
+                        ErrorMessage = string.IsNullOrWhiteSpace(errorText) ? "Error al iniciar sesión" : errorText,
                         StatusCode = (int)response.StatusCode
                     };
                 }
+
+                var loginResponse = await response.Content.ReadFromJsonAsync<LoginResponse>();
+                if (loginResponse is null || string.IsNullOrWhiteSpace(loginResponse.AccessToken))
+                {
+                    return new ApiResult<LoginResponse>
+                    {
+                        IsSuccess = false,
+                        ErrorMessage = "Respuesta de login inválida",
+                        StatusCode = 0
+                    };
+                }
+
+                await _accessTokenService.SetAccessTokenAsync(loginResponse.AccessToken, loginResponse.AccessTokenExpiration);
+                await _accessTokenService.SetRefreshTokenAsync(loginResponse.RefreshToken);
+
+                return new ApiResult<LoginResponse>
+                {
+                    IsSuccess = true,
+                    Data = loginResponse,
+                    StatusCode = 200
+                };
             }
             catch (Exception ex)
             {
@@ -271,13 +237,6 @@ namespace FrontendTFG.Services
                     StatusCode = 0
                 };
             }
-
-            return new ApiResult<LoginResponse>
-            {
-                IsSuccess = false,
-                ErrorMessage = "Error al iniciar sesión",
-                StatusCode = 0
-            };
         }
 
         public async Task<(bool, string)> Logout(CancellationToken cancellationToken = default)
@@ -285,25 +244,21 @@ namespace FrontendTFG.Services
             try
             {
                 var request = new HttpRequestMessage(HttpMethod.Post, "api/auth/logout");
-                request.SetBrowserRequestCredentials(BrowserRequestCredentials.Include);
 
                 var token = await _accessTokenService.GetAccessTokenAsync();
-                if (!string.IsNullOrEmpty(token))
+                if (!string.IsNullOrWhiteSpace(token))
                 {
                     request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
                 }
 
                 var response = await _httpClient.SendAsync(request, cancellationToken);
 
-                if (response.IsSuccessStatusCode)
-                {
-                    await _accessTokenService.RemoveAccessTokenAsync();
-                    return (true, "");
-                }
-                else
-                {
-                    return (false, "Error al cerrar sesión");
-                }
+                await _accessTokenService.RemoveAccessTokenAsync();
+                await _accessTokenService.RemoveRefreshTokenAsync();
+
+                return response.IsSuccessStatusCode
+                    ? (true, string.Empty)
+                    : (false, "Error al cerrar sesión");
             }
             catch (Exception ex)
             {
@@ -311,7 +266,40 @@ namespace FrontendTFG.Services
             }
         }
 
-      
+        public async Task<UserBasicInformation?> GetCurrentUserAsync(CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                if (await _accessTokenService.IsAccessTokenExpiredAsync())
+                {
+                    var refreshed = await RefreshTokenAsync();
+                    if (!refreshed)
+                    {
+                        return null;
+                    }
+                }
+
+                var request = new HttpRequestMessage(HttpMethod.Get, "api/auth/me");
+                var token = await _accessTokenService.GetAccessTokenAsync();
+                if (!string.IsNullOrWhiteSpace(token))
+                {
+                    request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                }
+
+                var response = await _httpClient.SendAsync(request, cancellationToken);
+                if (!response.IsSuccessStatusCode)
+                {
+                    return null;
+                }
+
+                return await response.Content.ReadFromJsonAsync<UserBasicInformation>(cancellationToken: cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error getting current user: {ex.Message}");
+                return null;
+            }
+        }
 
         #endregion
 

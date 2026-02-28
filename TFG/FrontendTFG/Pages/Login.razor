@@ -1,0 +1,103 @@
+@page "/login"
+@inject ApiService ApiService
+@inject CustomAuthStateProvider AuthStateProvider
+@inject NavigationManager NavigationManager
+@inject IToastService ToastService
+
+<PageTitle>Login</PageTitle>
+
+<div class="container d-flex justify-content-center align-items-center" style="min-height: 100vh;">
+    <div class="card shadow" style="max-width: 400px; width: 100%;">
+        <div class="card-body p-4">
+            <h3 class="text-center mb-4">Iniciar sesión</h3>
+
+            <EditForm Model="_model" OnValidSubmit="HandleLoginAsync">
+                <DataAnnotationsValidator />
+
+                <div class="mb-3">
+                    <label class="form-label">Correo electrónico</label>
+                    <InputText class="form-control" @bind-Value="_model.Email" />
+                    <ValidationMessage For="() => _model.Email" class="text-danger small" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Contraseña</label>
+                    <InputText class="form-control" type="password" @bind-Value="_model.Password" />
+                    <ValidationMessage For="() => _model.Password" class="text-danger small" />
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100" disabled="@_isLoading">
+                    @if (_isLoading)
+                    {
+                        <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                        <span>Iniciando sesión...</span>
+                    }
+                    else
+                    {
+                        <span>Iniciar sesión</span>
+                    }
+                </button>
+            </EditForm>
+        </div>
+    </div>
+</div>
+
+@code {
+    private readonly LoginViewModel _model = new();
+    private bool _isLoading;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var currentUser = await AuthStateProvider.GetCurrentUser();
+        if (currentUser is not null && !string.IsNullOrWhiteSpace(currentUser.UserName))
+        {
+            NavigationManager.NavigateTo("/dashboard", forceLoad: true);
+        }
+    }
+
+    private async Task HandleLoginAsync()
+    {
+        _isLoading = true;
+
+        try
+        {
+            var result = await ApiService.LoginAsync(_model.Email, _model.Password);
+            if (!result.IsSuccess || result.Data is null)
+            {
+                ToastService.Error(result.ErrorMessage ?? "Credenciales inválidas");
+                return;
+            }
+
+            await AuthStateProvider.SetCurrentUser(
+                result.Data.AccountUuid,
+                result.Data.UserName,
+                result.Data.UserEmail,
+                result.Data.RoleName,
+                result.Data.RoleUuid,
+                result.Data.AccessToken,
+                result.Data.AccessTokenExpiration,
+                result.Data.RefreshToken);
+
+            ToastService.Success("Sesión iniciada correctamente");
+            NavigationManager.NavigateTo("/dashboard", forceLoad: true);
+        }
+        catch (Exception ex)
+        {
+            ToastService.Error($"Error al iniciar sesión: {ex.Message}");
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private sealed class LoginViewModel
+    {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "El correo es requerido")]
+        [System.ComponentModel.DataAnnotations.EmailAddress(ErrorMessage = "Ingresa un correo válido")]
+        public string Email { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "La contraseña es requerida")]
+        public string Password { get; set; } = string.Empty;
+    }
+}

@@ -12,6 +12,9 @@ namespace ApiBackend.Endpoints
             var group = routes.MapGroup("/api/payroll-runs")
                               .WithTags(nameof(PayrollRun));
 
+            group.MapGet("/", async (TFGContext db) =>
+                Results.Ok(await db.PayrollRuns.AsNoTracking().OrderByDescending(x => x.CreatedAt).ToListAsync()));
+
             group.MapPost("/execute/{periodUuid:guid}", async (Guid periodUuid, PayrollUseCase app) =>
                 await app.ExecutePayroll(periodUuid)
                     ? Results.Ok()

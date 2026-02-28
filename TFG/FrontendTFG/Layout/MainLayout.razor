@@ -1,20 +1,147 @@
 ﻿@inherits LayoutComponentBase
+@inject ApiService ApiService
+@inject CustomAuthStateProvider AuthProvider
+@inject NavigationManager NavigationManager
+@inject NotificationService NotificationService
+@implements IDisposable
+
 <div class="page">
     <div class="sidebar">
         <NavMenu />
     </div>
 
     <main>
-        <div class="top-row px-3 navbar navbar-dark bg-dark d-flex align-items-center justify-content-between">
-            <a class="navbar-brand" href="">Kai Construcciones</a>
+        <div class="top-row px-4 d-flex justify-content-between align-items-center">
+            <div class="d-flex align-items-center gap-2 text-white">
+                <Icon Name="@IconNames.Building" Width="20" Height="20" />
+                <span class="fw-semibold">KAI Construcciones</span>
+            </div>
 
-            <div class="d-flex align-items-center gap-2">
-                <NotificationBell />
+            <div class="d-flex align-items-center gap-2 position-relative">
+                <button class="btn btn-sm btn-outline-light position-relative" @onclick="ToggleNotifications">
+                    <Icon Name="@IconNames.Bell" Width="16" Height="16" />
+                    @if (UnreadCount > 0)
+                    {
+                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
+                            @UnreadCount
+                        </span>
+                    }
+                </button>
+
+                @if (_showNotifications)
+                {
+                    <div class="card shadow notification-dropdown">
+                        <div class="card-header d-flex justify-content-between align-items-center py-2">
+                            <span class="fw-semibold">Notificaciones</span>
+                            <span class="badge bg-primary">@UnreadCount</span>
+                        </div>
+                        <div class="list-group list-group-flush">
+                            @if (!RecentNotifications.Any())
+                            {
+                                <div class="list-group-item text-muted">No hay notificaciones</div>
+                            }
+                            else
+                            {
+                                @foreach (var n in RecentNotifications)
+                                {
+                                    <button class="list-group-item list-group-item-action @(NotificationService.IsRead(n.Id) ? string.Empty : "notification-unread")"
+                                            @onclick="() => OpenNotificationAsync(n)">
+                                        <div class="fw-semibold">@n.Title</div>
+                                        <div class="small text-muted">@n.Message</div>
+                                        <div class="small text-muted">@n.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</div>
+                                    </button>
+                                }
+                            }
+                        </div>
+                        <div class="card-footer d-flex justify-content-between py-2">
+                            <button class="btn btn-link btn-sm p-0" @onclick="GoToNotifications">Ver todas</button>
+                            <button class="btn btn-link btn-sm p-0" @onclick="MarkAllAsReadAsync">Marcar todas leídas</button>
+                        </div>
+                    </div>
+                }
+
+                <button class="btn btn-sm btn-outline-light d-flex align-items-center" @onclick="HandleLogout" disabled="_isLoading">
+                    @if (_isLoading)
+                    {
+                        <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                    }
+                    else
+                    {
+                        <Icon Name="@IconNames.Logout" Width="16" Height="16" Class="me-2" />
+                    }
+                    Cerrar sesión
+                </button>
             </div>
         </div>
 
-        <article class="content px-4">
+        <article class="content px-4 py-3">
             @Body
         </article>
     </main>
 </div>
+
+@code {
+    private bool _isLoading;
+    private bool _showNotifications;
+
+    private IReadOnlyList<NotificationItemDTO> RecentNotifications => NotificationService.GetRecent(5);
+    private int UnreadCount => NotificationService.GetUnreadCount();
+
+    protected override async Task OnInitializedAsync()
+    {
+        NotificationService.OnNotificationsChanged += HandleNotificationsChanged;
+        await NotificationService.LoadFromBackendAsync();
+    }
+
+    private void ToggleNotifications()
+    {
+        _showNotifications = !_showNotifications;
+    }
+
+    private async Task OpenNotificationAsync(NotificationItemDTO item)
+    {
+        await NotificationService.MarkAsReadAsync(item.Id);
+        _showNotifications = false;
+
+        if (!string.IsNullOrWhiteSpace(item.Link))
+        {
+            NavigationManager.NavigateTo(item.Link);
+        }
+    }
+
+    private void GoToNotifications()
+    {
+        _showNotifications = false;
+        NavigationManager.NavigateTo("/notificaciones");
+    }
+
+    private async Task MarkAllAsReadAsync()
+    {
+        await NotificationService.MarkAllAsReadAsync();
+    }
+
+    private async Task HandleLogout()
+    {
+        _isLoading = true;
+        try
+        {
+            await ApiService.Logout();
+            await AuthProvider.ClearCurrentUser();
+            NavigationManager.NavigateTo("/login", forceLoad: true);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void HandleNotificationsChanged()
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        NotificationService.OnNotificationsChanged -= HandleNotificationsChanged;
+    }
+}

@@ -1,0 +1,154 @@
+@page "/asistencia-equipo"
+@attribute [Authorize(Policy = "IsDirector")]
+@inject ApiService ApiService
+@inject IToastService ToastService
+
+<PageTitle>Asistencia de Equipo</PageTitle>
+
+<div class="container-fluid py-3">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h1 class="h3 mb-0">Asistencia del Equipo</h1>
+        <button class="btn btn-outline-secondary" @onclick="LoadTeamAttendanceAsync" disabled="@_isLoading">
+            @if (_isLoading)
+            {
+                <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+            }
+            Refrescar
+        </button>
+    </div>
+
+    @if (_isLoading)
+    {
+        <div class="d-flex justify-content-center py-4">
+            <div class="spinner-border" role="status"></div>
+        </div>
+    }
+    else if (!_teamItems.Any())
+    {
+        <div class="alert alert-light border">No hay colaboradores para mostrar.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-striped align-middle">
+                <thead>
+                    <tr>
+                        <th>Colaborador</th>
+                        <th>Departamento</th>
+                        <th>Entrada</th>
+                        <th>Salida</th>
+                        <th>Horas</th>
+                        <th>Estado</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in _teamItems)
+                    {
+                        <tr>
+                            <td>@item.EmployeeName</td>
+                            <td>@item.DepartmentName</td>
+                            <td>@(item.CheckIn?.ToLocalTime().ToString("hh:mm tt") ?? "-")</td>
+                            <td>@(item.CheckOut?.ToLocalTime().ToString("hh:mm tt") ?? "-")</td>
+                            <td>@(item.HoursWorked.HasValue ? item.HoursWorked.Value.ToString("N2") : "-")</td>
+                            <td><span class="badge @GetStatusBadge(item.Status)">@item.Status</span></td>
+                            <td>
+                                <button class="btn btn-sm btn-outline-success me-1"
+                                        @onclick="() => TeamCheckInAsync(item.EmployeeUuid)"
+                                        disabled="@(item.CheckIn.HasValue || _isActing)">
+                                    Entrada
+                                </button>
+                                <button class="btn btn-sm btn-outline-danger"
+                                        @onclick="() => TeamCheckOutAsync(item.EmployeeUuid)"
+                                        disabled="@(!item.CheckIn.HasValue || item.CheckOut.HasValue || _isActing)">
+                                    Salida
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    private readonly List<TeamAttendanceItemDTO> _teamItems = new();
+    private bool _isLoading;
+    private bool _isActing;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadTeamAttendanceAsync();
+    }
+
+    private async Task LoadTeamAttendanceAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            var result = await ApiService.GetApiDataAsync<List<TeamAttendanceItemDTO>>("api/attendance/team/today");
+            if (!result.IsSuccess || result.Data is null)
+            {
+                ToastService.Error(result.ErrorMessage ?? "No se pudo cargar la asistencia del equipo");
+                return;
+            }
+
+            _teamItems.Clear();
+            _teamItems.AddRange(result.Data);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task TeamCheckInAsync(Guid employeeUuid)
+    {
+        _isActing = true;
+        try
+        {
+            var result = await ApiService.PostApiDataAsync<object>($"api/attendance/team/{employeeUuid}/check-in", new { });
+            if (!result.IsSuccess)
+            {
+                ToastService.Error(result.ErrorMessage ?? "No se pudo marcar la entrada");
+                return;
+            }
+
+            ToastService.Success("Entrada registrada correctamente");
+            await LoadTeamAttendanceAsync();
+        }
+        finally
+        {
+            _isActing = false;
+        }
+    }
+
+    private async Task TeamCheckOutAsync(Guid employeeUuid)
+    {
+        _isActing = true;
+        try
+        {
+            var result = await ApiService.PostApiDataAsync<object>($"api/attendance/team/{employeeUuid}/check-out", new { });
+            if (!result.IsSuccess)
+            {
+                ToastService.Error(result.ErrorMessage ?? "No se pudo marcar la salida");
+                return;
+            }
+
+            ToastService.Success("Salida registrada correctamente");
+            await LoadTeamAttendanceAsync();
+        }
+        finally
+        {
+            _isActing = false;
+        }
+    }
+
+    private static string GetStatusBadge(string status) => status switch
+    {
+        "Completo" => "bg-success",
+        "Incompleto" => "bg-warning text-dark",
+        _ => "bg-secondary"
+    };
+}

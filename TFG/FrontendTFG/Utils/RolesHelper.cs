@@ -5,41 +5,24 @@ public static class RolesHelper
     private static string? _currentUserRole;
 
     public static void Initialize(Guid roleUuid)
-        => _currentUserRole = roleUuid.ToString().ToLowerInvariant();
-
-    public static void Initialize(string roleValue)
-        => _currentUserRole = roleValue.ToLowerInvariant();
+    {
+        _currentUserRole = roleUuid.ToString().ToLowerInvariant();
+    }
 
     public static void Clear()
-        => _currentUserRole = null;
-
-    private static string? Resolve(string? value)
-        => (value ?? _currentUserRole)?.ToLowerInvariant();
-
-    public static bool IsRRHH(string? value = null) =>
-        Resolve(value) == RoleConstants.RRHH;
-
-    public static bool IsDirectorDepartamento(string? value = null) =>
-        Resolve(value) == RoleConstants.DirectorDepartamento;
-
-    public static bool IsAdmin(string? value = null) =>
-        Resolve(value) == RoleConstants.Admin;
-
-    public static bool IsColaborador(string? value = null) =>
-        Resolve(value) == RoleConstants.Colaborador;
-
-    public static bool IsAprobador(string? value = null)
     {
-        var v = Resolve(value);
-        return v == RoleConstants.Admin
-            || v == RoleConstants.RRHH
-            || v == RoleConstants.DirectorDepartamento;
+        _currentUserRole = null;
     }
 
-    public static bool IsGestion(string? value = null)
-    {
-        var v = Resolve(value);
-        return v == RoleConstants.Admin
-            || v == RoleConstants.RRHH;
-    }
+    public static bool IsAdmin(Guid? value = null) =>
+        (value?.ToString().ToLowerInvariant() ?? _currentUserRole) == RoleConstants.Admin.ToLowerInvariant();
+
+    public static bool IsRRHH(Guid? value = null) =>
+        (value?.ToString().ToLowerInvariant() ?? _currentUserRole) == RoleConstants.RRHH.ToLowerInvariant();
+
+    public static bool IsDirector(Guid? value = null) =>
+        (value?.ToString().ToLowerInvariant() ?? _currentUserRole) == RoleConstants.Director.ToLowerInvariant();
+
+    public static bool IsColaborador(Guid? value = null) =>
+        (value?.ToString().ToLowerInvariant() ?? _currentUserRole) == RoleConstants.Colaborador.ToLowerInvariant();
 }

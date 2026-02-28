@@ -1,0 +1,335 @@
+@typeparam TValue
+@using Microsoft.AspNetCore.Components.Web
+
+<div class="d-flex flex-column align-items-start">
+    @if (!string.IsNullOrEmpty(Label))
+    {
+        <label class="form-label text-black @GetLabelClass()" for="@InputId">
+            <strong>
+                @Label
+                @if (Required)
+                {
+                    <span class="text-danger">*</span>
+                }
+            </strong>
+        </label>
+    }
+
+    @* Tags seleccionados *@
+    @if (Values.Any())
+    {
+        <div class="d-flex flex-wrap gap-2 mb-2 w-100">
+            @foreach (var selectedValue in Values)
+            {
+                var option = Options.FirstOrDefault(o => EqualityComparer<TValue>.Default.Equals(o.Value, selectedValue));
+                if (option != null)
+                {
+                    <span class="badge d-flex align-items-center gap-1 px-2 py-1" style="background-color: #53B4BA; color: white;">
+                        <span>@(option.ShortLabel ?? option.Label)</span>
+                        <button type="button"
+                                class="btn-close btn-close-white"
+                                style="font-size: 0.6rem;"
+                                @onclick="() => RemoveValue(selectedValue)"
+                                @onclick:stopPropagation="true">
+                        </button>
+                    </span>
+                }
+            }
+        </div>
+    }
+
+    <div class="position-relative w-100">
+        @* Input *@
+        <input type="text"
+               id="@InputId"
+               name="@Name"
+               class="form-control rounded-pill input-background @GetInputClass() @Class"
+               style="@Style"
+               value="@SearchTerm"
+               placeholder="@(IsOpen && Searchable ? "Buscar..." : Placeholder ?? "Seleccione opciones")"
+               disabled="@Disabled"
+               readonly="@(!Searchable)"
+               autocomplete="off"
+               @onfocus="HandleFocus"
+               @onblur="HandleBlur"
+               @oninput="HandleInput"
+               @ref="inputRef" />
+
+        @* Arrow/Clear icon *@
+        <div class="position-absolute end-0 top-50 translate-middle-y pe-3" style="pointer-events: none;">
+            @if (Clearable && Values.Any() && !Disabled)
+            {
+                <button type="button"
+                        class="btn btn-link btn-sm p-0 text-danger"
+                        style="pointer-events: auto;"
+                        @onclick="HandleClearAll"
+                        @onclick:stopPropagation="true"
+                        tabindex="-1">
+                    <Icon Name="@IconNames.XCircle" Width="18" Height="18" />
+                </button>
+            }
+            else
+            {
+                <Icon Name="@IconNames.ChevronDown" Width="18" Height="18" Class="@(IsOpen ? "rotate-180" : "rotate-0")" />
+            }
+        </div>
+
+        @* Dropdown *@
+        @if (IsOpen && !Disabled)
+        {
+            <div class="dropdown-menu show w-100 mt-1"
+                 style="max-height: 300px; overflow-y: auto; position: absolute; z-index: 1050;">
+                @if (FilteredOptions.Any())
+                {
+                    <div class="dropdown-item border-bottom"
+                         style="cursor: pointer; font-weight: 600;"
+                         @onclick="HandleSelectAll">
+                        <div class="d-flex align-items-center gap-2">
+                            <input type="checkbox"
+                                   class="form-check-input"
+                                   checked="@AreAllSelected"
+                                   style="pointer-events: none;"
+                                   readonly />
+                            <span>Seleccionar todas</span>
+                        </div>
+                    </div>
+
+                    @* Opciones *@
+                    @foreach (var option in FilteredOptions)
+                    {
+                        var isSelected = IsValueSelected(option.Value);
+
+                        <div class="dropdown-item @(isSelected ? "bg-primary bg-opacity-10" : "")"
+                             style="cursor: pointer;"
+                             @onclick="() => HandleOptionToggle(option)">
+                            <div class="d-flex align-items-center gap-2">
+                                <input type="checkbox"
+                                       class="form-check-input"
+                                       checked="@isSelected"
+                                       disabled="@option.Disabled"
+                                       style="pointer-events: none;"
+                                       readonly />
+
+                                <div class="flex-grow-1">
+                                    @if (RenderOption != null)
+                                    {
+                                        @RenderOption(option)
+                                    }
+                                    else
+                                    {
+                                        <div>@option.Label</div>
+                                        @if (!string.IsNullOrEmpty(option.Description))
+                                        {
+                                            <small class="text-muted">@option.Description</small>
+                                        }
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <div class="text-center p-3 text-muted">
+                        @(NoOptionsMessage ?? "No hay opciones disponibles")
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    @* Error / Success / Helper *@
+    @if (!string.IsNullOrEmpty(Error))
+    {
+        <div class="text-danger d-flex align-items-center gap-2 mt-2">
+            <Icon Name="@IconNames.ExclamationCircle" Width="16" Height="16" />
+            @Error
+        </div>
+    }
+    else if (Success && !string.IsNullOrEmpty(SuccessMessage))
+    {
+        <div class="text-success d-flex align-items-center gap-2 mt-2">
+            <Icon Name="@IconNames.CheckCircle" Width="16" Height="16" />
+            @SuccessMessage
+        </div>
+    }
+    else if (!string.IsNullOrEmpty(HelperText))
+    {
+        <div class="text-muted mt-2">@HelperText</div>
+    }
+</div>
+
+@code {
+    // Parameters
+    [Parameter] public List<TValue> Values { get; set; } = new();
+    [Parameter] public EventCallback<List<TValue>> ValuesChanged { get; set; }
+    [Parameter] public EventCallback<List<TValue>> OnValuesChanged { get; set; }
+    [Parameter] public List<CustomSelectOption<TValue>> Options { get; set; } = new();
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public string? Style { get; set; }
+    [Parameter] public string? Label { get; set; }
+    [Parameter] public string? Placeholder { get; set; }
+    [Parameter] public string? HelperText { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public bool Searchable { get; set; } = true;
+    [Parameter] public bool Clearable { get; set; } = true;
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public bool Required { get; set; }
+    [Parameter] public bool Success { get; set; }
+    [Parameter] public string? SuccessMessage { get; set; }
+    [Parameter] public string? Name { get; set; }
+    [Parameter] public string? Id { get; set; }
+    [Parameter] public RenderFragment<CustomSelectOption<TValue>>? RenderOption { get; set; }
+    [Parameter] public string? NoOptionsMessage { get; set; }
+    [Parameter] public int? MaxSelections { get; set; }
+
+    // State
+    private ElementReference inputRef;
+    private bool IsOpen { get; set; }
+    private string SearchTerm { get; set; } = string.Empty;
+    private string InputId => Id ?? $"multiselect-{Guid.NewGuid()}";
+    private List<TValue> _previousValues = new();
+    private bool _valuesChangedDuringOpen = false;
+
+    // Computed
+    private List<CustomSelectOption<TValue>> FilteredOptions
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(SearchTerm))
+                return Options;
+
+            return Options.Where(o =>
+                o.Label.Contains(SearchTerm, StringComparison.OrdinalIgnoreCase) ||
+                (!string.IsNullOrEmpty(o.Description) && o.Description.Contains(SearchTerm, StringComparison.OrdinalIgnoreCase))
+            ).ToList();
+        }
+    }
+
+    private bool AreAllSelected =>
+        FilteredOptions.Any() &&
+        FilteredOptions.All(o => o.Disabled || IsValueSelected(o.Value));
+
+    private bool IsValueSelected(TValue value) =>
+        Values.Any(v => EqualityComparer<TValue>.Default.Equals(v, value));
+
+    private string GetLabelClass() =>
+        !string.IsNullOrEmpty(Error) ? "text-danger" :
+        Success ? "text-Success" : string.Empty;
+
+    private string GetInputClass() =>
+        !string.IsNullOrEmpty(Error) ? "is-invalid" :
+        Success ? "is-valid" : string.Empty;
+
+    // Events
+    private async Task HandleFocus()
+    {
+        IsOpen = true;
+        _previousValues = new List<TValue>(Values);
+        _valuesChangedDuringOpen = false;
+    }
+
+    private async Task HandleBlur()
+    {
+        await Task.Delay(200);
+        IsOpen = false;
+        SearchTerm = string.Empty;
+
+        if (_valuesChangedDuringOpen && OnValuesChanged.HasDelegate)
+        {
+            bool hasChanges = Values.Count != _previousValues.Count ||
+                             !Values.All(v => _previousValues.Any(pv => EqualityComparer<TValue>.Default.Equals(pv, v)));
+
+            if (hasChanges)
+            {
+                await OnValuesChanged.InvokeAsync(Values);
+            }
+        }
+
+        _valuesChangedDuringOpen = false;
+    }
+
+    private void HandleInput(ChangeEventArgs e)
+    {
+        SearchTerm = e.Value?.ToString() ?? string.Empty;
+        if (!IsOpen) IsOpen = true;
+    }
+
+    private async Task HandleOptionToggle(CustomSelectOption<TValue> option)
+    {
+        if (option.Disabled) return;
+
+        var newValues = new List<TValue>(Values);
+        var isSelected = IsValueSelected(option.Value);
+
+        if (isSelected)
+        {
+            newValues.RemoveAll(v => EqualityComparer<TValue>.Default.Equals(v, option.Value));
+        }
+        else
+        {
+            if (!MaxSelections.HasValue || newValues.Count < MaxSelections.Value)
+            {
+                newValues.Add(option.Value);
+            }
+        }
+
+        _valuesChangedDuringOpen = true;
+        await ValuesChanged.InvokeAsync(newValues);
+        SearchTerm = string.Empty;
+    }
+
+    private async Task HandleSelectAll()
+    {
+        if (AreAllSelected)
+        {
+            _valuesChangedDuringOpen = true;
+            await ValuesChanged.InvokeAsync(new List<TValue>());
+        }
+        else
+        {
+            var allValues = FilteredOptions
+                .Where(o => !o.Disabled)
+                .Select(o => o.Value)
+                .ToList();
+
+            if (MaxSelections.HasValue && allValues.Count > MaxSelections.Value)
+            {
+                allValues = allValues.Take(MaxSelections.Value).ToList();
+            }
+
+            _valuesChangedDuringOpen = true;
+            await ValuesChanged.InvokeAsync(allValues);
+        }
+        SearchTerm = string.Empty;
+    }
+
+    private async Task RemoveValue(TValue value)
+    {
+        var newValues = new List<TValue>(Values);
+        newValues.RemoveAll(v => EqualityComparer<TValue>.Default.Equals(v, value));
+        await ValuesChanged.InvokeAsync(newValues);
+
+        if (OnValuesChanged.HasDelegate)
+        {
+            await OnValuesChanged.InvokeAsync(newValues);
+        }
+    }
+
+    private async Task HandleClearAll()
+    {
+        await ValuesChanged.InvokeAsync(new List<TValue>());
+
+        if (OnValuesChanged.HasDelegate)
+        {
+            await OnValuesChanged.InvokeAsync(new List<TValue>());
+        }
+
+        SearchTerm = string.Empty;
+        IsOpen = false;
+    }
+
+    // Public methods
+    public async Task Focus() => await inputRef.FocusAsync();
+    public async Task Clear() => await HandleClearAll();
+}

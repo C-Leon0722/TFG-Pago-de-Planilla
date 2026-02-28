@@ -1,0 +1,281 @@
+@page "/mis-colillas"
+@attribute [Authorize(Policy = "IsEmployee")]
+@inject ApiService ApiService
+@inject IToastService ToastService
+@inject IJSRuntime JSRuntime
+@inject HttpClient HttpClient
+@inject IAccessTokenService AccessTokenService
+
+<PageTitle>Mis Colillas</PageTitle>
+
+<div class="container-fluid py-3">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h1 class="h3 mb-0">Mis Colillas</h1>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <div class="row g-2">
+                <div class="col-12 col-md-4">
+                    <label class="form-label">Año</label>
+                    <select class="form-select" @bind="_yearFilter">
+                        <option value="">Todos</option>
+                        @foreach (var year in AvailableYears)
+                        {
+                            <option value="@year">@year</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-12 col-md-4">
+                    <label class="form-label">Mes</label>
+                    <select class="form-select" @bind="_monthFilter">
+                        <option value="">Todos</option>
+                        @for (var month = 1; month <= 12; month++)
+                        {
+                            <option value="@month">@GetMonthName(month)</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-12 col-md-4 d-flex align-items-end justify-content-end">
+                    <button class="btn btn-outline-secondary" @onclick="ClearFilters">Limpiar filtros</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (_isLoading)
+    {
+        <div class="d-flex justify-content-center py-4">
+            <div class="spinner-border" role="status"></div>
+        </div>
+    }
+    else if (!FilteredPayslips.Any())
+    {
+        <div class="alert alert-light border">No se encontraron colillas para los filtros seleccionados.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-striped align-middle">
+                <thead>
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Ingresos</th>
+                        <th>Deducciones</th>
+                        <th>Neto</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in FilteredPayslips)
+                    {
+                        <tr>
+                            <td>@item.CreatedAt.ToString("dd/MM/yyyy")</td>
+                            <td>@item.GrossEarnings.ToString("N2")</td>
+                            <td>@item.TotalDeductions.ToString("N2")</td>
+                            <td class="fw-semibold">@item.NetPay.ToString("N2")</td>
+                            <td>
+                                <button class="btn btn-sm btn-outline-info me-1" @onclick="() => OpenDetailModalAsync(item.Uuid)">Ver desglose</button>
+                                <button class="btn btn-sm btn-outline-primary" @onclick="() => DownloadPayslipAsync(item.Uuid)">Descargar</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@if (_showDetailModal && _selectedDetail is not null)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0, 0, 0, 0.4);">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Detalle de Colilla</h5>
+                    <button type="button" class="btn-close" @onclick="CloseDetailModal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-12 col-md-6">
+                            <h6>Ingresos</h6>
+                            @foreach (var item in _selectedDetail.Earnings)
+                            {
+                                <div class="d-flex justify-content-between border-bottom py-1">
+                                    <span>@item.TypeName</span>
+                                    <span>@item.Amount.ToString("N2")</span>
+                                </div>
+                            }
+                            <div class="d-flex justify-content-between fw-semibold mt-2">
+                                <span>Total Ingresos</span>
+                                <span>@_selectedDetail.GrossEarnings.ToString("N2")</span>
+                            </div>
+                        </div>
+                        <div class="col-12 col-md-6 mt-3 mt-md-0">
+                            <h6>Deducciones</h6>
+                            @foreach (var item in _selectedDetail.Deductions)
+                            {
+                                <div class="d-flex justify-content-between border-bottom py-1">
+                                    <span>@item.TypeName</span>
+                                    <span>@item.Amount.ToString("N2")</span>
+                                </div>
+                            }
+                            <div class="d-flex justify-content-between fw-semibold mt-2">
+                                <span>Total Deducciones</span>
+                                <span>@_selectedDetail.TotalDeductions.ToString("N2")</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="alert alert-primary mt-3 mb-0 d-flex justify-content-between">
+                        <span class="fw-semibold">Neto a Pagar</span>
+                        <span class="fw-bold">@_selectedDetail.NetPay.ToString("N2")</span>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-outline-secondary" @onclick="CloseDetailModal">Cerrar</button>
+                    <button class="btn btn-primary" @onclick="() => DownloadPayslipAsync(_selectedDetail.Uuid)" disabled="@_isDownloading">
+                        @if (_isDownloading)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                        }
+                        Descargar archivo
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private readonly List<PayslipListItemDTO> _payslips = new();
+    private bool _isLoading;
+    private bool _isDownloading;
+
+    private string _yearFilter = string.Empty;
+    private string _monthFilter = string.Empty;
+
+    private bool _showDetailModal;
+    private PayslipDetailDTO? _selectedDetail;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadPayslipsAsync();
+    }
+
+    private IEnumerable<int> AvailableYears => _payslips
+        .Select(x => x.CreatedAt.Year)
+        .Distinct()
+        .OrderByDescending(x => x);
+
+    private IEnumerable<PayslipListItemDTO> FilteredPayslips
+    {
+        get
+        {
+            var query = _payslips.AsEnumerable();
+
+            if (int.TryParse(_yearFilter, out var year))
+            {
+                query = query.Where(x => x.CreatedAt.Year == year);
+            }
+
+            if (int.TryParse(_monthFilter, out var month))
+            {
+                query = query.Where(x => x.CreatedAt.Month == month);
+            }
+
+            return query.OrderByDescending(x => x.CreatedAt).ToList();
+        }
+    }
+
+    private async Task LoadPayslipsAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            var result = await ApiService.GetApiDataAsync<List<PayslipListItemDTO>>("api/payslips/mine");
+            if (!result.IsSuccess || result.Data is null)
+            {
+                ToastService.Error(result.ErrorMessage ?? "No se pudieron cargar las colillas");
+                return;
+            }
+
+            _payslips.Clear();
+            _payslips.AddRange(result.Data);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task OpenDetailModalAsync(Guid payslipUuid)
+    {
+        var result = await ApiService.GetApiDataAsync<PayslipDetailDTO>($"api/payslips/mine/{payslipUuid}/detail");
+        if (!result.IsSuccess || result.Data is null)
+        {
+            ToastService.Error(result.ErrorMessage ?? "No se pudo obtener el detalle de la colilla");
+            return;
+        }
+
+        _selectedDetail = result.Data;
+        _showDetailModal = true;
+    }
+
+    private void CloseDetailModal()
+    {
+        _selectedDetail = null;
+        _showDetailModal = false;
+    }
+
+    private async Task DownloadPayslipAsync(Guid payslipUuid)
+    {
+        _isDownloading = true;
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"api/payslips/mine/{payslipUuid}/download");
+            var token = await AccessTokenService.GetAccessTokenAsync();
+            if (!string.IsNullOrWhiteSpace(token))
+            {
+                request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+            }
+
+            var response = await HttpClient.SendAsync(request);
+            if (!response.IsSuccessStatusCode)
+            {
+                ToastService.Error("No se pudo descargar la colilla");
+                return;
+            }
+
+            var bytes = await response.Content.ReadAsByteArrayAsync();
+            var contentType = response.Content.Headers.ContentType?.MediaType ?? "application/octet-stream";
+            var base64 = Convert.ToBase64String(bytes);
+
+            var fileName = response.Content.Headers.ContentDisposition?.FileNameStar
+                           ?? response.Content.Headers.ContentDisposition?.FileName
+                           ?? $"colilla_{payslipUuid}.pdf";
+
+            fileName = fileName.Trim('"');
+
+            await JSRuntime.InvokeVoidAsync("downloadFileFromBytes", fileName, contentType, base64);
+            ToastService.Success("Colilla descargada correctamente");
+        }
+        catch (Exception ex)
+        {
+            ToastService.Error($"Error al descargar colilla: {ex.Message}");
+        }
+        finally
+        {
+            _isDownloading = false;
+        }
+    }
+
+    private void ClearFilters()
+    {
+        _yearFilter = string.Empty;
+        _monthFilter = string.Empty;
+    }
+
+    private static string GetMonthName(int month)
+        => new DateTime(2000, month, 1).ToString("MMMM");
+}

@@ -1,0 +1,249 @@
+@page "/asistencia"
+@attribute [Authorize(Roles = $"{RoleConstants.Colaborador},{RoleConstants.Director},{RoleConstants.RRHH},{RoleConstants.Admin}")]
+@inject ApiService ApiService
+@inject IToastService ToastService
+@implements IDisposable
+
+<PageTitle>Asistencia</PageTitle>
+
+<div class="container-fluid py-3">
+    <h1 class="h3 mb-3">Control de Asistencia</h1>
+
+    <div class="card mb-4">
+        <div class="card-body">
+            <div class="row align-items-center">
+                <div class="col-12 col-md-8">
+                    <div class="mb-1 text-muted">Fecha y hora actual</div>
+                    <div class="h4 mb-3">@_currentTime.ToString("dd/MM/yyyy HH:mm:ss")</div>
+
+                    @if (_todayRecord is null)
+                    {
+                        <div class="alert alert-warning mb-0">No has marcado entrada hoy.</div>
+                    }
+                    else if (_todayRecord.CheckIn.HasValue && !_todayRecord.CheckOut.HasValue)
+                    {
+                        <div class="alert alert-info mb-0">Entrada registrada: @_todayRecord.CheckIn.Value.ToLocalTime().ToString("hh:mm tt")</div>
+                    }
+                    else
+                    {
+                        <div class="alert alert-success mb-0">
+                            Jornada cerrada. Entrada: @_todayRecord.CheckIn?.ToLocalTime().ToString("hh:mm tt") -
+                            Salida: @_todayRecord.CheckOut?.ToLocalTime().ToString("hh:mm tt")
+                        </div>
+                    }
+                </div>
+
+                <div class="col-12 col-md-4 mt-3 mt-md-0 d-flex gap-2 justify-content-md-end">
+                    <button class="btn btn-success" @onclick="CheckInAsync" disabled="@(!CanCheckIn || _isActing)">
+                        @if (_isActing)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                        }
+                        Marcar Entrada
+                    </button>
+
+                    <button class="btn btn-danger" @onclick="CheckOutAsync" disabled="@(!CanCheckOut || _isActing)">
+                        @if (_isActing)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                        }
+                        Marcar Salida
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h5 class="mb-0">Historial (últimos 30 días)</h5>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-striped mb-0 align-middle">
+                    <thead>
+                        <tr>
+                            <th>Fecha</th>
+                            <th>Entrada</th>
+                            <th>Salida</th>
+                            <th>Horas trabajadas</th>
+                            <th>Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in HistoryRows)
+                        {
+                            <tr>
+                                <td>@item.WorkDate.ToString("dd/MM/yyyy")</td>
+                                <td>@(item.CheckIn?.ToLocalTime().ToString("hh:mm tt") ?? "-")</td>
+                                <td>@(item.CheckOut?.ToLocalTime().ToString("hh:mm tt") ?? "-")</td>
+                                <td>@(item.HoursWorked.HasValue ? item.HoursWorked.Value.ToString("N2") : "-")</td>
+                                <td><span class="badge @GetStatusBadge(item.Status)">@item.Status</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private readonly List<AttendanceDTO> _attendances = new();
+    private AttendanceDTO? _todayRecord;
+    private bool _isActing;
+    private DateTime _currentTime = DateTime.Now;
+    private Timer? _clockTimer;
+
+    protected override async Task OnInitializedAsync()
+    {
+        StartClock();
+        await LoadAttendanceAsync();
+    }
+
+    private bool CanCheckIn => _todayRecord is null || !_todayRecord.CheckIn.HasValue;
+
+    private bool CanCheckOut => _todayRecord is not null && _todayRecord.CheckIn.HasValue && !_todayRecord.CheckOut.HasValue;
+
+    private IEnumerable<AttendanceHistoryRow> HistoryRows
+    {
+        get
+        {
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var itemsByDate = _attendances.ToDictionary(a => a.WorkDate, a => a);
+
+            for (var i = 0; i < 30; i++)
+            {
+                var date = today.AddDays(-i);
+                if (itemsByDate.TryGetValue(date, out var attendance))
+                {
+                    yield return new AttendanceHistoryRow
+                    {
+                        WorkDate = date,
+                        CheckIn = attendance.CheckIn,
+                        CheckOut = attendance.CheckOut,
+                        HoursWorked = attendance.HoursWorked,
+                        Status = GetAttendanceStatus(attendance)
+                    };
+                }
+                else
+                {
+                    yield return new AttendanceHistoryRow
+                    {
+                        WorkDate = date,
+                        Status = "Ausente"
+                    };
+                }
+            }
+        }
+    }
+
+    private async Task LoadAttendanceAsync()
+    {
+        var result = await ApiService.GetApiDataAsync<List<AttendanceDTO>>("api/attendance/mine");
+        if (!result.IsSuccess || result.Data is null)
+        {
+            ToastService.Error(result.ErrorMessage ?? "No se pudo cargar la asistencia");
+            return;
+        }
+
+        _attendances.Clear();
+        _attendances.AddRange(result.Data.OrderByDescending(x => x.WorkDate));
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        _todayRecord = _attendances.FirstOrDefault(x => x.WorkDate == today);
+    }
+
+    private async Task CheckInAsync()
+    {
+        if (!CanCheckIn)
+        {
+            return;
+        }
+
+        _isActing = true;
+        try
+        {
+            var result = await ApiService.PostApiDataAsync<object>("api/attendance/check-in", new { });
+            if (!result.IsSuccess)
+            {
+                ToastService.Error(result.ErrorMessage ?? "No se pudo registrar la entrada");
+                return;
+            }
+
+            ToastService.Success("Entrada registrada correctamente");
+            await LoadAttendanceAsync();
+        }
+        finally
+        {
+            _isActing = false;
+        }
+    }
+
+    private async Task CheckOutAsync()
+    {
+        if (!CanCheckOut)
+        {
+            return;
+        }
+
+        _isActing = true;
+        try
+        {
+            var result = await ApiService.PostApiDataAsync<object>("api/attendance/check-out", new { });
+            if (!result.IsSuccess)
+            {
+                ToastService.Error(result.ErrorMessage ?? "No se pudo registrar la salida");
+                return;
+            }
+
+            ToastService.Success("Salida registrada correctamente");
+            await LoadAttendanceAsync();
+        }
+        finally
+        {
+            _isActing = false;
+        }
+    }
+
+    private void StartClock()
+    {
+        _clockTimer = new Timer(_ =>
+        {
+            _currentTime = DateTime.Now;
+            _ = InvokeAsync(StateHasChanged);
+        }, null, TimeSpan.Zero, TimeSpan.FromSeconds(1));
+    }
+
+    private static string GetAttendanceStatus(AttendanceDTO attendance)
+    {
+        if (attendance.CheckIn.HasValue && attendance.CheckOut.HasValue)
+            return "Completo";
+
+        if (attendance.CheckIn.HasValue && !attendance.CheckOut.HasValue)
+            return "Incompleto";
+
+        return "Ausente";
+    }
+
+    private static string GetStatusBadge(string status) => status switch
+    {
+        "Completo" => "bg-success",
+        "Incompleto" => "bg-warning text-dark",
+        _ => "bg-danger"
+    };
+
+    public void Dispose()
+    {
+        _clockTimer?.Dispose();
+    }
+
+    private sealed class AttendanceHistoryRow
+    {
+        public DateOnly WorkDate { get; set; }
+        public DateTime? CheckIn { get; set; }
+        public DateTime? CheckOut { get; set; }
+        public decimal? HoursWorked { get; set; }
+        public string Status { get; set; } = "Ausente";
+    }
+}
