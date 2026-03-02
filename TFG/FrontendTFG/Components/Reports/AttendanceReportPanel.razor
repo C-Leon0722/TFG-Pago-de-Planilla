@@ -1,8 +1,8 @@
 @using FrontendTFG.DTOs.Reports
 
-<div class="card">
+<div class="card mb-3">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <span>Reporte de Asistencia</span>
+        <span>Reporte de Asistencia General</span>
         <div class="btn-group" role="group">
             <button class="btn btn-sm btn-outline-primary" @onclick="OnRefresh">Refrescar</button>
             <button class="btn btn-sm btn-success" @onclick="OnExport">Descargar CSV</button>
@@ -13,17 +13,16 @@
             <thead>
                 <tr>
                     <th>Colaborador</th>
-                    <th>Departamento</th>
                     <th>Fecha</th>
                     <th>Entrada</th>
                     <th>Salida</th>
-                    <th>Horas</th>
+                    <th>Estado</th>
                 </tr>
             </thead>
             <tbody>
                 @if (!Data.Any())
                 {
-                    <tr><td colspan="6" class="text-center text-muted">Sin datos</td></tr>
+                    <tr><td colspan="5" class="text-center text-muted">Sin datos</td></tr>
                 }
                 else
                 {
@@ -31,11 +30,42 @@
                     {
                         <tr>
                             <td>@item.EmployeeName</td>
-                            <td>@item.DepartmentName</td>
                             <td>@item.WorkDate.ToString("dd/MM/yyyy")</td>
                             <td>@(item.CheckIn?.ToLocalTime().ToString("HH:mm") ?? "-")</td>
                             <td>@(item.CheckOut?.ToLocalTime().ToString("HH:mm") ?? "-")</td>
-                            <td>@(item.HoursWorked?.ToString("N2") ?? "-")</td>
+                            <td>@item.Status</td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">Reporte de Entradas Tardías por Colaborador</div>
+    <div class="table-responsive">
+        <table class="table table-striped mb-0">
+            <thead>
+                <tr>
+                    <th>Colaborador</th>
+                    <th>Departamento</th>
+                    <th>Total tardías</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!LateData.Any())
+                {
+                    <tr><td colspan="3" class="text-center text-muted">Sin tardías en el rango seleccionado.</td></tr>
+                }
+                else
+                {
+                    @foreach (var item in LateData)
+                    {
+                        <tr>
+                            <td>@item.EmployeeName</td>
+                            <td>@item.DepartmentName</td>
+                            <td>@item.TotalLateEntries</td>
                         </tr>
                     }
                 }
@@ -47,6 +77,9 @@
 @code {
     [Parameter]
     public List<AttendanceReportItemDTO> Data { get; set; } = new();
+
+    [Parameter]
+    public List<LateEntriesByEmployeeReportDTO> LateData { get; set; } = new();
 
     [Parameter]
     public EventCallback OnExport { get; set; }

@@ -1,0 +1,155 @@
+@page "/horas-extra"
+@attribute [Authorize(Roles = $"{RoleConstants.Colaborador},{RoleConstants.Admin}")]
+@using FrontendTFG.DTOs.Overtime
+@inject ApiService ApiService
+@inject IToastService ToastService
+
+<PageTitle>Horas Extra</PageTitle>
+
+<div class="container-fluid py-3">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h1 class="h3 mb-0">Solicitud de Horas Extra</h1>
+        <button class="btn btn-outline-secondary" @onclick="LoadAsync" disabled="@_isLoading">Refrescar</button>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header">Nueva solicitud</div>
+        <div class="card-body">
+            <div class="row g-3 align-items-end">
+                <div class="col-md-4">
+                    <label class="form-label">Fecha</label>
+                    <InputDate class='@($"form-control {(IsInvalid("WorkDate") ? "is-invalid" : string.Empty)}")' @bind-Value="_request.WorkDate" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Horas (máx 4)</label>
+                    <InputNumber class='@($"form-control {(IsInvalid("HoursRequested") ? "is-invalid" : string.Empty)}")' @bind-Value="_request.HoursRequested" />
+                </div>
+                <div class="col-md-4 d-flex justify-content-md-end">
+                    <button class="btn btn-primary" @onclick="CreateAsync" disabled="@_isSaving">Solicitar</button>
+                </div>
+            </div>
+            <small class="text-muted">Solo se permite solicitar para hoy y hasta 4 semanas.</small>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">Mis solicitudes</div>
+        <div class="table-responsive">
+            <table class="table mb-0">
+                <thead>
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Horas</th>
+                        <th>Estado</th>
+                        <th>Creada</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!_items.Any())
+                    {
+                        <tr><td colspan="4" class="text-center text-muted">Sin solicitudes.</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var item in _items)
+                        {
+                            <tr>
+                                <td>@item.RequestDate.ToString("dd/MM/yyyy")</td>
+                                <td>@item.HoursRequested.ToString("N2")</td>
+                                <td>@item.Status</td>
+                                <td>@item.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@code {
+    private readonly List<OvertimeRequestDTO> _items = new();
+    private RequestOvertimeDTO _request = new RequestOvertimeDTO
+    {
+        WorkDate = DateOnly.FromDateTime(DateTime.Today),
+        HoursRequested = 1,
+        RateType = "OVERTIME_1_5"
+    };
+
+    private bool _isLoading;
+    private bool _isSaving;
+    private readonly HashSet<string> _invalidFields = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            var result = await ApiService.GetApiDataAsync<List<OvertimeRequestDTO>>("api/overtime/mine");
+            _items.Clear();
+            if (result.IsSuccess && result.Data is not null)
+            {
+                _items.AddRange(result.Data.OrderByDescending(x => x.RequestDate));
+            }
+            else
+            {
+                ToastService.Error(result.ErrorMessage ?? "error, intentalo mas tarde");
+            }
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task CreateAsync()
+    {
+        _invalidFields.Clear();
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        if (_request.WorkDate < today || _request.WorkDate > today.AddDays(28))
+        {
+            _invalidFields.Add("WorkDate");
+            ToastService.Warning("La fecha debe estar entre hoy y las próximas 4 semanas.");
+            return;
+        }
+
+        if (_request.HoursRequested <= 0 || _request.HoursRequested > 4)
+        {
+            _invalidFields.Add("HoursRequested");
+            ToastService.Warning("Las horas extra deben ser mayores a 0 y máximo 4.");
+            return;
+        }
+
+        _isSaving = true;
+        try
+        {
+            var result = await ApiService.PostApiDataAsync<object>("api/overtime/", _request);
+            if (!result.IsSuccess)
+            {
+                ToastService.Error(result.ErrorMessage ?? "error, intentalo mas tarde");
+                return;
+            }
+
+            ToastService.Success("Solicitud registrada.");
+            _request = new RequestOvertimeDTO
+            {
+                WorkDate = DateOnly.FromDateTime(DateTime.Today),
+                HoursRequested = 1,
+                RateType = "OVERTIME_1_5"
+            };
+
+            await LoadAsync();
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private bool IsInvalid(string field) => _invalidFields.Contains(field);
+}

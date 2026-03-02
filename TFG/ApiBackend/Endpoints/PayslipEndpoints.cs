@@ -1,7 +1,10 @@
-﻿using Aplicacion.Services;
+﻿using Aplicacion.DTOs.Payrolls;
+using Aplicacion.Services;
 using Aplicacion.UseCases;
 using Dominio.Entidades;
+using Infrastructura.Contexto;
 using Infrastructura.Extensions;
+using Microsoft.EntityFrameworkCore;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -18,24 +21,33 @@ namespace ApiBackend.Endpoints
                               .WithTags(nameof(Payslip))
                               .RequireAuthorization();
 
-            group.MapGet("/mine", async (ClaimsPrincipal principal, PayslipUseCase app) =>
+            group.MapGet("/mine", async (ClaimsPrincipal principal, Infrastructura.Contexto.TFGContext db, PayslipUseCase app) =>
             {
-                var employeeUuid = principal.GetEmployeeUuid();
-                var data = await app.GetMine(employeeUuid);
+                var employeeUuid = await ResolveEmployeeUuidAsync(principal, db);
+                if (!employeeUuid.HasValue)
+                    return Results.BadRequest("error, intentalo mas tarde");
+
+                var data = await app.GetMine(employeeUuid.Value);
                 return Results.Ok(data);
             });
 
-            group.MapGet("/mine/{uuid:guid}/detail", async (Guid uuid, ClaimsPrincipal principal, PayslipUseCase app) =>
+            group.MapGet("/mine/{uuid:guid}/detail", async (Guid uuid, ClaimsPrincipal principal, Infrastructura.Contexto.TFGContext db, PayslipUseCase app) =>
             {
-                var employeeUuid = principal.GetEmployeeUuid();
-                var detail = await app.GetMineDetail(employeeUuid, uuid);
+                var employeeUuid = await ResolveEmployeeUuidAsync(principal, db);
+                if (!employeeUuid.HasValue)
+                    return Results.BadRequest("error, intentalo mas tarde");
+
+                var detail = await app.GetMineDetail(employeeUuid.Value, uuid);
                 return detail is null ? Results.NotFound() : Results.Ok(detail);
             });
 
-            group.MapGet("/mine/{uuid:guid}/download", async (Guid uuid, ClaimsPrincipal principal, PayslipUseCase app, IPdfGeneratorService pdfGenerator) =>
+            group.MapGet("/mine/{uuid:guid}/download", async (Guid uuid, ClaimsPrincipal principal, Infrastructura.Contexto.TFGContext db, PayslipUseCase app, IPdfGeneratorService pdfGenerator) =>
             {
-                var employeeUuid = principal.GetEmployeeUuid();
-                var detail = await app.GetMineDetail(employeeUuid, uuid);
+                var employeeUuid = await ResolveEmployeeUuidAsync(principal, db);
+                if (!employeeUuid.HasValue)
+                    return Results.BadRequest("error, intentalo mas tarde");
+
+                var detail = await app.GetMineDetail(employeeUuid.Value, uuid);
                 if (detail is null)
                 {
                     return Results.NotFound();
@@ -185,11 +197,48 @@ namespace ApiBackend.Endpoints
                 return result is Payslip p ? Results.Ok(p) : Results.NotFound();
             });
 
+            group.MapPost("/{uuid:guid}/earnings/bonus", async (Guid uuid, AddManualBonusDTO dto, ClaimsPrincipal principal, PayslipUseCase app) =>
+            {
+                if (!principal.IsInRole("Admin") && !principal.IsInRole("RRHH"))
+                    return Results.Forbid();
+
+                try
+                {
+                    var success = await app.AddManualBonusAsync(uuid, dto.Amount, dto.Units);
+                    return success ? Results.Ok() : Results.NotFound();
+                }
+                catch (ArgumentException ex)
+                {
+                    return Results.BadRequest(ex.Message);
+                }
+            });
+
             group.MapGet("/{uuid:guid}/download", async (Guid uuid, PayslipUseCase app) =>
             {
                 var result = await app.Download(uuid);
                 return result is not null ? Results.Ok(result) : Results.NotFound();
             });
+        }
+
+        private static async Task<Guid?> ResolveEmployeeUuidAsync(ClaimsPrincipal principal, Infrastructura.Contexto.TFGContext db)
+        {
+            var employeeClaim = principal.FindFirst("EmployeeUuid")?.Value;
+            if (Guid.TryParse(employeeClaim, out var employeeUuid) && employeeUuid != Guid.Empty)
+                return employeeUuid;
+
+            var accountClaim = principal.FindFirst("AccountUuid")?.Value;
+            if (!Guid.TryParse(accountClaim, out var accountUuid) || accountUuid == Guid.Empty)
+                return null;
+
+            var resolvedEmployeeUuid = await db.Accounts
+                .Where(a => a.Uuid == accountUuid && a.DeletedAt == null)
+                .Select(a => (Guid?)a.EmployeeUuid)
+                .FirstOrDefaultAsync();
+
+            if (!resolvedEmployeeUuid.HasValue || resolvedEmployeeUuid.Value == Guid.Empty)
+                return null;
+
+            return resolvedEmployeeUuid.Value;
         }
     }
 }

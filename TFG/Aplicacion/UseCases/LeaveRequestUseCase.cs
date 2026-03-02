@@ -5,6 +5,8 @@ using Infrastructura.Contexto;
 using Infrastructura.Extensions;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace Aplicacion.UseCases
 {
@@ -22,6 +24,13 @@ namespace Aplicacion.UseCases
         public async Task<bool> RequestIncapacity( Guid employeeUuid, CreateLeaveRequestIncapacityDTO dto)
         {
             if (dto.Attachments == null || dto.Attachments.Count == 0)
+                return false;
+
+            if (dto.EndDate < dto.StartDate)
+                return false;
+
+            var today = DateOnly.FromDateTime(DateTime.Today);
+            if (dto.StartDate < today || dto.EndDate < today)
                 return false;
 
             var leaveType = await _db.LeaveTypes
@@ -58,13 +67,29 @@ namespace Aplicacion.UseCases
 
             foreach (var file in dto.Attachments)
             {
+                var content = file.ContentBase64 ?? string.Empty;
+                var sizeBytes = 0L;
+
+                try
+                {
+                    sizeBytes = Convert.FromBase64String(content).LongLength;
+                }
+                catch
+                {
+                    return false;
+                }
+
+                var sha256 = ComputeSha256(content);
+
                 var attachment = new LeaveAttachment
                 {
                     Uuid = Guid.CreateVersion7(),
                     LeaveRequestUuid = request.Uuid,
                     FileName = file.FileName,
                     ContentType = file.ContentType,
-                    ContentBase64 = file.ContentBase64,
+                    ContentBase64 = content,
+                    SizeBytes = sizeBytes,
+                    Sha256 = sha256,
                     CreatedAt = DateTime.UtcNow
                 };
 
@@ -110,6 +135,10 @@ namespace Aplicacion.UseCases
             if (dto.EndDate < dto.StartDate)
                 return false;
 
+            var today = DateOnly.FromDateTime(DateTime.Today);
+            if (dto.StartDate < today || dto.EndDate < today)
+                return false;
+
             if (!await ValidateEmployee(employeeUuid))
                 return false;
 
@@ -126,6 +155,13 @@ namespace Aplicacion.UseCases
                 return false;
 
             var totalDays = CalculateDays(dto.StartDate, dto.EndDate);
+
+            if (string.Equals(leaveType.Code, "VAC", StringComparison.OrdinalIgnoreCase))
+            {
+                var balance = await GetVacationBalance(employeeUuid);
+                if (totalDays > balance.AvailableDays)
+                    return false;
+            }
 
             var request = new LeaveRequest
             {
@@ -425,6 +461,68 @@ namespace Aplicacion.UseCases
                 .ToListAsync();
         }
 
+        public async Task<List<DirectorApprovalItemDTO>> GetPendingByCompany(Guid companyUuid)
+        {
+            return await _db.LeaveRequests
+                .AsNoTracking()
+                .Include(lr => lr.EmployeeUu)
+                    .ThenInclude(e => e.PersonUu)
+                .Include(lr => lr.EmployeeUu)
+                    .ThenInclude(e => e.DepartmentUu)
+                .Include(lr => lr.LeaveTypeUu)
+                .Where(lr => lr.DeletedAt == null)
+                .Where(lr => lr.Status == EntitiesStatus.Pending)
+                .Where(lr => lr.EmployeeUu.CompanyUuid == companyUuid)
+                .OrderByDescending(lr => lr.CreatedAt)
+                .Select(lr => new DirectorApprovalItemDTO
+                {
+                    RequestUuid = lr.Uuid,
+                    EmployeeUuid = lr.EmployeeUuid,
+                    EmployeeName = $"{lr.EmployeeUu.PersonUu.FirstName} {lr.EmployeeUu.PersonUu.LastName}",
+                    DepartmentName = lr.EmployeeUu.DepartmentUu != null ? lr.EmployeeUu.DepartmentUu.Name : "Sin departamento",
+                    LeaveTypeName = lr.LeaveTypeUu.Name,
+                    Reason = lr.Reason,
+                    StartDate = lr.StartDate,
+                    EndDate = lr.EndDate,
+                    TotalDays = lr.TotalDays,
+                    Status = lr.Status,
+                    CreatedAt = lr.CreatedAt,
+                    ApprovedAt = lr.ApprovedAt
+                })
+                .ToListAsync();
+        }
+
+        public async Task<List<DirectorApprovalItemDTO>> GetHistoryByCompany(Guid companyUuid)
+        {
+            return await _db.LeaveRequests
+                .AsNoTracking()
+                .Include(lr => lr.EmployeeUu)
+                    .ThenInclude(e => e.PersonUu)
+                .Include(lr => lr.EmployeeUu)
+                    .ThenInclude(e => e.DepartmentUu)
+                .Include(lr => lr.LeaveTypeUu)
+                .Where(lr => lr.DeletedAt == null)
+                .Where(lr => lr.Status == EntitiesStatus.Approved || lr.Status == EntitiesStatus.Rejected)
+                .Where(lr => lr.EmployeeUu.CompanyUuid == companyUuid)
+                .OrderByDescending(lr => lr.ApprovedAt ?? lr.CreatedAt)
+                .Select(lr => new DirectorApprovalItemDTO
+                {
+                    RequestUuid = lr.Uuid,
+                    EmployeeUuid = lr.EmployeeUuid,
+                    EmployeeName = $"{lr.EmployeeUu.PersonUu.FirstName} {lr.EmployeeUu.PersonUu.LastName}",
+                    DepartmentName = lr.EmployeeUu.DepartmentUu != null ? lr.EmployeeUu.DepartmentUu.Name : "Sin departamento",
+                    LeaveTypeName = lr.LeaveTypeUu.Name,
+                    Reason = lr.Reason,
+                    StartDate = lr.StartDate,
+                    EndDate = lr.EndDate,
+                    TotalDays = lr.TotalDays,
+                    Status = lr.Status,
+                    CreatedAt = lr.CreatedAt,
+                    ApprovedAt = lr.ApprovedAt
+                })
+                .ToListAsync();
+        }
+
         #endregion
 
         #region Helpers
@@ -493,6 +591,13 @@ namespace Aplicacion.UseCases
         }
 
         #endregion
+
+        private static string ComputeSha256(string text)
+        {
+            var bytes = Encoding.UTF8.GetBytes(text);
+            var hash = SHA256.HashData(bytes);
+            return Convert.ToHexString(hash).ToLowerInvariant();
+        }
 
     }
 }

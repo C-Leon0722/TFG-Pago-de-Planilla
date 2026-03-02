@@ -41,7 +41,7 @@ namespace Aplicacion.UseCases
 
         public async Task<WorkSchedule> Create(UpsertWorkScheduleDTO dto)
         {
-            Validate(dto);
+            var normalizedDays = ValidateAndNormalize(dto);
 
             var schedule = new WorkSchedule
             {
@@ -50,6 +50,7 @@ namespace Aplicacion.UseCases
                 WeeklyHours = dto.WeeklyHours,
                 DayStart = dto.DayStart,
                 DayEnd = dto.DayEnd,
+                DaysOfWeek = normalizedDays,
                 Notes = dto.Notes,
                 CreatedAt = DateTime.UtcNow
             };
@@ -63,7 +64,7 @@ namespace Aplicacion.UseCases
 
         public async Task<bool> Update(Guid uuid, UpsertWorkScheduleDTO dto)
         {
-            Validate(dto);
+            var normalizedDays = ValidateAndNormalize(dto);
 
             var affected = await _db.WorkSchedules
                 .Where(ws =>
@@ -74,6 +75,7 @@ namespace Aplicacion.UseCases
                     .SetProperty(w => w.WeeklyHours, dto.WeeklyHours)
                     .SetProperty(w => w.DayStart, dto.DayStart)
                     .SetProperty(w => w.DayEnd, dto.DayEnd)
+                    .SetProperty(w => w.DaysOfWeek, normalizedDays)
                     .SetProperty(w => w.Notes, dto.Notes)
                     .SetProperty(w => w.UpdatedAt, DateTime.UtcNow)
                 );
@@ -105,7 +107,7 @@ namespace Aplicacion.UseCases
         }
 
 
-        public async Task<WorkSchedule> CreateIfNotExists(string name, decimal weeklyHours, TimeOnly start, TimeOnly end, string? notes = null)
+        public async Task<WorkSchedule> CreateIfNotExists(string name, decimal weeklyHours, TimeOnly start, TimeOnly end, string? notes = null, string? daysOfWeek = null)
         {
             var exists = await _db.WorkSchedules.AnyAsync(w => w.Name == name);
             if (exists)
@@ -118,6 +120,7 @@ namespace Aplicacion.UseCases
                 WeeklyHours = weeklyHours,
                 DayStart = start,
                 DayEnd = end,
+                DaysOfWeek = string.IsNullOrWhiteSpace(daysOfWeek) ? "L,Ma,Mi,J,V" : daysOfWeek,
                 Notes = notes,
                 CreatedAt = DateTime.UtcNow
             };
@@ -144,13 +147,52 @@ namespace Aplicacion.UseCases
         /// </summary>
         /// <param name="dto"></param>
         /// <exception cref="ArgumentException"></exception>
-        private static void Validate(UpsertWorkScheduleDTO dto)
+        private static string ValidateAndNormalize(UpsertWorkScheduleDTO dto)
         {
             if (dto.WeeklyHours <= 0)
                 throw new ArgumentException("Las horas semanales deben ser mayores a 0");
 
-            if (dto.DayStart >= dto.DayEnd)
-                throw new ArgumentException("La hora de inicio debe ser menor a la de fin");
+            var dayHours = GetDailyHours(dto.DayStart, dto.DayEnd);
+            if (dayHours <= 0)
+                throw new ArgumentException("Las horas del horario deben ser mayores a 0");
+
+            var normalizedDays = NormalizeDaysOfWeek(dto.DaysOfWeek);
+            var totalExpectedHours = dayHours * normalizedDays.Split(',', StringSplitOptions.RemoveEmptyEntries).Length;
+
+            if (Math.Round(totalExpectedHours, 2) != Math.Round(dto.WeeklyHours, 2))
+                throw new ArgumentException("Las horas semanales deben ser iguales a (horas por día x cantidad de días laborables)");
+
+            return normalizedDays;
+        }
+
+        private static decimal GetDailyHours(TimeOnly dayStart, TimeOnly dayEnd)
+        {
+            var start = dayStart.ToTimeSpan();
+            var end = dayEnd.ToTimeSpan();
+            var duration = end - start;
+            if (duration < TimeSpan.Zero)
+                duration += TimeSpan.FromHours(24);
+
+            return (decimal)duration.TotalHours;
+        }
+
+        private static string NormalizeDaysOfWeek(string? rawDays)
+        {
+            if (string.IsNullOrWhiteSpace(rawDays))
+                throw new ArgumentException("Debes seleccionar al menos un día laborable");
+
+            var validOrder = new[] { "L", "Ma", "Mi", "J", "V", "S", "D" };
+            var set = rawDays
+                .Split(',', StringSplitOptions.RemoveEmptyEntries)
+                .Select(x => x.Trim())
+                .Where(x => validOrder.Contains(x))
+                .Distinct()
+                .ToHashSet();
+
+            if (set.Count == 0)
+                throw new ArgumentException("Debes seleccionar al menos un día laborable");
+
+            return string.Join(',', validOrder.Where(set.Contains));
         }
     }
 }

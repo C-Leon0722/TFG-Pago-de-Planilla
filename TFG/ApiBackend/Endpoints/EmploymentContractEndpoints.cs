@@ -1,6 +1,9 @@
 ﻿using Aplicacion.DTOs.Employee;
 using Aplicacion.UseCases;
 using Dominio.Entidades;
+using Infrastructura.Contexto;
+using Infrastructura.Extensions;
+using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 
 namespace ApiBackend.Endpoints
@@ -25,6 +28,35 @@ namespace ApiBackend.Endpoints
                 return result is null
                     ? Results.NotFound()
                     : Results.Ok(result);
+            });
+
+            group.MapGet("/mine/active", async (ClaimsPrincipal principal, TFGContext db) =>
+            {
+                var employeeUuid = principal.GetEmployeeUuid();
+
+                var today = DateOnly.FromDateTime(DateTime.UtcNow);
+                var contract = await db.EmploymentContracts
+                    .AsNoTracking()
+                    .Include(c => c.WorkScheduleUu)
+                    .Where(c => c.EmployeeUuid == employeeUuid && c.DeletedAt == null)
+                    .Where(c => c.StartDate <= today && (c.EndDate == null || c.EndDate >= today))
+                    .OrderByDescending(c => c.StartDate)
+                    .Select(c => new
+                    {
+                        c.Uuid,
+                        c.StartDate,
+                        c.EndDate,
+                        c.SalaryType,
+                        c.BaseSalary,
+                        c.PayFrequency,
+                        c.Currency,
+                        c.WorkScheduleUuid,
+                        ExpectedStartTime = (TimeOnly?)c.WorkScheduleUu.DayStart,
+                        ExpectedEndTime = (TimeOnly?)c.WorkScheduleUu.DayEnd
+                    })
+                    .FirstOrDefaultAsync();
+
+                return contract is null ? Results.NotFound() : Results.Ok(contract);
             });
 
             group.MapPost("/", async ( UpsertEmploymentContractDTO dto, ClaimsPrincipal principal, EmploymentContractUseCase app) =>

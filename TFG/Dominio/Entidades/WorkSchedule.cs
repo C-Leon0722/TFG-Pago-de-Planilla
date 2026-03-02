@@ -18,6 +18,8 @@ public partial class WorkSchedule
 
     public TimeOnly DayEnd { get; set; }
 
+    public string DaysOfWeek { get; set; }
+
     public string Notes { get; set; }
 
     public DateTime CreatedAt { get; set; }

@@ -1,6 +1,7 @@
 ﻿using Aplicacion.DTOs.Companies;
 using Aplicacion.UseCases;
 using Dominio.Entidades;
+using Infrastructura.Extensions;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
@@ -32,8 +33,9 @@ public static class DepartmentEndpoints
         })
         .WithName("UpdateDepartment");
 
-        group.MapPost("/", async (UpsertDepartmentDTO department, DepartmentUseCase departmentUseCase) =>
+        group.MapPost("/", async (UpsertDepartmentDTO department, DepartmentUseCase departmentUseCase,ClaimsPrincipal principal) =>
         {
+            department.CompanyUuid = principal.GetAccountCompany();
             var newDepartment = await departmentUseCase.CreateDepartment(department);
 
             return TypedResults.Created($"/api/Department/{newDepartment.Uuid}", newDepartment);

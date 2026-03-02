@@ -1,8 +1,10 @@
-﻿using FrontendTFG.DTOs.Auth;
+﻿using Blazored.SessionStorage;
+using FrontendTFG.DTOs.Auth;
 using FrontendTFG.DTOs.User;
 using Microsoft.AspNetCore.Components;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Net.Http;
 
 namespace FrontendTFG.Services
 {
@@ -11,15 +13,16 @@ namespace FrontendTFG.Services
         private readonly HttpClient _httpClient;
         private readonly IAccessTokenService _accessTokenService;
         private readonly NavigationManager _navigationManager;
+        private readonly ISessionStorageService _sessionStorage;
 
-        private static bool _isRefreshing;
         private static readonly SemaphoreSlim _refreshLock = new(1, 1);
 
-        public ApiService(HttpClient httpClient, IAccessTokenService accessTokenService, NavigationManager navigationManager)
+        public ApiService(HttpClient httpClient, IAccessTokenService accessTokenService, NavigationManager navigationManager, ISessionStorageService sessionStorage)
         {
             _httpClient = httpClient;
             _accessTokenService = accessTokenService;
             _navigationManager = navigationManager;
+            _sessionStorage = sessionStorage;
         }
 
         #region CRUD Genérico con Retry Automático
@@ -42,6 +45,32 @@ namespace FrontendTFG.Services
             return (result.IsSuccess, result.ErrorMessage ?? string.Empty);
         }
 
+        public async Task<(bool IsSuccess, byte[]? Data, string? FileName, string? ContentType, string? ErrorMessage)> DownloadFileAsync(string apiRequest, CancellationToken cancellationToken = default)
+        {
+            var request = new HttpRequestMessage(HttpMethod.Get, apiRequest);
+
+            var token = await _accessTokenService.GetAccessTokenAsync();
+            if (!string.IsNullOrWhiteSpace(token))
+            {
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            }
+
+            var response = await _httpClient.SendAsync(request, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                return (false, null, null, null, "error, intentalo mas tarde");
+            }
+
+            var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+            var contentType = response.Content.Headers.ContentType?.MediaType ?? "application/octet-stream";
+            var fileName = response.Content.Headers.ContentDisposition?.FileNameStar
+                ?? response.Content.Headers.ContentDisposition?.FileName
+                ?? "archivo";
+
+            fileName = fileName.Trim('"');
+            return (true, bytes, fileName, contentType, null);
+        }
+
         #endregion
 
         #region Core: Retry Logic
@@ -54,7 +83,7 @@ namespace FrontendTFG.Services
                 {
                     if (!await RefreshTokenAsync())
                     {
-                        _navigationManager.NavigateTo("/login", forceLoad: true);
+                        await HandleUnauthorizedAsync();
                         return new ApiResult<T>
                         {
                             IsSuccess = false,
@@ -73,7 +102,7 @@ namespace FrontendTFG.Services
                         return await ExecuteWithRetryAsync<T>(method, endpoint, data, cancellationToken, isRetry: true);
                     }
 
-                    _navigationManager.NavigateTo("/login", forceLoad: true);
+                    await HandleUnauthorizedAsync();
                     return new ApiResult<T>
                     {
                         IsSuccess = false,
@@ -157,19 +186,10 @@ namespace FrontendTFG.Services
                     return true;
                 }
 
-                if (_isRefreshing)
-                {
-                    return false;
-                }
-
-                _isRefreshing = true;
-                var success = await _accessTokenService.RefreshAccessTokenAsync(_httpClient);
-                _isRefreshing = false;
-                return success;
+                return await _accessTokenService.RefreshAccessTokenAsync(_httpClient);
             }
             catch
             {
-                _isRefreshing = false;
                 return false;
             }
             finally
@@ -243,7 +263,14 @@ namespace FrontendTFG.Services
         {
             try
             {
-                var request = new HttpRequestMessage(HttpMethod.Post, "api/auth/logout");
+                var refreshToken = await _accessTokenService.GetRefreshTokenAsync();
+
+                var request = new HttpRequestMessage(HttpMethod.Post, "api/auth/logout")
+                {
+                    Content = string.IsNullOrWhiteSpace(refreshToken)
+                        ? null
+                        : JsonContent.Create(new RefreshRequestDTO { RefreshToken = refreshToken })
+                };
 
                 var token = await _accessTokenService.GetAccessTokenAsync();
                 if (!string.IsNullOrWhiteSpace(token))
@@ -253,9 +280,6 @@ namespace FrontendTFG.Services
 
                 var response = await _httpClient.SendAsync(request, cancellationToken);
 
-                await _accessTokenService.RemoveAccessTokenAsync();
-                await _accessTokenService.RemoveRefreshTokenAsync();
-
                 return response.IsSuccessStatusCode
                     ? (true, string.Empty)
                     : (false, "Error al cerrar sesión");
@@ -263,6 +287,11 @@ namespace FrontendTFG.Services
             catch (Exception ex)
             {
                 return (false, ex.Message);
+            }
+            finally
+            {
+                await _accessTokenService.RemoveAccessTokenAsync();
+                await _accessTokenService.RemoveRefreshTokenAsync();
             }
         }
 
@@ -275,6 +304,7 @@ namespace FrontendTFG.Services
                     var refreshed = await RefreshTokenAsync();
                     if (!refreshed)
                     {
+                        await HandleUnauthorizedAsync();
                         return null;
                     }
                 }
@@ -289,6 +319,11 @@ namespace FrontendTFG.Services
                 var response = await _httpClient.SendAsync(request, cancellationToken);
                 if (!response.IsSuccessStatusCode)
                 {
+                    if ((int)response.StatusCode == 401)
+                    {
+                        await HandleUnauthorizedAsync();
+                    }
+
                     return null;
                 }
 
@@ -299,6 +334,14 @@ namespace FrontendTFG.Services
                 Console.WriteLine($"Error getting current user: {ex.Message}");
                 return null;
             }
+        }
+
+        private async Task HandleUnauthorizedAsync()
+        {
+            await _accessTokenService.RemoveAccessTokenAsync();
+            await _accessTokenService.RemoveRefreshTokenAsync();
+            await _sessionStorage.RemoveItemAsync("UserInfo");
+            _navigationManager.NavigateTo("/login", forceLoad: true);
         }
 
         #endregion

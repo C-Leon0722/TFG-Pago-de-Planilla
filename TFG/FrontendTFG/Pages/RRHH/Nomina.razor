@@ -25,7 +25,7 @@
                 </select>
             </div>
             <div class="col-md-5 d-flex gap-2 justify-content-md-end">
-                <button class="btn btn-outline-secondary" @onclick="RefreshAllAsync" disabled="_isLoading">Refrescar</button>
+                <button class="btn btn-outline-secondary" @onclick="RefreshAllAsync" disabled="@_isLoading">Refrescar</button>
                 <button class="btn btn-primary" @onclick="ExecutePayrollAsync" disabled="@(!_canExecute || _isExecuting)">
                     @if (_isExecuting)
                     {
@@ -129,16 +129,41 @@ else
             _periods.Clear();
             _allRuns.Clear();
 
+            var periods = await ApiService.GetApiDataAsync<List<PayrollPeriodDTO>>("api/payroll-periods/mine");
             var calendars = await ApiService.GetApiDataAsync<List<PayrollCalendarDTO>>("api/payroll-calendars/");
-            var periods = await ApiService.GetApiDataAsync<List<PayrollPeriodDTO>>("api/payroll-periods/");
             var runs = await ApiService.GetApiDataAsync<List<PayrollRunDTO>>("api/payroll-runs/");
 
             if (calendars.IsSuccess && calendars.Data is not null) _calendars.AddRange(calendars.Data);
-            if (periods.IsSuccess && periods.Data is not null) _periods.AddRange(periods.Data.OrderByDescending(x => x.StartDate));
+            if (periods.IsSuccess && periods.Data is not null)
+            {
+                var today = DateOnly.FromDateTime(DateTime.Today);
+                _periods.AddRange(periods.Data
+                    .OrderBy(p => Math.Abs((p.StartDate.DayNumber - today.DayNumber)))
+                    .ThenByDescending(p => p.StartDate));
+            }
             if (runs.IsSuccess && runs.Data is not null) _allRuns.AddRange(runs.Data.OrderByDescending(x => x.CreatedAt));
 
-            if (!calendars.IsSuccess || !periods.IsSuccess || !runs.IsSuccess)
-                ToastService.Warning("Algunos datos de nómina no se pudieron cargar.");
+            if (!_periods.Any() && _calendars.Any())
+            {
+                foreach (var calendar in _calendars)
+                {
+                    var periodsByCalendar = await ApiService.GetApiDataAsync<List<PayrollPeriodDTO>>($"api/payroll-periods/calendar/{calendar.Uuid}");
+                    if (periodsByCalendar.IsSuccess && periodsByCalendar.Data is not null)
+                    {
+                        _periods.AddRange(periodsByCalendar.Data);
+                    }
+                }
+
+                var distinctPeriods = _periods
+                    .GroupBy(x => x.Uuid)
+                    .Select(g => g.First())
+                    .OrderBy(x => Math.Abs((x.StartDate.DayNumber - DateOnly.FromDateTime(DateTime.Today).DayNumber)))
+                    .ThenByDescending(x => x.StartDate)
+                    .ToList();
+
+                _periods.Clear();
+                _periods.AddRange(distinctPeriods);
+            }
 
             if (Guid.TryParse(_selectedPeriodUuidString, out var selected) && _periods.Any(p => p.Uuid == selected))
             {

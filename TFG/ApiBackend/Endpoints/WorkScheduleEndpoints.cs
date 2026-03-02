@@ -27,14 +27,28 @@ namespace ApiBackend.Endpoints
 
             group.MapPost("/", async (UpsertWorkScheduleDTO dto, WorkScheduleUseCase app) =>
             {
-                var result = await app.Create(dto);
-                return Results.Created($"/api/work-schedules/{result.Uuid}", result);
+                try
+                {
+                    var result = await app.Create(dto);
+                    return Results.Created($"/api/work-schedules/{result.Uuid}", result);
+                }
+                catch (ArgumentException ex)
+                {
+                    return Results.BadRequest(ex.Message);
+                }
             });
 
             group.MapPut("/{uuid:guid}", async (Guid uuid, UpsertWorkScheduleDTO dto, WorkScheduleUseCase app) =>
             {
-                var success = await app.Update(uuid, dto);
-                return success ? Results.Ok() : Results.NotFound();
+                try
+                {
+                    var success = await app.Update(uuid, dto);
+                    return success ? Results.Ok() : Results.NotFound();
+                }
+                catch (ArgumentException ex)
+                {
+                    return Results.BadRequest(ex.Message);
+                }
             });
 
             group.MapDelete("/{uuid:guid}", async (Guid uuid, ClaimsPrincipal principal, WorkScheduleUseCase app) =>

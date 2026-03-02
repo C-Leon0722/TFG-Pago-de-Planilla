@@ -15,3 +15,8 @@ public class UpdateAccountStatusDTO
 {
     public string Status { get; set; } = string.Empty;
 }
+
+public class UpdateAccountPasswordDTO
+{
+    public string NewPassword { get; set; } = string.Empty;
+}

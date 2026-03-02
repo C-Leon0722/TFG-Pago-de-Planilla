@@ -1,6 +1,8 @@
 ﻿using Aplicacion.DTOs.Employee.Overtime;
 using Aplicacion.UseCases;
+using Infrastructura.Contexto;
 using Infrastructura.Extensions;
+using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 
 namespace ApiBackend.Endpoints
@@ -11,42 +13,60 @@ namespace ApiBackend.Endpoints
         {
             var group = routes
                 .MapGroup("/api/overtime")
-                .WithTags("Overtime");
+                .WithTags("Overtime")
+                .RequireAuthorization();
 
-            group.MapPost("/", async ( RequestOvertimeDTO dto, ClaimsPrincipal principal, OvertimeUseCase app) =>
+            group.MapPost("/", async (RequestOvertimeDTO dto, ClaimsPrincipal principal, TFGContext db, OvertimeUseCase app) =>
             {
-                var employeeUuid = principal.GetEmployeeUuid();
+                var employeeUuid = await ResolveEmployeeUuidAsync(principal, db);
+                if (!employeeUuid.HasValue)
+                    return Results.BadRequest("error, intentalo mas tarde");
 
-                var success = await app.RequestOvertime( employeeUuid, dto.WorkDate, dto.HoursRequested, dto.RateType);
-
+                var success = await app.RequestOvertime(employeeUuid.Value, dto.WorkDate, dto.HoursRequested, dto.RateType);
                 return success ? Results.Ok() : Results.BadRequest("Solicitud de horas extra inválida");
             });
 
-            group.MapGet("/mine", async (ClaimsPrincipal principal, OvertimeUseCase app) =>
+            group.MapGet("/mine", async (ClaimsPrincipal principal, TFGContext db, OvertimeUseCase app) =>
             {
-                var employeeUuid = principal.GetEmployeeUuid();
+                var employeeUuid = await ResolveEmployeeUuidAsync(principal, db);
+                if (!employeeUuid.HasValue)
+                    return Results.BadRequest("error, intentalo mas tarde");
 
-                return Results.Ok(await app.GetMine(employeeUuid));
+                return Results.Ok(await app.GetMine(employeeUuid.Value));
             });
 
-            group.MapGet("/company/{uuid:required:guid}", async (Guid uuid,OvertimeUseCase app) =>
+            group.MapGet("/company/{uuid:required:guid}", async (Guid uuid, OvertimeUseCase app) =>
             {
                 return Results.Ok(await app.GetByCompany(uuid));
             });
 
-            group.MapPatch("/{uuid:guid}/approve/{hours:required:decimal}", async (Guid uuid, decimal hours, OvertimeUseCase app ) =>
+            group.MapPatch("/{uuid:guid}/approve/{hours:required:decimal}", async (Guid uuid, decimal hours, OvertimeUseCase app) =>
             {
                 var success = await app.Approve(uuid, hours);
-
                 return success ? Results.Ok() : Results.NotFound();
             });
 
             group.MapPatch("/{uuid:guid}/reject", async (Guid uuid, OvertimeUseCase app) =>
             {
                 var success = await app.Reject(uuid);
-
                 return success ? Results.Ok() : Results.NotFound();
             });
+        }
+
+        private static async Task<Guid?> ResolveEmployeeUuidAsync(ClaimsPrincipal principal, TFGContext db)
+        {
+            var employeeClaim = principal.FindFirst("EmployeeUuid")?.Value;
+            if (Guid.TryParse(employeeClaim, out var employeeUuid) && employeeUuid != Guid.Empty)
+                return employeeUuid;
+
+            var accountClaim = principal.FindFirst("AccountUuid")?.Value;
+            if (!Guid.TryParse(accountClaim, out var accountUuid) || accountUuid == Guid.Empty)
+                return null;
+
+            return await db.Accounts
+                .Where(a => a.Uuid == accountUuid && a.DeletedAt == null)
+                .Select(a => (Guid?)a.EmployeeUuid)
+                .FirstOrDefaultAsync();
         }
     }
 }

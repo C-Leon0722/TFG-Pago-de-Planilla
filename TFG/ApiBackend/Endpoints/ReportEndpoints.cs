@@ -18,23 +18,50 @@ public static class ReportEndpoints
         group.MapGet("/attendance", async (
             DateOnly fromDate,
             DateOnly toDate,
+            Guid? departmentUuid,
+            Guid? employeeUuid,
             ClaimsPrincipal principal,
             TFGContext db,
             ReportUseCase reportUseCase) =>
         {
-            var employeeUuid = principal.GetEmployeeUuid();
-            var companyUuid = await db.Employees
-                .Where(e => e.Uuid == employeeUuid)
-                .Select(e => e.CompanyUuid)
-                .FirstOrDefaultAsync();
+            if (!CanAccessReports(principal))
+                return Results.Forbid();
 
-            if (companyUuid == Guid.Empty)
+            var employee = await db.Employees
+                .AsNoTracking()
+                .FirstOrDefaultAsync(e => e.Uuid == principal.GetEmployeeUuid());
+
+            if (employee is null)
                 return Results.BadRequest("No se pudo determinar la compañía.");
 
-            var data = await reportUseCase.GetAttendanceReportAsync(companyUuid, fromDate, toDate);
+            var data = await reportUseCase.GetAttendanceReportAsync(employee.CompanyUuid, fromDate, toDate, departmentUuid, employeeUuid);
             return Results.Ok(data);
         })
         .WithName("GetAttendanceReport");
+
+        group.MapGet("/attendance-late", async (
+            DateOnly fromDate,
+            DateOnly toDate,
+            Guid? departmentUuid,
+            Guid? employeeUuid,
+            ClaimsPrincipal principal,
+            TFGContext db,
+            ReportUseCase reportUseCase) =>
+        {
+            if (!CanAccessReports(principal))
+                return Results.Forbid();
+
+            var employee = await db.Employees
+                .AsNoTracking()
+                .FirstOrDefaultAsync(e => e.Uuid == principal.GetEmployeeUuid());
+
+            if (employee is null)
+                return Results.BadRequest("No se pudo determinar la compañía.");
+
+            var data = await reportUseCase.GetLateEntriesByEmployeeReportAsync(employee.CompanyUuid, fromDate, toDate, departmentUuid, employeeUuid);
+            return Results.Ok(data);
+        })
+        .WithName("GetLateAttendanceReport");
 
         group.MapGet("/leave-requests", async (
             DateOnly fromDate,
@@ -44,6 +71,9 @@ public static class ReportEndpoints
             TFGContext db,
             ReportUseCase reportUseCase) =>
         {
+            if (!CanAccessReports(principal))
+                return Results.Forbid();
+
             var employeeUuid = principal.GetEmployeeUuid();
             var companyUuid = await db.Employees
                 .Where(e => e.Uuid == employeeUuid)
@@ -63,6 +93,9 @@ public static class ReportEndpoints
             TFGContext db,
             ReportUseCase reportUseCase) =>
         {
+            if (!CanAccessReports(principal))
+                return Results.Forbid();
+
             var employeeUuid = principal.GetEmployeeUuid();
             var companyUuid = await db.Employees
                 .Where(e => e.Uuid == employeeUuid)
@@ -76,5 +109,30 @@ public static class ReportEndpoints
             return Results.Ok(data);
         })
         .WithName("GetPayrollReport");
+
+        group.MapGet("/payroll-payslips", async (
+            ClaimsPrincipal principal,
+            TFGContext db,
+            ReportUseCase reportUseCase) =>
+        {
+            if (!CanAccessReports(principal))
+                return Results.Forbid();
+
+            var employeeUuid = principal.GetEmployeeUuid();
+            var companyUuid = await db.Employees
+                .Where(e => e.Uuid == employeeUuid)
+                .Select(e => e.CompanyUuid)
+                .FirstOrDefaultAsync();
+
+            if (companyUuid == Guid.Empty)
+                return Results.BadRequest("No se pudo determinar la compañía.");
+
+            var data = await reportUseCase.GetPayrollPayslipReportAsync(companyUuid);
+            return Results.Ok(data);
+        })
+        .WithName("GetPayrollPayslipReport");
     }
+
+    private static bool CanAccessReports(ClaimsPrincipal principal)
+        => principal.IsInRole("Admin") || principal.IsInRole("RRHH") || principal.IsInRole("Director");
 }

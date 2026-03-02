@@ -9,8 +9,8 @@
 
 <div class="card mb-3">
     <div class="card-body">
-        <button class="btn btn-success" @onclick="OpenCreateModal">
-            ? Agregar Nuevo Empleado
+        <button class="btn btn-success" @onclick="OpenCreateModalAsync">
+            + Agregar Nuevo Empleado
         </button>
     </div>
 </div>
@@ -44,11 +44,14 @@ else
                             <td>@employee.FullName</td>
                             <td>@(employee.DepartmentUuid.HasValue && employee.DepartmentUuid != Guid.Empty ? GetDepartmentName(employee.DepartmentUuid.Value) : "N/A")</td>
                             <td>
-                                <span class="badge @(employee.Status == "Activo" ? "bg-success" : "bg-danger")">
-                                    @(employee.Status ?? "Activo")
+                                <span class="badge @(employee.Status == "ACTIVE" ? "bg-success" : "bg-danger")">
+                                    @(employee.Status ?? "ACTIVE")
                                 </span>
                             </td>
                             <td>
+                                <button class="btn btn-sm btn-outline-primary me-1" @onclick="@(() => OpenEditModalAsync(employee))">
+                                    Editar
+                                </button>
                                 <button class="btn btn-sm btn-outline-danger" @onclick="@(() => DeleteEmployeeAsync(employee))">
                                     Eliminar
                                 </button>
@@ -68,27 +71,27 @@ else
         <div class="modal-dialog modal-dialog-centered modal-lg">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title">Agregar Nuevo Empleado</h5>
+                    <h5 class="modal-title">@(_isEditMode ? "Editar Empleado" : "Agregar Nuevo Empleado")</h5>
                     <button type="button" class="btn-close" @onclick="CloseCreateModal"></button>
                 </div>
                 <div class="modal-body">
                     <div class="row g-3">
                         <div class="col-12 col-md-6">
                             <label class="form-label">Nombre</label>
-                            <input type="text" class="form-control" @bind="_firstName" placeholder="Nombre" />
+                            <input type="text" class="form-control @(IsInvalid("FirstName") ? "is-invalid" : "")" @bind="_firstName" placeholder="Nombre" />
                         </div>
                         <div class="col-12 col-md-6">
                             <label class="form-label">Apellido</label>
-                            <input type="text" class="form-control" @bind="_lastName" placeholder="Apellido" />
+                            <input type="text" class="form-control @(IsInvalid("LastName") ? "is-invalid" : "")" @bind="_lastName" placeholder="Apellido" />
                         </div>
 
                         <div class="col-12 col-md-6">
                             <label class="form-label">Cédula</label>
-                            <input type="text" class="form-control" @bind="_identification" placeholder="Cédula" />
+                            <input type="text" class="form-control @(IsInvalid("NationalId") ? "is-invalid" : "")" @bind="_identification" placeholder="Cédula" />
                         </div>
                         <div class="col-12 col-md-6">
                             <label class="form-label">Email</label>
-                            <input type="email" class="form-control" @bind="_email" placeholder="Email" />
+                            <input type="email" class="form-control @(IsInvalid("Email") ? "is-invalid" : "")" @bind="_email" placeholder="Email" />
                         </div>
 
                         <div class="col-12 col-md-6">
@@ -96,8 +99,16 @@ else
                             <input type="tel" class="form-control" @bind="_phoneNumber" placeholder="Teléfono" />
                         </div>
                         <div class="col-12 col-md-6">
+                            <label class="form-label">Fecha de nacimiento</label>
+                            <input type="date" class="form-control @(IsInvalid("DateOfBirth") ? "is-invalid" : "")" @bind="_dateOfBirth" />
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">Dirección</label>
+                            <input type="text" class="form-control" @bind="_address" placeholder="Dirección" />
+                        </div>
+                        <div class="col-12 col-md-6">
                             <label class="form-label">Departamento</label>
-                            <select class="form-select" @bind="_departmentUuid">
+                            <select class="form-select @(IsInvalid("Department") ? "is-invalid" : "")" @bind="_departmentUuid">
                                 <option value="">Seleccionar departamento</option>
                                 @foreach (var dept in _departments)
                                 {
@@ -106,9 +117,20 @@ else
                             </select>
                         </div>
 
-                        <div class="col-12">
+                        <div class="col-12 col-md-6">
+                            <label class="form-label">Puesto</label>
+                            <select class="form-select" @bind="_jobPositionUuid">
+                                <option value="">Seleccionar puesto</option>
+                                @foreach (var job in _jobPositions)
+                                {
+                                    <option value="@job.Uuid">@job.Name</option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="col-12 col-md-6">
                             <label class="form-label">Rol</label>
-                            <select class="form-select" @bind="_roleUuid">
+                            <select class="form-select @(IsInvalid("Role") ? "is-invalid" : "")" @bind="_roleUuid">
                                 <option value="">Seleccionar rol</option>
                                 @foreach (var role in _roles)
                                 {
@@ -116,16 +138,77 @@ else
                                 }
                             </select>
                         </div>
+
+                        @if (!_isEditMode)
+                        {
+                            <div class="col-12 col-md-6">
+                                <label class="form-label">Contraseña inicial</label>
+                                <input type="password" class="form-control @(IsInvalid("Password") ? "is-invalid" : "")" @bind="_password" placeholder="Mínimo 8 caracteres" />
+                            </div>
+                        }
+
+                        <div class="col-12"><hr /></div>
+                        <div class="col-12"><h6 class="mb-0">Información de contrato</h6></div>
+
+                        @if (!_isEditMode)
+                        {
+                            <div class="col-12 col-md-6">
+                                <label class="form-label">Fecha ingreso</label>
+                                <input type="date" class="form-control @(IsInvalid("HireDate") ? "is-invalid" : "")" @bind="_hireDate" />
+                            </div>
+
+                            <div class="col-12 col-md-6">
+                                <label class="form-label">Inicio contrato</label>
+                                <input type="date" class="form-control @(IsInvalid("ContractStart") ? "is-invalid" : "")" @bind="_contractStartDate" />
+                            </div>
+                        }
+
+                        <div class="col-12 col-md-6">
+                            <label class="form-label">Tipo de salario</label>
+                            <select class="form-select" @bind="_salaryType">
+                                <option value="MONTHLY">Mensual</option>
+                            </select>
+                        </div>
+
+                        <div class="col-12 col-md-6">
+                            <label class="form-label">Frecuencia de pago</label>
+                            <select class="form-select" @bind="_payFrequency">
+                                <option value="BIWEEKLY">Quincenal</option>
+                            </select>
+                        </div>
+
+                        <div class="col-12 col-md-6">
+                            <label class="form-label">Moneda</label>
+                            <select class="form-select" @bind="_currency">
+                                <option value="CRC">CRC (&#8353;)</option>
+                            </select>
+                        </div>
+
+                        <div class="col-12 col-md-6">
+                            <label class="form-label">Salario base</label>
+                            <input type="number" min="0" step="0.01" class="form-control @(IsInvalid("BaseSalary") ? "is-invalid" : "")" @bind="_baseSalary" />
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label">Horario de trabajo</label>
+                            <select class="form-select @(IsInvalid("WorkSchedule") ? "is-invalid" : "")" @bind="_workScheduleUuid">
+                                <option value="">Seleccionar horario</option>
+                                @foreach (var ws in _workSchedules)
+                                {
+                                    <option value="@ws.Uuid">@ws.Name (@(ws.DayStart?.ToString() ?? "--") - @(ws.DayEnd?.ToString() ?? "--"))</option>
+                                }
+                            </select>
+                        </div>
                     </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" @onclick="CloseCreateModal">Cancelar</button>
-                    <button type="button" class="btn btn-primary" @onclick="CreateNewEmployeeAsync" disabled="@_isCreating">
+                    <button type="button" class="btn btn-primary" @onclick="SaveEmployeeAsync" disabled="@_isCreating">
                         @if (_isCreating)
                         {
                             <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
                         }
-                        Crear
+                        @(_isEditMode ? "Guardar cambios" : "Crear")
                     </button>
                 </div>
             </div>
@@ -137,10 +220,14 @@ else
     private bool _isLoading;
     private bool _showCreateModal;
     private bool _isCreating;
+    private bool _isEditMode;
+    private Guid? _editingEmployeeUuid;
 
     private readonly List<EmployeeSummaryDTO> _employees = new();
     private readonly List<DepartmentDTO> _departments = new();
+    private readonly List<JobPositionDTO> _jobPositions = new();
     private readonly List<RoleDTO> _roles = new();
+    private readonly List<WorkScheduleItemDTO> _workSchedules = new();
 
     // Campos del formulario
     private string _firstName = string.Empty;
@@ -149,23 +236,80 @@ else
     private string _email = string.Empty;
     private string _phoneNumber = string.Empty;
     private string _departmentUuid = string.Empty;
+    private string _jobPositionUuid = string.Empty;
     private string _roleUuid = string.Empty;
+    private string _password = string.Empty;
+    private DateTime _dateOfBirth = DateTime.Today.AddYears(-18);
+    private string _address = string.Empty;
+    private DateTime _hireDate = DateTime.Today;
+    private DateTime _contractStartDate = DateTime.Today;
+    private decimal _baseSalary;
+    private string _salaryType = "MONTHLY";
+    private string _payFrequency = "BIWEEKLY";
+    private string _currency = "CRC";
+    private string _workScheduleUuid = string.Empty;
+    private readonly HashSet<string> _invalidFields = new();
 
     protected override async Task OnInitializedAsync()
     {
         await LoadAllAsync();
     }
 
-    private void OpenCreateModal()
+    private async Task OpenCreateModalAsync()
     {
+        _isEditMode = false;
+        _editingEmployeeUuid = null;
         _showCreateModal = true;
         ResetForm();
-        LoadDropdowns();
+        await LoadDropdowns();
+    }
+
+    private async Task OpenEditModalAsync(EmployeeSummaryDTO employee)
+    {
+        _isEditMode = true;
+        _editingEmployeeUuid = employee.Uuid;
+        _showCreateModal = true;
+
+        await LoadDropdowns();
+
+        var detailResult = await ApiService.GetApiDataAsync<EmployeeAdminDetailDTO>($"api/employee-admin/{employee.Uuid}");
+        if (!detailResult.IsSuccess || detailResult.Data is null)
+        {
+            ToastService.Error(detailResult.ErrorMessage ?? "No se pudo cargar el empleado para edición.");
+            _showCreateModal = false;
+            return;
+        }
+
+        var detail = detailResult.Data;
+        _firstName = detail.FirstName;
+        _lastName = detail.LastName;
+        _identification = detail.NationalId;
+        _email = detail.Email;
+        _phoneNumber = detail.Phone ?? string.Empty;
+        _departmentUuid = detail.DepartmentUuid?.ToString() ?? string.Empty;
+        _jobPositionUuid = detail.JobPositionUuid?.ToString() ?? string.Empty;
+        _roleUuid = detail.RoleUuid?.ToString() ?? string.Empty;
+        _password = string.Empty;
+        _dateOfBirth = detail.DateOfBirth.ToDateTime(TimeOnly.MinValue);
+        _address = detail.Address ?? string.Empty;
+        _hireDate = detail.HireDate.ToDateTime(TimeOnly.MinValue);
+
+        if (detail.Contract is not null)
+        {
+            _contractStartDate = detail.Contract.StartDate.ToDateTime(TimeOnly.MinValue);
+            _baseSalary = detail.Contract.BaseSalary;
+            _salaryType = detail.Contract.SalaryType;
+            _payFrequency = detail.Contract.PayFrequency;
+            _currency = detail.Contract.Currency;
+            _workScheduleUuid = detail.Contract.WorkScheduleUuid.ToString();
+        }
     }
 
     private void CloseCreateModal()
     {
         _showCreateModal = false;
+        _isEditMode = false;
+        _editingEmployeeUuid = null;
         ResetForm();
     }
 
@@ -177,7 +321,19 @@ else
         _email = string.Empty;
         _phoneNumber = string.Empty;
         _departmentUuid = string.Empty;
+        _jobPositionUuid = string.Empty;
         _roleUuid = string.Empty;
+        _password = string.Empty;
+        _dateOfBirth = DateTime.Today.AddYears(-18);
+        _address = string.Empty;
+        _hireDate = DateTime.Today;
+        _contractStartDate = DateTime.Today;
+        _baseSalary = 0;
+        _salaryType = "MONTHLY";
+        _payFrequency = "BIWEEKLY";
+        _currency = "CRC";
+        _workScheduleUuid = string.Empty;
+        _invalidFields.Clear();
     }
 
     private async Task LoadAllAsync()
@@ -202,16 +358,28 @@ else
         if (deptResult.IsSuccess && deptResult.Data is not null)
             _departments.AddRange(deptResult.Data);
 
+        // Cargar puestos
+        var jobResult = await ApiService.GetApiDataAsync<List<JobPositionDTO>>("api/JobPosition/");
+        _jobPositions.Clear();
+        if (jobResult.IsSuccess && jobResult.Data is not null)
+            _jobPositions.AddRange(jobResult.Data);
+
         // Cargar roles
-        var roleResult = await ApiService.GetApiDataAsync<List<RoleDTO>>("api/roles/");
+        var roleResult = await ApiService.GetApiDataAsync<List<RoleDTO>>("api/Role/");
         _roles.Clear();
         if (roleResult.IsSuccess && roleResult.Data is not null)
             _roles.AddRange(roleResult.Data);
+
+        // Cargar horarios
+        var workScheduleResult = await ApiService.GetApiDataAsync<List<WorkScheduleItemDTO>>("api/work-schedules/");
+        _workSchedules.Clear();
+        if (workScheduleResult.IsSuccess && workScheduleResult.Data is not null)
+            _workSchedules.AddRange(workScheduleResult.Data);
     }
 
     private async Task LoadEmployeesAsync()
     {
-        var result = await ApiService.GetApiDataAsync<List<EmployeeSummaryDTO>>("api/employees/");
+        var result = await ApiService.GetApiDataAsync<List<EmployeeSummaryDTO>>("api/employee-admin/active-summary");
         _employees.Clear();
         if (result.IsSuccess && result.Data is not null)
             _employees.AddRange(result.Data);
@@ -222,45 +390,45 @@ else
         return _departments.FirstOrDefault(d => d.Uuid == departmentUuid)?.Name ?? "N/A";
     }
 
+    private async Task SaveEmployeeAsync()
+    {
+        if (_isEditMode)
+            await UpdateEmployeeAsync();
+        else
+            await CreateNewEmployeeAsync();
+    }
+
     private async Task CreateNewEmployeeAsync()
     {
-        // Validaciones
-        if (string.IsNullOrWhiteSpace(_firstName))
-        {
-            ToastService.Warning("El nombre es obligatorio");
+        if (!ValidateCommonEmployeeForm(requirePassword: true, validateEmploymentDates: true, out var hireDate, out var contractStartDate))
             return;
-        }
-        if (string.IsNullOrWhiteSpace(_identification))
-        {
-            ToastService.Warning("La cédula es obligatoria");
-            return;
-        }
-        if (string.IsNullOrWhiteSpace(_email))
-        {
-            ToastService.Warning("El email es obligatorio");
-            return;
-        }
-        if (string.IsNullOrEmpty(_departmentUuid))
-        {
-            ToastService.Warning("Selecciona un departamento");
-            return;
-        }
 
         _isCreating = true;
         try
         {
             var payload = new
             {
-                FirstName = _firstName,
-                LastName = _lastName,
-                Identification = _identification,
-                Email = _email,
-                PhoneNumber = _phoneNumber,
-                DepartmentUuid = string.IsNullOrEmpty(_departmentUuid) ? Guid.Empty : Guid.Parse(_departmentUuid),
-                RoleUuid = string.IsNullOrEmpty(_roleUuid) ? (Guid?)null : Guid.Parse(_roleUuid)
+                FirstName = _firstName.Trim(),
+                LastName = _lastName.Trim(),
+                NationalId = _identification.Trim(),
+                Email = _email.Trim(),
+                Phone = string.IsNullOrWhiteSpace(_phoneNumber) ? null : _phoneNumber.Trim(),
+                DateOfBirth = DateOnly.FromDateTime(_dateOfBirth),
+                Address = string.IsNullOrWhiteSpace(_address) ? null : _address.Trim(),
+                DepartmentUuid = string.IsNullOrEmpty(_departmentUuid) ? (Guid?)null : Guid.Parse(_departmentUuid),
+                JobPositionUuid = string.IsNullOrEmpty(_jobPositionUuid) ? (Guid?)null : Guid.Parse(_jobPositionUuid),
+                RoleUuid = string.IsNullOrEmpty(_roleUuid) ? (Guid?)null : Guid.Parse(_roleUuid),
+                Password = _password,
+                HireDate = hireDate,
+                ContractStartDate = contractStartDate,
+                BaseSalary = _baseSalary,
+                SalaryType = _salaryType,
+                PayFrequency = _payFrequency,
+                Currency = _currency,
+                WorkScheduleUuid = string.IsNullOrEmpty(_workScheduleUuid) ? (Guid?)null : Guid.Parse(_workScheduleUuid)
             };
 
-            var result = await ApiService.PostApiDataAsync<EmployeeSummaryDTO>("api/employees/", payload);
+            var result = await ApiService.PostApiDataAsync<EmployeeSummaryDTO>("api/employee-admin/", payload);
             if (result.IsSuccess && result.Data is not null)
             {
                 _employees.Add(result.Data);
@@ -269,7 +437,7 @@ else
                 await LoadEmployeesAsync();
             }
             else
-                ToastService.Error(result.ErrorMessage ?? "Error al crear empleado");
+                ToastService.Error(result.ErrorMessage ?? "error, intentalo mas tarde");
         }
         finally
         {
@@ -277,11 +445,210 @@ else
         }
     }
 
+    private async Task UpdateEmployeeAsync()
+    {
+        if (!_editingEmployeeUuid.HasValue)
+            return;
+
+        if (!ValidateCommonEmployeeForm(requirePassword: false, validateEmploymentDates: false, out var hireDate, out var contractStartDate))
+            return;
+
+        _isCreating = true;
+        try
+        {
+            var payload = new
+            {
+                FirstName = _firstName.Trim(),
+                LastName = _lastName.Trim(),
+                NationalId = _identification.Trim(),
+                Email = _email.Trim(),
+                Phone = string.IsNullOrWhiteSpace(_phoneNumber) ? null : _phoneNumber.Trim(),
+                DateOfBirth = DateOnly.FromDateTime(_dateOfBirth),
+                Address = string.IsNullOrWhiteSpace(_address) ? null : _address.Trim(),
+                DepartmentUuid = string.IsNullOrEmpty(_departmentUuid) ? (Guid?)null : Guid.Parse(_departmentUuid),
+                JobPositionUuid = string.IsNullOrEmpty(_jobPositionUuid) ? (Guid?)null : Guid.Parse(_jobPositionUuid),
+                RoleUuid = string.IsNullOrEmpty(_roleUuid) ? (Guid?)null : Guid.Parse(_roleUuid),
+                HireDate = hireDate,
+                ContractStartDate = contractStartDate,
+                BaseSalary = _baseSalary,
+                SalaryType = _salaryType,
+                PayFrequency = _payFrequency,
+                Currency = _currency,
+                WorkScheduleUuid = string.IsNullOrEmpty(_workScheduleUuid) ? (Guid?)null : Guid.Parse(_workScheduleUuid)
+            };
+
+            var result = await ApiService.PutApiDataAsync<object>($"api/employee-admin/{_editingEmployeeUuid.Value}", payload);
+            if (result.IsSuccess)
+            {
+                ToastService.Success("Empleado actualizado exitosamente");
+                CloseCreateModal();
+                await LoadEmployeesAsync();
+            }
+            else
+            {
+                ToastService.Error(result.ErrorMessage ?? "Error al actualizar empleado");
+            }
+        }
+        finally
+        {
+            _isCreating = false;
+        }
+    }
+
+    private bool ValidateCommonEmployeeForm(bool requirePassword, bool validateEmploymentDates, out DateOnly hireDate, out DateOnly contractStartDate)
+    {
+        hireDate = default;
+        contractStartDate = default;
+        _invalidFields.Clear();
+
+        _firstName = _firstName.Trim();
+        _lastName = _lastName.Trim();
+        _identification = _identification.Trim();
+        _email = _email.Trim();
+        _phoneNumber = _phoneNumber.Trim();
+        _address = _address.Trim();
+
+        if (string.IsNullOrWhiteSpace(_firstName) || !IsLettersOnly(_firstName))
+        {
+            _invalidFields.Add("FirstName");
+            ToastService.Warning("El nombre es obligatorio y solo debe contener letras");
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(_lastName) || !IsLettersOnly(_lastName))
+        {
+            _invalidFields.Add("LastName");
+            ToastService.Warning("El apellido es obligatorio y solo debe contener letras");
+            return false;
+        }
+
+        if (DateOnly.FromDateTime(_dateOfBirth) > DateOnly.FromDateTime(DateTime.Today.AddYears(-18)))
+        {
+            _invalidFields.Add("DateOfBirth");
+            ToastService.Warning("El empleado debe ser mayor de 18 años");
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(_identification))
+        {
+            _invalidFields.Add("NationalId");
+            ToastService.Warning("La cédula es obligatoria");
+            return false;
+        }
+
+        if (!System.Text.RegularExpressions.Regex.IsMatch(_identification, "^[0-9]{9,12}$"))
+        {
+            _invalidFields.Add("NationalId");
+            ToastService.Warning("La cédula debe tener entre 9 y 12 dígitos numéricos");
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(_email))
+        {
+            _invalidFields.Add("Email");
+            ToastService.Warning("El email es obligatorio");
+            return false;
+        }
+
+        if (!IsValidEmail(_email))
+        {
+            _invalidFields.Add("Email");
+            ToastService.Warning("El formato del correo es inválido");
+            return false;
+        }
+
+        if (string.IsNullOrEmpty(_departmentUuid))
+        {
+            _invalidFields.Add("Department");
+            ToastService.Warning("Selecciona un departamento");
+            return false;
+        }
+
+        if (string.IsNullOrEmpty(_roleUuid))
+        {
+            _invalidFields.Add("Role");
+            ToastService.Warning("Selecciona un rol");
+            return false;
+        }
+
+        if (requirePassword && (string.IsNullOrWhiteSpace(_password) || _password.Trim().Length < 8))
+        {
+            _invalidFields.Add("Password");
+            ToastService.Warning("La contraseña debe tener al menos 8 caracteres");
+            return false;
+        }
+
+        if (_baseSalary < 250000m || _baseSalary > 2500000m)
+        {
+            _invalidFields.Add("BaseSalary");
+            ToastService.Warning("El salario base debe estar entre 250000 y 2500000");
+            return false;
+        }
+
+        if (_baseSalary < 0)
+        {
+            _invalidFields.Add("BaseSalary");
+            ToastService.Warning("No se permiten salarios negativos");
+            return false;
+        }
+
+        if (string.IsNullOrEmpty(_workScheduleUuid))
+        {
+            _invalidFields.Add("WorkSchedule");
+            ToastService.Warning("Selecciona un horario de trabajo");
+            return false;
+        }
+
+        hireDate = DateOnly.FromDateTime(_hireDate);
+        contractStartDate = DateOnly.FromDateTime(_contractStartDate);
+
+        if (!validateEmploymentDates)
+            return true;
+
+        var today = DateOnly.FromDateTime(DateTime.Today);
+
+        if (hireDate < today)
+        {
+            _invalidFields.Add("HireDate");
+            ToastService.Warning("La fecha de ingreso no puede ser anterior a la fecha actual");
+            return false;
+        }
+
+        if (contractStartDate < hireDate)
+        {
+            _invalidFields.Add("ContractStart");
+            ToastService.Warning("La fecha de inicio de contrato no puede ser menor que la fecha de ingreso");
+            return false;
+        }
+
+        return true;
+    }
+
+    private bool IsInvalid(string fieldKey) => _invalidFields.Contains(fieldKey);
+
+    private static bool IsValidEmail(string email)
+    {
+        try
+        {
+            _ = new System.Net.Mail.MailAddress(email);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static bool IsLettersOnly(string value)
+    {
+        return System.Text.RegularExpressions.Regex.IsMatch(value, "^[A-Za-zÁÉÍÓÚáéíóúÑñ ]+$");
+    }
+
     private async Task DeleteEmployeeAsync(EmployeeSummaryDTO employee)
     {
         if (!await ConfirmAsync($"¿Eliminar empleado '{employee.FullName}'?")) return;
         
-        var result = await ApiService.DeleteApiDataAsync($"api/employees/{employee.Uuid}");
+        var result = await ApiService.DeleteApiDataAsync($"api/Employee/{employee.Uuid}");
         if (result.Item1)
         {
             _employees.Remove(employee);
@@ -294,5 +661,40 @@ else
     private async Task<bool> ConfirmAsync(string message)
     {
         return await JSRuntime.InvokeAsync<bool>("confirm", message);
+    }
+
+    private sealed class WorkScheduleItemDTO
+    {
+        public Guid Uuid { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string DayStart { get; set; } = string.Empty;
+        public string DayEnd { get; set; } = string.Empty;
+    }
+
+    private sealed class EmployeeAdminDetailDTO
+    {
+        public Guid Uuid { get; set; }
+        public Guid? DepartmentUuid { get; set; }
+        public Guid? JobPositionUuid { get; set; }
+        public Guid? RoleUuid { get; set; }
+        public DateOnly HireDate { get; set; }
+        public DateOnly DateOfBirth { get; set; }
+        public string? Address { get; set; }
+        public string FirstName { get; set; } = string.Empty;
+        public string LastName { get; set; } = string.Empty;
+        public string NationalId { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public string? Phone { get; set; }
+        public EmployeeContractDetailDTO? Contract { get; set; }
+    }
+
+    private sealed class EmployeeContractDetailDTO
+    {
+        public DateOnly StartDate { get; set; }
+        public decimal BaseSalary { get; set; }
+        public string SalaryType { get; set; } = "MONTHLY";
+        public string PayFrequency { get; set; } = "BIWEEKLY";
+        public string Currency { get; set; } = "CRC";
+        public Guid WorkScheduleUuid { get; set; }
     }
 }

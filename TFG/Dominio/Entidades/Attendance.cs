@@ -20,7 +20,7 @@ public partial class Attendance
 
     public decimal? HoursWorked { get; set; }
 
-    public string Source { get; set; }
+    public string Status { get; set; }
 
     public DateTime CreatedAt { get; set; }
 

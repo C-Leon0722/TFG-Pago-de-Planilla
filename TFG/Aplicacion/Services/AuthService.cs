@@ -34,6 +34,9 @@ namespace Aplicacion.Services
             if (account is null)
                 throw new UnauthorizedAccessException("Credenciales inválidas");
 
+            if (account.AccountCredential is null)
+                throw new UnauthorizedAccessException("Credenciales inválidas");
+
             if (!Encript.VerifyPassword(
                 dto.Password,
                 account.AccountCredential.Salt,
@@ -43,9 +46,33 @@ namespace Aplicacion.Services
             if (account.Status != "ACTIVE")
                 throw new UnauthorizedAccessException("Cuenta inactiva");
 
+            if (account.AccountTokens is null)
+            {
+                var newToken = new Dominio.Entidades.AccountToken
+                {
+                    Uuid = Guid.CreateVersion7(),
+                    AccountUuid = account.Uuid,
+                    RefreshToken = Guid.NewGuid().ToString("N"),
+                    RefreshTokenExpiration = DateTime.UtcNow,
+                    TokenVersion = 1,
+                    CreatedAt = DateTime.UtcNow
+                };
+
+                _db.AccountTokens.Add(newToken);
+                await _db.SaveChangesAsync();
+
+                account = await _db.Accounts
+                    .Include(a => a.PersonUu)
+                    .Include(a => a.AccountTokens)
+                    .Include(a => a.AccountCredential)
+                    .FirstOrDefaultAsync(a => a.Uuid == account.Uuid);
+
+                if (account is null || account.AccountTokens is null)
+                    throw new UnauthorizedAccessException("Credenciales inválidas");
+            }
+
             //crear refresh token
             var refreshToken = _jwt.GenerateRefreshToken();
-
 
             var affected = await _db.AccountTokens
                 .Where(model => model.Uuid == account.AccountTokens.Uuid)
@@ -53,10 +80,14 @@ namespace Aplicacion.Services
                     .SetProperty(m => m.RefreshToken, refreshToken)
                     .SetProperty(m => m.RefreshTokenExpiration, DateTime.UtcNow.AddDays(14))
                     .SetProperty(m => m.TokenVersion, account.AccountTokens.TokenVersion + 1)
+                    .SetProperty(m => m.RevokedAt, (DateTime?)null)
                     .SetProperty(m => m.Ip, dto.IpAddress)
                     .SetProperty(m => m.Device, dto.UserAgent)
                     );
-            _db.SaveChanges();
+            if (affected != 1)
+                throw new UnauthorizedAccessException("Credenciales inválidas");
+
+            await _db.SaveChangesAsync();
 
 
 
@@ -67,6 +98,9 @@ namespace Aplicacion.Services
                 .Include(a => a.AccountCredential)
                 .SingleOrDefaultAsync(a =>
                     a.PersonUu.Email.ToLower() == dto.Email.ToLower().Trim());
+
+            if (account is null || account.RoleUu is null || account.PersonUu is null || account.AccountTokens is null)
+                throw new UnauthorizedAccessException("Credenciales inválidas");
 
             var (accessToken, expires) =
                 _jwt.CreateAccessToken(account!);
@@ -91,6 +125,12 @@ namespace Aplicacion.Services
             var token = await _db.AccountTokens
                 .Include(t => t.AccountUu)
                     .ThenInclude(a => a!.RoleUu)
+                .Include(o => o.AccountUu)
+                    .ThenInclude(s => s!.PersonUu)
+                .Include(d => d.AccountUu)
+                    .ThenInclude(de => de!.CompanyUu)
+                .Include(d => d.AccountUu)
+                    .ThenInclude(de => de!.AccountTokens)
                 .SingleOrDefaultAsync(t =>
                     t.RefreshToken == refreshToken &&
                     t.RefreshTokenExpiration > now &&

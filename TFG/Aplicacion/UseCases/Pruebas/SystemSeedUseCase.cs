@@ -1,44 +1,79 @@
 ﻿using Aplicacion.DTOs;
+using Aplicacion.DTOs.Companies;
+using Aplicacion.DTOs.User;
 using Aplicacion.UseCases;
 using Dominio.Entidades;
 using Dominio.Enums;
+using Infrastructura.Contexto;
+using Microsoft.EntityFrameworkCore;
 
 namespace Aplicacion.Pruebas
 {
     public class SystemSeedUseCase
     {
+        private readonly TFGContext _db;
         private readonly LeaveTypeUseCase _leaveType;
         private readonly EarningTypeUseCase _earningType;
         private readonly DeductionTypeUseCase _deductionType;
         private readonly RoleUseCase _role;
         private readonly WorkScheduleUseCase _workSchedule;
+        private readonly CompanyUseCase _company;
+        private readonly PersonUseCase _person;
+        private readonly EmployeeUseCase _employee;
+        private readonly AccountUseCase _account;
 
-        public SystemSeedUseCase(LeaveTypeUseCase leaveType,EarningTypeUseCase earningType, DeductionTypeUseCase deductionType, RoleUseCase role, WorkScheduleUseCase workSchedule)
+        public SystemSeedUseCase(
+            TFGContext db,
+            LeaveTypeUseCase leaveType,
+            EarningTypeUseCase earningType,
+            DeductionTypeUseCase deductionType,
+            RoleUseCase role,
+            WorkScheduleUseCase workSchedule,
+            CompanyUseCase company,
+            PersonUseCase person,
+            EmployeeUseCase employee,
+            AccountUseCase account)
         {
+            _db = db;
             _leaveType = leaveType;
             _earningType = earningType;
             _deductionType = deductionType;
             _role = role;
             _workSchedule = workSchedule;
+            _company = company;
+            _person = person;
+            _employee = employee;
+            _account = account;
         }
 
         public async Task SeedAll()
         {
+            await SeedRoles();
             await SeedEarningTypes();
             await SeedDeductionTypes();
-            await SeedRoles();
             await SeedWorkSchedules();
             await SeedLeaveTypes();
+            await SeedKaiCompanyAndAdmin();
+        }
+
+        private async Task SeedRoles()
+        {
+            await _role.CreateIfNotExists("Admin", 1);
+            await _role.CreateIfNotExists("RRHH", 2);
+            await _role.CreateIfNotExists("Director", 3);
+            await _role.CreateIfNotExists("Colaborador", 4);
         }
 
         private async Task SeedEarningTypes()
         {
             await _earningType.CreateIfNotExists("BASE", "Salario base");
             await _earningType.CreateIfNotExists("OT", "Horas extra");
+            await _earningType.CreateIfNotExists("BONUS", "Bono manual");
         }
 
         private async Task SeedDeductionTypes()
         {
+            // Empleado (estatutarias)
             await _deductionType.CreateIfNotExists(
                 code: "CCSS_SEM",
                 name: "CCSS – Seguro Enfermedad y Maternidad",
@@ -49,6 +84,31 @@ namespace Aplicacion.Pruebas
                 name: "CCSS – Invalidez, Vejez y Muerte",
                 scope: "EMPLOYEE");
 
+            await _deductionType.CreateIfNotExists(
+                code: "BANCO_POPULAR_EMP",
+                name: "Banco Popular (Empleado)",
+                scope: "EMPLOYEE");
+
+            await _deductionType.CreateIfNotExists(
+                code: "RENTA",
+                name: "Impuesto sobre la Renta",
+                scope: "EMPLOYEE");
+
+            // Patrono (base para reportes/costos legales)
+            await _deductionType.CreateIfNotExists(
+                code: "CCSS_SEM_EMPLOYER",
+                name: "CCSS SEM (Patrono)",
+                scope: "EMPLOYER");
+
+            await _deductionType.CreateIfNotExists(
+                code: "CCSS_IVM_EMPLOYER",
+                name: "CCSS IVM (Patrono)",
+                scope: "EMPLOYER");
+
+            await _deductionType.CreateIfNotExists(
+                code: "BANCO_POPULAR_PATRONO",
+                name: "Banco Popular (Patrono)",
+                scope: "EMPLOYER");
         }
 
         private async Task SeedWorkSchedules()
@@ -78,13 +138,6 @@ namespace Aplicacion.Pruebas
             );
         }
 
-        private async Task SeedRoles()
-        {
-            await _role.CreateIfNotExists("ADMIN", 1);
-            await _role.CreateIfNotExists("HR", 2);
-            await _role.CreateIfNotExists("EMPLOYEE", 3);
-        }
-
         private async Task SeedLeaveTypes()
         {
             await _leaveType.CreateIfNotExists("VAC", "Vacaciones", true, "PAID");
@@ -94,6 +147,124 @@ namespace Aplicacion.Pruebas
             await _leaveType.CreateIfNotExists("PPAG", "Permiso con goce de salario", true, "PAID");
             await _leaveType.CreateIfNotExists("PNPAG", "Permiso sin goce de salario", false, "UNPAID");
             await _leaveType.CreateIfNotExists("SUSP", "Suspensión disciplinaria", false, "UNPAID");
+        }
+
+        private async Task SeedKaiCompanyAndAdmin()
+        {
+            const string kaiLegalId = "KAI-LEGAL-001";
+            const string adminEmail = "admin@kaiconstrucciones.cr";
+            const string adminPassword = "Admin123!";
+
+            var company = await _db.Companies
+                .FirstOrDefaultAsync(c => c.LegalId == kaiLegalId && c.DeletedAt == null);
+
+            if (company is null)
+            {
+                company = await _company.CreateCompany(new UpsertCompanyDTO
+                {
+                    Name = "KAI Construcciones",
+                    LegalId = kaiLegalId,
+                    CountryCode = "CR",
+                    Status = EntitiesStatus.Active
+                });
+            }
+
+            await SeedKaiStandardHolidays(company.Uuid);
+
+            var adminRole = await _db.Roles
+                .AsNoTracking()
+                .FirstAsync(r => r.Name == "Admin" && r.DeletedAt == null);
+
+            var person = await _db.People
+                .FirstOrDefaultAsync(p => p.Email == adminEmail && p.DeletedAt == null);
+
+            if (person is null)
+            {
+                person = await _person.CreatePerson(new UpsertPersonDTO
+                {
+                    NationalId = "111111111",
+                    FirstName = "Admin",
+                    LastName = "KAI",
+                    Email = adminEmail,
+                    Phone = "88880000"
+                });
+            }
+
+            var employee = await _db.Employees
+                .FirstOrDefaultAsync(e => e.CompanyUuid == company.Uuid && e.PersonUuid == person.Uuid && e.DeletedAt == null);
+
+            if (employee is null)
+            {
+                employee = await _employee.CreateEmployee(new Aplicacion.DTOs.Employee.UpsertEmployeeDTO
+                {
+                    CompanyUuid = company.Uuid,
+                    PersonUuid = person.Uuid,
+                    DepartmentUuid = null,
+                    JobPositionUuid = null,
+                    HireDate = DateOnly.FromDateTime(DateTime.UtcNow),
+                    Status = EntitiesStatus.Active
+                });
+            }
+
+            var accountExists = await _db.Accounts
+                .AnyAsync(a => a.CompanyUuid == company.Uuid && a.PersonUuid == person.Uuid && a.DeletedAt == null);
+
+            if (!accountExists)
+            {
+                await _account.CreateAccount(new CreateAccountDTO
+                {
+                    CompanyUuid = company.Uuid,
+                    PersonUuid = person.Uuid,
+                    EmployeeUuid = employee.Uuid,
+                    RoleUuid = adminRole.Uuid,
+                    Password = adminPassword,
+                    Status = EntitiesStatus.Active
+                });
+            }
+        }
+
+        private async Task SeedKaiStandardHolidays(Guid companyUuid)
+        {
+            var year = DateTime.UtcNow.Year;
+
+            var standardHolidays = new List<(int Month, int Day, string Name, bool IsMandatory)>
+            {
+                (1, 1, "Año Nuevo", true),
+                (4, 11, "Día de Juan Santamaría", true),
+                (5, 1, "Día del Trabajador", true),
+                (7, 25, "Anexión de Nicoya", true),
+                (8, 2, "Día de la Virgen de los Ángeles", false),
+                (8, 15, "Día de la Madre", true),
+                (8, 31, "Día de la Persona Negra y la Cultura Afrocostarricense", false),
+                (9, 15, "Día de la Independencia", true),
+                (12, 1, "Día de la Abolición del Ejército", false),
+                (12, 25, "Navidad", true)
+            };
+
+            foreach (var item in standardHolidays)
+            {
+                var date = new DateOnly(year, item.Month, item.Day);
+
+                var exists = await _db.Holidays.AnyAsync(h =>
+                    h.CompanyUuid == companyUuid &&
+                    h.Date == date &&
+                    h.DeletedAt == null);
+
+                if (exists)
+                    continue;
+
+                _db.Holidays.Add(new Holiday
+                {
+                    Uuid = Guid.CreateVersion7(),
+                    CompanyUuid = companyUuid,
+                    Date = date,
+                    Name = item.Name,
+                    IsMandatory = item.IsMandatory,
+                    CreatedAt = DateTime.UtcNow
+                });
+            }
+
+            await _db.SaveChangesAsync();
         }
     }
 }

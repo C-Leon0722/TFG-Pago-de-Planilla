@@ -1,5 +1,8 @@
 @page "/mis-solicitudes"
-@attribute [Authorize(Policy = "IsEmployee")]
+@attribute [Authorize(Roles = $"{RoleConstants.Colaborador},{RoleConstants.Admin}")]
+@using FrontendTFG.DTOs.LeaveRequests
+@using FrontendTFG.Components
+@using Microsoft.AspNetCore.Components.Forms
 @inject ApiService ApiService
 @inject IToastService ToastService
 @inject IJSRuntime JSRuntime
@@ -127,10 +130,17 @@
                     <button type="button" class="btn-close" @onclick="CloseCreateModal"></button>
                 </div>
                 <div class="modal-body">
+                    @if (ShouldShowVacationBalance)
+                    {
+                        <div class="alert alert-light border">
+                            <strong>Vacaciones disponibles:</strong> @_vacationBalanceAvailable.ToString("N2") días
+                        </div>
+                    }
+
                     <div class="row g-3">
                         <div class="col-12 col-md-6">
                             <label class="form-label">Tipo de solicitud</label>
-                            <select class="form-select" @bind="_createModel.LeaveTypeUuid">
+                            <select class="form-select @(IsInvalid("LeaveType") ? "is-invalid" : "")" @bind="_createModel.LeaveTypeUuid">
                                 <option value="@Guid.Empty">Selecciona un tipo</option>
                                 @foreach (var leaveType in _leaveTypes)
                                 {
@@ -140,16 +150,23 @@
                         </div>
                         <div class="col-12 col-md-3">
                             <label class="form-label">Fecha inicio</label>
-                            <InputDate class="form-control" @bind-Value="_createModel.StartDate" />
+                            <InputDate class='@($"form-control {(IsInvalid("StartDate") ? "is-invalid" : string.Empty)}")' @bind-Value="_createModel.StartDate" />
                         </div>
                         <div class="col-12 col-md-3">
                             <label class="form-label">Fecha fin</label>
-                            <InputDate class="form-control" @bind-Value="_createModel.EndDate" />
+                            <InputDate class='@($"form-control {(IsInvalid("EndDate") ? "is-invalid" : string.Empty)}")' @bind-Value="_createModel.EndDate" />
                         </div>
                         <div class="col-12">
                             <label class="form-label">Motivo</label>
-                            <InputTextArea class="form-control" rows="3" @bind-Value="_createModel.Reason" />
+                            <InputTextArea class='@($"form-control {(IsInvalid("Reason") ? "is-invalid" : string.Empty)}")' rows="3" @bind-Value="_createModel.Reason" />
                         </div>
+
+                        @if (ShouldShowIncapacityAttachment)
+                        {
+                            <div class="col-12">
+                                <FileUpload Label="Comprobante de incapacidad" OnFileSelected="HandleIncapacityFileSelected" />
+                            </div>
+                        }
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -211,8 +228,18 @@
     private DateTime? _startDateFilter;
     private DateTime? _endDateFilter;
 
-    private CreateLeaveRequestDTO _createModel = new();
+    private LeaveRequestCreateModel _createModel = new();
     private Guid? _requestToDelete;
+    private decimal _vacationBalanceAvailable;
+    private readonly HashSet<string> _invalidFields = new();
+
+    private bool ShouldShowVacationBalance
+        => _createModel.LeaveTypeUuid != Guid.Empty &&
+           string.Equals(_leaveTypes.FirstOrDefault(x => x.Uuid == _createModel.LeaveTypeUuid)?.Code, "VAC", StringComparison.OrdinalIgnoreCase);
+
+    private bool ShouldShowIncapacityAttachment
+        => _createModel.LeaveTypeUuid != Guid.Empty &&
+           string.Equals(_leaveTypes.FirstOrDefault(x => x.Uuid == _createModel.LeaveTypeUuid)?.Code, "INC", StringComparison.OrdinalIgnoreCase);
 
     private IEnumerable<LeaveRequestListItemDTO> FilteredRequests
     {
@@ -255,9 +282,14 @@
         _isLoading = true;
         try
         {
+            _leaveTypes.Clear();
             var leaveTypesResult = await ApiService.GetApiDataAsync<List<LeaveTypeDTO>>("api/LeaveType/");
             if (leaveTypesResult.IsSuccess && leaveTypesResult.Data is not null)
                 _leaveTypes.AddRange(leaveTypesResult.Data);
+
+            var balanceResult = await ApiService.GetApiDataAsync<VacationBalanceDTO>("api/leave-requests/vacation-balance");
+            if (balanceResult.IsSuccess && balanceResult.Data is not null)
+                _vacationBalanceAvailable = balanceResult.Data.AvailableDays;
 
             var requestsResult = await ApiService.GetApiDataAsync<List<LeaveRequestListItemDTO>>("api/leave-requests/mine");
             _requests.Clear();
@@ -275,62 +307,137 @@
     private void OpenCreateModal()
     {
         _createModel = new();
+        _createModel.Attachments.Clear();
+        _invalidFields.Clear();
         _showCreateModal = true;
     }
 
     private void CloseCreateModal()
     {
+        _invalidFields.Clear();
         _showCreateModal = false;
     }
 
     private async Task CreateRequestAsync()
     {
+        _invalidFields.Clear();
         if (_createModel.LeaveTypeUuid == Guid.Empty)
         {
+            _invalidFields.Add("LeaveType");
             ToastService.Warning("Selecciona un tipo de solicitud");
             return;
         }
 
-        if (_createModel.StartDate == null || _createModel.EndDate == null)
+        if (!_createModel.StartDate.HasValue || !_createModel.EndDate.HasValue)
         {
+            if (!_createModel.StartDate.HasValue) _invalidFields.Add("StartDate");
+            if (!_createModel.EndDate.HasValue) _invalidFields.Add("EndDate");
             ToastService.Warning("Selecciona las fechas");
             return;
         }
 
         if (_createModel.EndDate.Value < _createModel.StartDate.Value)
         {
+            _invalidFields.Add("EndDate");
             ToastService.Warning("La fecha fin no puede ser menor que la fecha inicio");
+            return;
+        }
+
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        if (_createModel.StartDate.Value < today || _createModel.EndDate.Value < today)
+        {
+            _invalidFields.Add("StartDate");
+            _invalidFields.Add("EndDate");
+            ToastService.Warning("No se permiten solicitudes con fechas anteriores a hoy");
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_createModel.Reason))
+        {
+            _invalidFields.Add("Reason");
+            ToastService.Warning("El motivo es obligatorio");
+            return;
+        }
+
+        var selectedType = _leaveTypes.FirstOrDefault(x => x.Uuid == _createModel.LeaveTypeUuid);
+        var requestedDays = (_createModel.EndDate.Value.DayNumber - _createModel.StartDate.Value.DayNumber) + 1;
+
+        if (selectedType is not null && selectedType.Code == "VAC" && requestedDays > _vacationBalanceAvailable)
+        {
+            ToastService.Warning($"No tienes suficientes días de vacaciones. Disponibles: {_vacationBalanceAvailable:N2}");
             return;
         }
 
         _isSaving = true;
         try
         {
-            var payload = new CreateLeaveRequestDTO
+            if (selectedType is not null && selectedType.Code == "INC")
             {
-                LeaveTypeUuid = _createModel.LeaveTypeUuid,
-                StartDate = _createModel.StartDate,
-                EndDate = _createModel.EndDate,
-                Reason = _createModel.Reason
-            };
+                if (_createModel.Attachments.Count == 0)
+                {
+                    ToastService.Warning("Debes adjuntar un comprobante para incapacidad.");
+                    return;
+                }
 
-            var result = await ApiService.PostApiDataAsync<LeaveRequestListItemDTO>("api/leave-requests", payload);
+                var incapacityPayload = new CreateLeaveRequestIncapacityDTO
+                {
+                    LeaveTypeUuid = _createModel.LeaveTypeUuid,
+                    StartDate = _createModel.StartDate.Value,
+                    EndDate = _createModel.EndDate.Value,
+                    Reason = _createModel.Reason,
+                    Attachments = _createModel.Attachments
+                };
 
-            if (result.IsSuccess)
-            {
-                ToastService.Success("Solicitud creada correctamente");
-                CloseCreateModal();
-                await LoadDataAsync();
+                var incapacityResult = await ApiService.PostApiDataAsync<object>("api/leave-requests/incapacity", incapacityPayload);
+                if (!incapacityResult.IsSuccess)
+                {
+                    ToastService.Error(incapacityResult.ErrorMessage ?? "Error al crear solicitud de incapacidad");
+                    return;
+                }
             }
             else
             {
-                ToastService.Error(result.ErrorMessage ?? "Error al crear solicitud");
+                var payload = new CreateLeaveRequestDTO
+                {
+                    LeaveTypeUuid = _createModel.LeaveTypeUuid,
+                    StartDate = _createModel.StartDate.Value,
+                    EndDate = _createModel.EndDate.Value,
+                    Reason = _createModel.Reason
+                };
+
+                var result = await ApiService.PostApiDataAsync<object>("api/leave-requests/vacation", payload);
+                if (!result.IsSuccess)
+                {
+                    ToastService.Error(result.ErrorMessage ?? "Error al crear solicitud");
+                    return;
+                }
             }
+
+            ToastService.Success("Solicitud creada correctamente");
+            CloseCreateModal();
+            await LoadDataAsync();
         }
         finally
         {
             _isSaving = false;
         }
+    }
+
+    private async Task HandleIncapacityFileSelected(IBrowserFile file)
+    {
+        const long maxAllowedSize = 5 * 1024 * 1024;
+
+        await using var stream = file.OpenReadStream(maxAllowedSize);
+        using var ms = new MemoryStream();
+        await stream.CopyToAsync(ms);
+
+        _createModel.Attachments.Clear();
+        _createModel.Attachments.Add(new CreateLeaveAttachmentDTO
+        {
+            FileName = file.Name,
+            ContentType = file.ContentType,
+            ContentBase64 = Convert.ToBase64String(ms.ToArray())
+        });
     }
 
     private void ConfirmDeleteRequest(Guid requestUuid)
@@ -404,11 +511,21 @@
 
     private bool IsPending(string status) => status == "PENDING";
 
-    private class CreateLeaveRequestDTO
+    private class LeaveRequestCreateModel
     {
         public Guid LeaveTypeUuid { get; set; }
-        public DateTime? StartDate { get; set; }
-        public DateTime? EndDate { get; set; }
+        public DateOnly? StartDate { get; set; }
+        public DateOnly? EndDate { get; set; }
         public string Reason { get; set; } = string.Empty;
+        public List<CreateLeaveAttachmentDTO> Attachments { get; set; } = new();
     }
+
+    private class VacationBalanceDTO
+    {
+        public decimal AvailableDays { get; set; }
+        public decimal UsedDays { get; set; }
+        public decimal EarnedDays { get; set; }
+    }
+
+    private bool IsInvalid(string field) => _invalidFields.Contains(field);
 }

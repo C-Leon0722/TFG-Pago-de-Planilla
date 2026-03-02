@@ -1,21 +1,30 @@
 using Aplicacion.DTOs.Validation;
+using Aplicacion.Options;
+using Aplicacion.Services;
 using Dominio.Enums;
 using Infrastructura.Contexto;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Aplicacion.UseCases;
 
 public class ValidationUseCase
 {
     private readonly TFGContext _db;
+    private readonly IPayrollRuntimeSettingsService _runtimeSettingsService;
+    private PayrollCROptions _options;
 
-    public ValidationUseCase(TFGContext db)
+    public ValidationUseCase(TFGContext db, IOptions<PayrollCROptions> options, IPayrollRuntimeSettingsService runtimeSettingsService)
     {
         _db = db;
+        _runtimeSettingsService = runtimeSettingsService;
+        _options = options.Value;
     }
 
     public async Task<ValidatePayrollExecutionResponseDTO> ValidatePayrollExecutionAsync(Guid periodUuid)
     {
+        _options = await _runtimeSettingsService.GetAsync();
+
         var response = new ValidatePayrollExecutionResponseDTO { IsValid = true };
 
         var period = await _db.PayrollPeriods
@@ -29,11 +38,14 @@ public class ValidationUseCase
             return response;
         }
 
-        var cutoffDate = period.EndDate.AddDays(1).ToDateTime(TimeOnly.MinValue);
+        var cutoffDate = period.EndDate
+            .ToDateTime(TimeOnly.MinValue)
+            .AddHours(_options.Cutoffs.PayrollExecutionGraceHoursAfterPeriodEnd);
+
         if (DateTime.UtcNow > cutoffDate)
         {
             response.IsValid = false;
-            response.Errors.Add($"Ha pasado el cutoff. Plazo máximo: {period.EndDate.AddDays(1):dd/MM/yyyy}");
+            response.Errors.Add($"Ha pasado el cutoff. Plazo máximo: {cutoffDate:dd/MM/yyyy HH:mm}");
         }
 
         if (period.Status == "CLOSED")
@@ -60,6 +72,8 @@ public class ValidationUseCase
     public async Task<ValidateLeaveRequestResponseDTO> ValidateLeaveRequestAsync(
         ValidateLeaveRequestRequestDTO request)
     {
+        _options = await _runtimeSettingsService.GetAsync();
+
         var response = new ValidateLeaveRequestResponseDTO { IsValid = true };
 
         if (request.EndDate < request.StartDate)
@@ -69,11 +83,11 @@ public class ValidationUseCase
             return response;
         }
 
-        var cutoffDateTime = DateTime.UtcNow.AddHours(24);
+        var cutoffDateTime = DateTime.UtcNow.AddHours(_options.Cutoffs.LeaveRequestMinimumHoursInAdvance);
         if (request.StartDate.ToDateTime(TimeOnly.MinValue) < cutoffDateTime)
         {
             response.IsValid = false;
-            response.Errors.Add("Debe solicitarse con mínimo 24 horas de anticipación.");
+            response.Errors.Add($"Debe solicitarse con mínimo {_options.Cutoffs.LeaveRequestMinimumHoursInAdvance} horas de anticipación.");
         }
 
         var employee = await _db.Employees

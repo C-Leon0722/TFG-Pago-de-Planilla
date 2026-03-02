@@ -3,10 +3,24 @@
 ## General Guidelines
 - First general instruction
 - Second general instruction
+- Before creating new methods, reuse and consider existing methods (e.g., use `UpdatePassword` if available).
 
 ## Code Style
 - Use specific formatting rules
 - Follow naming conventions
 
 ## Project-Specific Rules
+- Al crear un empleado en este proyecto debe capturarse contraseña de acceso y también la información inicial del contrato laboral.
+- En el frontend este proyecto maneja una sola compañía; no se debe pedir selección de empresa en pantallas.
 - El proyecto FrontendTFG no utiliza cookies para autenticación; el flujo de login debe basarse en JWT/token sin cookie handlers.
+- No se permite modificar la estructura de la base de datos ni crear tablas nuevas ni alterar existentes; solo se permiten agregar datos seed necesarios para funcionamiento y pruebas. Las nuevas reglas deben implementarse solo en código/backend/frontend.
+- Deducciones porcentuales deben implementarse con convención en `DeductionType.Code` (opción A).
+- `WorkSchedule` es crítico para asistencia/puntualidad.
+- Configuración del sistema en `appsettings.json`.
+- Validación de porcentaje <= 100% solo en frontend.
+- Horas extra se calculan automáticamente y solo se incluyen en nómina si están aprobadas antes del corte de 24 horas; aprobaciones posteriores pasan al siguiente período. Cambios de contrato en runtime deben afectar solo nóminas futuras, no históricas.
+- Incluir reporte de entradas tardías por colaborador y reporte de asistencia general dentro de los reportes del sistema.
+- Para planilla, no redondear cálculos intermedios; redondear únicamente a 2 decimales en el monto final.
+- Para fase 6, evitar agregar muchas configuraciones en `PayrollRuntimeSettings`; agregar solo las estrictamente necesarias.
+- Validaciones requeridas por el usuario: nombres/puestos/departamentos solo letras, cédula entre 9 y 12 y numérica, campos numéricos solo números, email con formato válido, fecha de ingreso no anterior a hoy, salario base entre 250000 y 2500000, no guardar campos con espacios, y mensajes de error genéricos 'error, inténtalo más tarde'.
+- En validaciones de formularios se deben resaltar visualmente los campos inválidos con borde rojo para guiar al usuario.

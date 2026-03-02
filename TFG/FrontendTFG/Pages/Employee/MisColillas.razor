@@ -1,5 +1,5 @@
 @page "/mis-colillas"
-@attribute [Authorize(Policy = "IsEmployee")]
+@attribute [Authorize(Roles = $"{RoleConstants.Colaborador},{RoleConstants.Admin}")]
 @inject ApiService ApiService
 @inject IToastService ToastService
 @inject IJSRuntime JSRuntime
@@ -116,7 +116,17 @@
                             @foreach (var item in _selectedDetail.Deductions)
                             {
                                 <div class="d-flex justify-content-between border-bottom py-1">
-                                    <span>@item.TypeName</span>
+                                    <span>
+                                        @item.TypeName
+                                        @if (!string.IsNullOrWhiteSpace(item.TypeCode))
+                                        {
+                                            <small class="text-muted">(@item.TypeCode)</small>
+                                        }
+                                        @if (IsPercentageDeduction(item.TypeCode))
+                                        {
+                                            <span class="badge bg-warning text-dark ms-1">%</span>
+                                        }
+                                    </span>
                                     <span>@item.Amount.ToString("N2")</span>
                                 </div>
                             }
@@ -278,4 +288,7 @@
 
     private static string GetMonthName(int month)
         => new DateTime(2000, month, 1).ToString("MMMM");
+
+    private static bool IsPercentageDeduction(string? code)
+        => !string.IsNullOrWhiteSpace(code) && (code.Contains('%') || code.StartsWith("PCT_", StringComparison.OrdinalIgnoreCase) || code.StartsWith("PERCENT_", StringComparison.OrdinalIgnoreCase));
 }

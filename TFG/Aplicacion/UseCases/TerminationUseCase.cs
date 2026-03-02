@@ -3,7 +3,6 @@ using Dominio.Entidades;
 using Dominio.Enums;
 using Infrastructura.Contexto;
 using Microsoft.EntityFrameworkCore;
-using System.Security.Claims;
 
 namespace Aplicacion.UseCases
 {
@@ -16,12 +15,6 @@ namespace Aplicacion.UseCases
             _db = db;
         }
 
-        /// <summary>
-        /// Metodo para terminar la relación laboral de un empleado
-        /// </summary>
-        /// <param name="dto"></param>
-        /// <returns></returns>
-        /// <exception cref="InvalidOperationException"></exception>
         public async Task<Termination> TerminateEmployee(CreateTerminationDTO dto)
         {
             var employee = await _db.Employees
@@ -45,17 +38,7 @@ namespace Aplicacion.UseCases
             if (contract is null)
                 throw new InvalidOperationException("El empleado no tiene contrato activo");
 
-            var dailySalary = await GetAverageDailySalary(employee.Uuid);
-
-            var unusedVacation = CalculateUnusedVacation(employee.HireDate, dto.TerminationDate, dailySalary);
-
-            var noticePaid = dto.PayNotice
-                ? CalculatePreaviso(employee.HireDate, dto.TerminationDate, dailySalary)
-                : 0;
-
-            var severancePaid = dto.IsWithEmployerLiability
-                ? CalculateCesantia(employee.HireDate, dto.TerminationDate, dailySalary)
-                : 0;
+            var calculation = await CalculateTermination(dto);
 
             var termination = new Termination
             {
@@ -63,14 +46,13 @@ namespace Aplicacion.UseCases
                 EmployeeUuid = employee.Uuid,
                 TerminationDate = dto.TerminationDate,
                 Reason = dto.Reason,
-                NoticePaid = noticePaid,
-                UnusedVacationPaid = unusedVacation,
-                SeverancePaid = severancePaid,
+                NoticePaid = calculation.NoticePaid,
+                UnusedVacationPaid = calculation.UnusedVacationPaid,
+                SeverancePaid = calculation.SeverancePaid,
                 CreatedAt = DateTime.UtcNow
             };
 
             _db.Terminations.Add(termination);
-
 
             employee.Status = EntitiesStatus.Inactive;
             employee.UpdatedAt = DateTime.UtcNow;
@@ -95,11 +77,56 @@ namespace Aplicacion.UseCases
             return termination;
         }
 
-        /// <summary>
-        /// Metodo para obtener la terminación de un empleado por su UUID
-        /// </summary>
-        /// <param name="employeeUuid"></param>
-        /// <returns></returns>
+        public async Task<TerminationCalculationDTO> CalculateTermination(CreateTerminationDTO dto)
+        {
+            var employee = await _db.Employees
+                .AsNoTracking()
+                .Include(e => e.EmploymentContracts)
+                .FirstOrDefaultAsync(e =>
+                    e.Uuid == dto.EmployeeUuid &&
+                    e.Status == EntitiesStatus.Active &&
+                    e.DeletedAt == null);
+
+            if (employee is null)
+                throw new InvalidOperationException("Empleado no válido");
+
+            if (dto.TerminationDate < employee.HireDate)
+                throw new InvalidOperationException("La fecha de liquidación no puede ser menor a la fecha de contratación.");
+
+            var contract = employee.EmploymentContracts
+                .Where(c => c.Status == EntitiesStatus.Active)
+                .OrderByDescending(c => c.StartDate)
+                .FirstOrDefault();
+
+            if (contract is null)
+                throw new InvalidOperationException("El empleado no tiene contrato activo");
+
+            var dailySalary = await GetAverageDailySalary(employee.Uuid, dto.TerminationDate);
+
+            var unusedVacation = CalculateUnusedVacation(employee.HireDate, dto.TerminationDate, dailySalary);
+            var noticePaid = dto.PayNotice
+                ? CalculatePreaviso(employee.HireDate, dto.TerminationDate, dailySalary)
+                : 0;
+
+            var severancePaid = dto.IsWithEmployerLiability
+                ? CalculateCesantia(employee.HireDate, dto.TerminationDate, dailySalary)
+                : 0;
+
+            var proportionalBonus = await CalculateProportionalBonus(employee.Uuid, dto.TerminationDate);
+
+            return new TerminationCalculationDTO
+            {
+                EmployeeUuid = employee.Uuid,
+                TerminationDate = dto.TerminationDate,
+                Reason = dto.Reason,
+                NoticePaid = noticePaid,
+                UnusedVacationPaid = unusedVacation,
+                SeverancePaid = severancePaid,
+                ProportionalBonusPaid = proportionalBonus,
+                TotalSettlement = noticePaid + unusedVacation + severancePaid + proportionalBonus
+            };
+        }
+
         public async Task<Termination?> GetByEmployee(Guid employeeUuid)
         {
             return await _db.Terminations
@@ -109,7 +136,7 @@ namespace Aplicacion.UseCases
 
         public async Task<List<TerminationListItemDTO>> GetByCompany(Guid companyUuid)
         {
-            return await _db.Terminations
+            var items = await _db.Terminations
                 .AsNoTracking()
                 .Include(t => t.EmployeeUu)
                     .ThenInclude(e => e.PersonUu)
@@ -128,9 +155,33 @@ namespace Aplicacion.UseCases
                     CreatedAt = t.CreatedAt
                 })
                 .ToListAsync();
+
+            foreach (var item in items)
+            {
+                item.ProportionalBonusPaid = await CalculateProportionalBonus(item.EmployeeUuid, item.TerminationDate);
+                item.TotalSettlement = item.NoticePaid + item.UnusedVacationPaid + item.SeverancePaid + item.ProportionalBonusPaid;
+            }
+
+            return items;
+        }
+
+        public async Task<decimal> CalculateProportionalBonus(Guid employeeUuid, DateOnly terminationDate)
+        {
+            var periodStart = GetAguinaldoPeriodStart(terminationDate);
+
+            var totalBase = await _db.Payslips
+                .AsNoTracking()
+                .Where(p => p.EmployeeUuid == employeeUuid)
+                .Where(p => p.CreatedAt >= periodStart.ToDateTime(TimeOnly.MinValue) && p.CreatedAt <= terminationDate.ToDateTime(TimeOnly.MaxValue))
+                .SumAsync(p => (decimal?)p.GrossEarnings) ?? 0m;
+
+            return Math.Round(totalBase / 12m, 2, MidpointRounding.AwayFromZero);
         }
 
         #region Helpers
+
+        private static DateOnly GetAguinaldoPeriodStart(DateOnly date)
+            => date.Month == 12 ? new DateOnly(date.Year, 12, 1) : new DateOnly(date.Year - 1, 12, 1);
 
         private static (int years, int months) GetServiceTime(DateOnly start, DateOnly end)
         {
@@ -149,7 +200,6 @@ namespace Aplicacion.UseCases
             return (years, months);
         }
 
-
         private decimal CalculatePreaviso(DateOnly start, DateOnly end, decimal dailySalary)
         {
             var (years, months) = GetServiceTime(start, end);
@@ -166,7 +216,7 @@ namespace Aplicacion.UseCases
             return dailySalary * 30;
         }
 
-        private decimal CalculateCesantia( DateOnly start, DateOnly end, decimal dailySalary)
+        private decimal CalculateCesantia(DateOnly start, DateOnly end, decimal dailySalary)
         {
             var (years, months) = GetServiceTime(start, end);
 
@@ -212,23 +262,24 @@ namespace Aplicacion.UseCases
             return totalDays * dailySalary;
         }
 
-
         private decimal CalculateUnusedVacation(DateOnly start, DateOnly end, decimal dailySalary)
         {
-            var totalMonths =
-                (end.Year - start.Year) * 12 +
-                (end.Month - start.Month);
+            var totalDaysWorked = end.DayNumber - start.DayNumber;
+            var totalMonths = (end.Year - start.Year) * 12 + (end.Month - start.Month);
 
-            var vacationDays = totalMonths * 1.25m;
+            decimal vacationDays = totalDaysWorked < 350
+                ? totalMonths * 1.0m
+                : totalMonths * 1.25m;
+
             return vacationDays * dailySalary;
         }
 
-        private async Task<decimal> GetAverageDailySalary(Guid employeeUuid)
+        private async Task<decimal> GetAverageDailySalary(Guid employeeUuid, DateOnly referenceDate)
         {
-            var lastSixMonths = DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(-6));
+            var lastSixMonths = referenceDate.AddMonths(-6);
 
             var salaries = await _db.Payslips
-                .Where(p => p.EmployeeUuid == employeeUuid && p.CreatedAt >= lastSixMonths.ToDateTime(TimeOnly.MinValue))
+                .Where(p => p.EmployeeUuid == employeeUuid && p.CreatedAt >= lastSixMonths.ToDateTime(TimeOnly.MinValue) && p.CreatedAt <= referenceDate.ToDateTime(TimeOnly.MaxValue))
                 .Select(p => p.GrossEarnings)
                 .ToListAsync();
 
@@ -245,6 +296,5 @@ namespace Aplicacion.UseCases
         }
 
         #endregion
-
     }
 }

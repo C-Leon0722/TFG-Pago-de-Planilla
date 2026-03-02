@@ -72,7 +72,7 @@
                             </td>
                             <td>@account.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td>
                             <td>@(account.UpdatedAt?.ToString("dd/MM/yyyy HH:mm") ?? "-")</td>
-                            <td>
+                            <td class="d-flex flex-wrap gap-2">
                                 @if (account.Status == "ACTIVE")
                                 {
                                     <button class="btn btn-sm btn-outline-danger" @onclick="@(() => DeactivateAsync(account))">Desactivar</button>
@@ -80,6 +80,11 @@
                                 else
                                 {
                                     <button class="btn btn-sm btn-outline-success" @onclick="@(() => ActivateAsync(account))">Activar</button>
+                                }
+
+                                @if (RolesHelper.IsAdmin())
+                                {
+                                    <button class="btn btn-sm btn-outline-warning" @onclick="@(() => SelectAccountForPassword(account))">Cambiar contraseña</button>
                                 }
                             </td>
                         </tr>
@@ -89,6 +94,32 @@
         </table>
     </div>
 </div>
+
+@if (_passwordTarget is not null && RolesHelper.IsAdmin())
+{
+    <div class="card mb-3 border-warning">
+        <div class="card-header">Cambio de contraseña</div>
+        <div class="card-body">
+            <div class="mb-2"><strong>Cuenta:</strong> @_passwordTarget.PersonName</div>
+
+            <div class="row g-2">
+                <div class="col-md-6">
+                    <label class="form-label">Nueva contraseña</label>
+                    <InputText class="form-control" type="password" @bind-Value="_newPassword" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Confirmar contraseña</label>
+                    <InputText class="form-control" type="password" @bind-Value="_confirmPassword" />
+                </div>
+            </div>
+
+            <div class="mt-3 d-flex gap-2">
+                <button class="btn btn-warning" @onclick="UpdatePasswordAsync" disabled="@_isLoading">Guardar contraseña</button>
+                <button class="btn btn-outline-secondary" @onclick="CancelPasswordChange" disabled="@_isLoading">Cancelar</button>
+            </div>
+        </div>
+    </div>
+}
 
 <div class="card">
     <div class="card-header">Roles del sistema</div>
@@ -129,6 +160,10 @@
 
     private readonly List<AccountSecurityDTO> _accounts = new();
     private readonly List<RoleDTO> _roles = new();
+
+    private AccountSecurityDTO? _passwordTarget;
+    private string _newPassword = string.Empty;
+    private string _confirmPassword = string.Empty;
 
     private IEnumerable<AccountSecurityDTO> FilteredAccounts
     {
@@ -227,6 +262,68 @@
 
             ToastService.Success("Cuenta activada correctamente.");
             await LoadAccountsAsync();
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void SelectAccountForPassword(AccountSecurityDTO account)
+    {
+        _passwordTarget = account;
+        _newPassword = string.Empty;
+        _confirmPassword = string.Empty;
+    }
+
+    private void CancelPasswordChange()
+    {
+        _passwordTarget = null;
+        _newPassword = string.Empty;
+        _confirmPassword = string.Empty;
+    }
+
+    private async Task UpdatePasswordAsync()
+    {
+        if (_passwordTarget is null)
+            return;
+
+        if (string.IsNullOrWhiteSpace(_newPassword))
+        {
+            ToastService.Warning("La nueva contraseña es requerida.");
+            return;
+        }
+
+        if (_newPassword.Length < 8)
+        {
+            ToastService.Warning("La contraseña debe tener al menos 8 caracteres.");
+            return;
+        }
+
+        if (_newPassword != _confirmPassword)
+        {
+            ToastService.Warning("La confirmación de contraseña no coincide.");
+            return;
+        }
+
+        if (!await ConfirmAsync($"¿Cambiar contraseña de {_passwordTarget.PersonName}? Esto cerrará sus sesiones activas."))
+            return;
+
+        _isLoading = true;
+        try
+        {
+            var result = await ApiService.PutApiDataAsync<object>(
+                $"api/security/accounts/{_passwordTarget.Uuid}/password",
+                new UpdateAccountPasswordDTO { NewPassword = _newPassword });
+
+            if (!result.IsSuccess)
+            {
+                ToastService.Error(result.ErrorMessage ?? "Error al cambiar la contraseña.");
+                return;
+            }
+
+            ToastService.Success("Contraseña actualizada correctamente.");
+            CancelPasswordChange();
         }
         finally
         {

@@ -1,9 +1,11 @@
 ﻿using Aplicacion.DTOs.Employee.LeaveRequested;
 using Aplicacion.UseCases;
 using Dominio.Entidades;
+using Infrastructura.Contexto;
 using Infrastructura.Extensions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 
 namespace ApiBackend.Endpoints;
@@ -59,21 +61,69 @@ public static class LeaveRequestEndpoints
         })
         .WithName("GetMyLeaveRequests");
 
-        // Ver solicitudes pendientes para director
-        group.MapGet("/pending", async (ClaimsPrincipal principal, LeaveRequestUseCase app) =>
+        group.MapGet("/vacation-balance", async (ClaimsPrincipal principal, LeaveRequestUseCase app) =>
         {
             var employeeUuid = principal.GetEmployeeUuid();
-            var data = await app.GetPendingForDirector(employeeUuid);
-            return Results.Ok(data);
+            var balance = await app.GetVacationBalance(employeeUuid);
+            return Results.Ok(balance);
+        })
+        .WithName("GetMyVacationBalance");
+
+        // Ver solicitudes pendientes para director
+        group.MapGet("/pending", async (ClaimsPrincipal principal, TFGContext db, LeaveRequestUseCase app) =>
+        {
+            var employeeUuid = principal.GetEmployeeUuid();
+
+            if (principal.IsInRole("Director"))
+            {
+                var data = await app.GetPendingForDirector(employeeUuid);
+                return Results.Ok(data);
+            }
+
+            if (principal.IsInRole("Admin") || principal.IsInRole("RRHH"))
+            {
+                var companyUuid = await db.Employees
+                    .Where(e => e.Uuid == employeeUuid)
+                    .Select(e => e.CompanyUuid)
+                    .FirstOrDefaultAsync();
+
+                if (companyUuid == Guid.Empty)
+                    return Results.BadRequest("No se pudo determinar la compañía.");
+
+                var data = await app.GetPendingByCompany(companyUuid);
+                return Results.Ok(data);
+            }
+
+            return Results.Forbid();
         })
         .WithName("GetPendingLeaveRequestsForDirector");
 
         // Ver historial de solicitudes para director
-        group.MapGet("/history", async (ClaimsPrincipal principal, LeaveRequestUseCase app) =>
+        group.MapGet("/history", async (ClaimsPrincipal principal, TFGContext db, LeaveRequestUseCase app) =>
         {
             var employeeUuid = principal.GetEmployeeUuid();
-            var data = await app.GetHistoryForDirector(employeeUuid);
-            return Results.Ok(data);
+
+            if (principal.IsInRole("Director"))
+            {
+                var data = await app.GetHistoryForDirector(employeeUuid);
+                return Results.Ok(data);
+            }
+
+            if (principal.IsInRole("Admin") || principal.IsInRole("RRHH"))
+            {
+                var companyUuid = await db.Employees
+                    .Where(e => e.Uuid == employeeUuid)
+                    .Select(e => e.CompanyUuid)
+                    .FirstOrDefaultAsync();
+
+                if (companyUuid == Guid.Empty)
+                    return Results.BadRequest("No se pudo determinar la compañía.");
+
+                var data = await app.GetHistoryByCompany(companyUuid);
+                return Results.Ok(data);
+            }
+
+            return Results.Forbid();
         })
         .WithName("GetLeaveRequestsHistoryForDirector");
 

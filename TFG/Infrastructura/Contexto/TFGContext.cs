@@ -180,7 +180,7 @@ public partial class TFGContext : DbContext
             entity.Property(e => e.Uuid).ValueGeneratedNever();
             entity.Property(e => e.DeletedBy).HasMaxLength(100);
             entity.Property(e => e.HoursWorked).HasColumnType("decimal(6, 2)");
-            entity.Property(e => e.Source).HasMaxLength(30);
+            entity.Property(e => e.Status).HasMaxLength(30);
 
             entity.HasOne(d => d.EmployeeUu).WithMany(p => p.Attendances)
                 .HasForeignKey(d => d.EmployeeUuid)
@@ -669,6 +669,10 @@ public partial class TFGContext : DbContext
                 .IsRequired()
                 .HasMaxLength(30);
             entity.Property(e => e.Phone).HasMaxLength(50);
+
+            entity.Property(e => e.DateOfBirth).IsRequired(false);
+
+            entity.Property(e => e.Address).HasMaxLength(350);
         });
 
         modelBuilder.Entity<Role>(entity =>
@@ -720,6 +724,12 @@ public partial class TFGContext : DbContext
             entity.Property(e => e.Name)
                 .IsRequired()
                 .HasMaxLength(80);
+            entity.Property(e => e.DayStart)
+                .IsRequired();
+            entity.Property(e => e.DayEnd)
+                .IsRequired();
+
+            entity.Property(e => e.DaysOfWeek).IsRequired(false);
             entity.Property(e => e.Notes).HasMaxLength(400);
             entity.Property(e => e.WeeklyHours).HasColumnType("decimal(5, 2)");
         });

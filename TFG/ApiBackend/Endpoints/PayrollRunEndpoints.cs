@@ -16,10 +16,23 @@ namespace ApiBackend.Endpoints
             group.MapGet("/", async (TFGContext db) =>
                 Results.Ok(await db.PayrollRuns.AsNoTracking().OrderByDescending(x => x.CreatedAt).ToListAsync()));
 
-            group.MapPost("/execute/{periodUuid:guid}", async (Guid periodUuid, [FromServices] PayrollUseCase app) =>
-                await app.ExecutePayroll(periodUuid)
+            group.MapPost("/execute/{periodUuid:guid}", async (Guid periodUuid, TFGContext db, [FromServices] PayrollUseCase app) =>
+            {
+                var today = DateOnly.FromDateTime(DateTime.Today);
+                var period = await db.PayrollPeriods
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(p => p.Uuid == periodUuid && p.DeletedAt == null);
+
+                if (period is null)
+                    return Results.NotFound();
+
+                if (today < period.StartDate || today > period.EndDate)
+                    return Results.BadRequest("Solo se permite ejecutar la planilla del período actual.");
+
+                return await app.ExecutePayroll(periodUuid)
                     ? Results.Ok()
-                    : Results.BadRequest("No se pudo ejecutar la planilla"));
+                    : Results.BadRequest("No se pudo ejecutar la planilla");
+            });
 
             group.MapGet("/period/{periodUuid:guid}", async (Guid periodUuid, TFGContext db) =>
                 Results.Ok(await db.PayrollRuns

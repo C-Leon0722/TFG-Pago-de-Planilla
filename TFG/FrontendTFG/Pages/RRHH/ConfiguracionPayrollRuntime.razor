@@ -1,0 +1,180 @@
+@page "/configuracion-payroll-runtime"
+@attribute [Authorize(Roles = $"{RoleConstants.Admin}")]
+@inject ApiService ApiService
+@inject IToastService ToastService
+
+<PageTitle>Configuración Payroll Runtime</PageTitle>
+
+<h1>Configuración Payroll Runtime</h1>
+
+@if (_isLoading)
+{
+    <div class="spinner-border" role="status"></div>
+}
+else
+{
+    <div class="card mb-3">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span>Parámetros de nómina</span>
+            <div class="d-flex gap-2">
+                <button class="btn btn-outline-secondary" @onclick="LoadAsync">Recargar</button>
+                <button class="btn btn-primary" @onclick="SaveAsync">Guardar cambios</button>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-12"><h6>Redondeos</h6></div>
+                <div class="col-md-4">
+                    <label class="form-label">Decimales dinero</label>
+                    <InputNumber class="form-control" @bind-Value="_settings.Rounding.MoneyDecimals" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Decimales tasas</label>
+                    <InputNumber class="form-control" @bind-Value="_settings.Rounding.RateDecimals" />
+                </div>
+
+                <div class="col-12 mt-3"><h6>Deducciones colaborador</h6></div>
+                <div class="col-md-4">
+                    <label class="form-label">CCSS SEM</label>
+                    <InputNumber class="form-control" @bind-Value="_settings.SocialSecurity.EmployeeDeductionsRates.CcssSem" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">CCSS IVM</label>
+                    <InputNumber class="form-control" @bind-Value="_settings.SocialSecurity.EmployeeDeductionsRates.CcssIvm" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Banco Popular</label>
+                    <InputNumber class="form-control" @bind-Value="_settings.SocialSecurity.EmployeeDeductionsRates.BancoPopularEmployee" />
+                </div>
+
+                <div class="col-12 mt-3"><h6>Horas extra y cortes</h6></div>
+                <div class="col-md-4">
+                    <label class="form-label">Multiplicador horas extra</label>
+                    <InputNumber class="form-control" @bind-Value="_settings.WorktimeRules.Overtime.Multiplier" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Máx horas/día con extra</label>
+                    <InputNumber class="form-control" @bind-Value="_settings.WorktimeRules.Overtime.MaxTotalHoursPerDayIncludingOvertime" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Corte aprobación extras (horas)</label>
+                    <InputNumber class="form-control" @bind-Value="_settings.Cutoffs.OvertimeApprovalHoursBeforePayDate" />
+                </div>
+
+                <div class="col-12 mt-3"><h6>Reglas feriado trabajado</h6></div>
+                <div class="col-md-6">
+                    <label class="form-label">Multiplicador base</label>
+                    <InputNumber class="form-control" @bind-Value="_settings.HolidayRules.MandatoryPaidHolidayWorked.BaseMultiplier" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Adicional horas extra</label>
+                    <InputNumber class="form-control" @bind-Value="_settings.HolidayRules.MandatoryPaidHolidayWorked.OvertimeMultiplierAdditional" />
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private bool _isLoading;
+    private PayrollRuntimeSettingsModel _settings = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            var result = await ApiService.GetApiDataAsync<PayrollRuntimeSettingsModel>("api/settings/payroll-runtime/");
+            if (!result.IsSuccess || result.Data is null)
+            {
+                ToastService.Error(result.ErrorMessage ?? "No se pudo cargar la configuración.");
+                return;
+            }
+
+            _settings = result.Data;
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            var result = await ApiService.PutApiDataAsync<object>("api/settings/payroll-runtime/", _settings);
+            if (!result.IsSuccess)
+            {
+                ToastService.Error(result.ErrorMessage ?? "No se pudo guardar la configuración.");
+                return;
+            }
+
+            ToastService.Success("Configuración actualizada correctamente.");
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    public class PayrollRuntimeSettingsModel
+    {
+        public RoundingModel Rounding { get; set; } = new();
+        public SocialSecurityModel SocialSecurity { get; set; } = new();
+        public WorktimeRulesModel WorktimeRules { get; set; } = new();
+        public HolidayRulesModel HolidayRules { get; set; } = new();
+        public CutoffsModel Cutoffs { get; set; } = new();
+    }
+
+    public class RoundingModel
+    {
+        public int MoneyDecimals { get; set; }
+        public int RateDecimals { get; set; }
+    }
+
+    public class SocialSecurityModel
+    {
+        public EmployeeRatesModel EmployeeDeductionsRates { get; set; } = new();
+    }
+
+    public class EmployeeRatesModel
+    {
+        public decimal CcssSem { get; set; }
+        public decimal CcssIvm { get; set; }
+        public decimal BancoPopularEmployee { get; set; }
+    }
+
+    public class WorktimeRulesModel
+    {
+        public OvertimeModel Overtime { get; set; } = new();
+    }
+
+    public class OvertimeModel
+    {
+        public decimal Multiplier { get; set; }
+        public int MaxTotalHoursPerDayIncludingOvertime { get; set; }
+    }
+
+    public class HolidayRulesModel
+    {
+        public MandatoryHolidayModel MandatoryPaidHolidayWorked { get; set; } = new();
+    }
+
+    public class MandatoryHolidayModel
+    {
+        public decimal BaseMultiplier { get; set; }
+        public decimal OvertimeMultiplierAdditional { get; set; }
+    }
+
+    public class CutoffsModel
+    {
+        public int OvertimeApprovalHoursBeforePayDate { get; set; }
+    }
+}

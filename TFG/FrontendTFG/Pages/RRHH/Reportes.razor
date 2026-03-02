@@ -1,5 +1,6 @@
 @page "/reportes"
 @attribute [Authorize(Roles = $"{RoleConstants.RRHH},{RoleConstants.Admin}")]
+@using FrontendTFG.Components.Reports
 @using FrontendTFG.DTOs.Reports
 @inject ApiService ApiService
 @inject IToastService ToastService
@@ -11,9 +12,9 @@
 <div class="card mb-3">
     <div class="card-body">
         <div class="btn-group" role="group">
-            <button type="button" class="btn @(_activeTab == "asistencia" ? "btn-primary" : "btn-outline-primary")" @onclick="@(() => SwitchTab("asistencia"))">Asistencia</button>
-            <button type="button" class="btn @(_activeTab == "solicitudes" ? "btn-primary" : "btn-outline-primary")" @onclick="@(() => SwitchTab("solicitudes"))">Solicitudes</button>
-            <button type="button" class="btn @(_activeTab == "nomina" ? "btn-primary" : "btn-outline-primary")" @onclick="@(() => SwitchTab("nomina"))">Nómina</button>
+            <button type="button" class="btn @(_activeTab == "asistencia" ? "btn-primary" : "btn-outline-primary")" @onclick='@(() => SwitchTabAsync("asistencia"))'>Asistencia</button>
+            <button type="button" class="btn @(_activeTab == "solicitudes" ? "btn-primary" : "btn-outline-primary")" @onclick='@(() => SwitchTabAsync("solicitudes"))'>Solicitudes</button>
+            <button type="button" class="btn @(_activeTab == "nomina" ? "btn-primary" : "btn-outline-primary")" @onclick='@(() => SwitchTabAsync("nomina"))'>Nómina</button>
         </div>
     </div>
 </div>
@@ -27,13 +28,13 @@ else
     @switch (_activeTab)
     {
         case "asistencia":
-            <AttendanceReportPanel Data="_attendanceData" OnExport="ExportAttendanceAsync" OnRefresh="LoadAttendanceAsync" IsLoading="_isLoading" />
+            <AttendanceReportPanel Data="_attendanceData" LateData="_lateAttendanceData" OnExport="ExportAttendanceAsync" OnRefresh="LoadAttendanceAsync" IsLoading="_isLoading" />
             break;
         case "solicitudes":
             <LeaveRequestReportPanel Data="_leaveRequestData" OnExport="ExportLeaveRequestsAsync" OnRefresh="LoadLeaveRequestsAsync" IsLoading="_isLoading" />
             break;
         case "nomina":
-            <PayrollReportPanel Data="_payrollData" OnExport="ExportPayrollAsync" OnRefresh="LoadPayrollAsync" IsLoading="_isLoading" />
+            <PayrollReportPanel Data="_payrollData" PayslipData="_payrollPayslipData" OnExport="ExportPayrollAsync" OnRefresh="LoadPayrollAsync" IsLoading="_isLoading" />
             break;
     }
 }
@@ -43,27 +44,55 @@ else
     private bool _isLoading;
 
     private readonly List<AttendanceReportItemDTO> _attendanceData = new();
+    private readonly List<LateEntriesByEmployeeReportDTO> _lateAttendanceData = new();
     private readonly List<LeaveRequestReportItemDTO> _leaveRequestData = new();
     private readonly List<PayrollReportItemDTO> _payrollData = new();
+    private readonly List<PayrollPayslipReportItemDTO> _payrollPayslipData = new();
 
-    private DateOnly _fromDate = DateOnly.FromDateTime(DateTime.Now.AddMonths(-1));
+    private DateOnly _fromDate = DateOnly.FromDateTime(DateTime.Now.AddYears(-1));
     private DateOnly _toDate = DateOnly.FromDateTime(DateTime.Now);
+
+    private bool _attendanceLoaded;
+    private bool _leaveLoaded;
+    private bool _payrollLoaded;
 
     protected override async Task OnInitializedAsync()
     {
-        await LoadAllAsync();
+        await LoadActiveTabAsync(forceReload: true);
     }
 
-    private void SwitchTab(string tab)
+    private async Task SwitchTabAsync(string tab)
     {
         _activeTab = tab;
+        await LoadActiveTabAsync();
     }
 
-    private async Task LoadAllAsync()
+    private async Task LoadActiveTabAsync(bool forceReload = false)
     {
-        await LoadAttendanceAsync();
-        await LoadLeaveRequestsAsync();
-        await LoadPayrollAsync();
+        switch (_activeTab)
+        {
+            case "asistencia":
+                if (forceReload || !_attendanceLoaded)
+                {
+                    await LoadAttendanceAsync();
+                    _attendanceLoaded = true;
+                }
+                break;
+            case "solicitudes":
+                if (forceReload || !_leaveLoaded)
+                {
+                    await LoadLeaveRequestsAsync();
+                    _leaveLoaded = true;
+                }
+                break;
+            case "nomina":
+                if (forceReload || !_payrollLoaded)
+                {
+                    await LoadPayrollAsync();
+                    _payrollLoaded = true;
+                }
+                break;
+        }
     }
 
     private async Task LoadAttendanceAsync()
@@ -71,13 +100,27 @@ else
         _isLoading = true;
         try
         {
-            var result = await ApiService.GetApiDataAsync<List<AttendanceReportItemDTO>>(
-                $"api/reports/attendance?fromDate={_fromDate}&toDate={_toDate}");
+            var from = _fromDate.ToString("yyyy-MM-dd");
+            var to = _toDate.ToString("yyyy-MM-dd");
+
+            var generalResult = await ApiService.GetApiDataAsync<List<AttendanceReportItemDTO>>(
+                $"api/reports/attendance?fromDate={from}&toDate={to}");
+
+            var lateResult = await ApiService.GetApiDataAsync<List<LateEntriesByEmployeeReportDTO>>(
+                $"api/reports/attendance-late?fromDate={from}&toDate={to}");
+
             _attendanceData.Clear();
-            if (result.IsSuccess && result.Data is not null)
-                _attendanceData.AddRange(result.Data);
+            _lateAttendanceData.Clear();
+
+            if (generalResult.IsSuccess && generalResult.Data is not null)
+                _attendanceData.AddRange(generalResult.Data);
             else
-                ToastService.Error(result.ErrorMessage ?? "Error al cargar reporte de asistencia.");
+                ToastService.Error(generalResult.ErrorMessage ?? "Error al cargar reporte de asistencia general.");
+
+            if (lateResult.IsSuccess && lateResult.Data is not null)
+                _lateAttendanceData.AddRange(lateResult.Data);
+            else
+                ToastService.Error(lateResult.ErrorMessage ?? "Error al cargar reporte de tardías.");
         }
         finally
         {
@@ -90,8 +133,11 @@ else
         _isLoading = true;
         try
         {
+            var from = _fromDate.ToString("yyyy-MM-dd");
+            var to = _toDate.ToString("yyyy-MM-dd");
+
             var result = await ApiService.GetApiDataAsync<List<LeaveRequestReportItemDTO>>(
-                $"api/reports/leave-requests?fromDate={_fromDate}&toDate={_toDate}");
+                $"api/reports/leave-requests?fromDate={from}&toDate={to}");
             _leaveRequestData.Clear();
             if (result.IsSuccess && result.Data is not null)
                 _leaveRequestData.AddRange(result.Data);
@@ -110,11 +156,20 @@ else
         try
         {
             var result = await ApiService.GetApiDataAsync<List<PayrollReportItemDTO>>("api/reports/payroll");
+            var payslipResult = await ApiService.GetApiDataAsync<List<PayrollPayslipReportItemDTO>>("api/reports/payroll-payslips");
+
             _payrollData.Clear();
+            _payrollPayslipData.Clear();
+
             if (result.IsSuccess && result.Data is not null)
                 _payrollData.AddRange(result.Data);
             else
                 ToastService.Error(result.ErrorMessage ?? "Error al cargar reporte de nómina.");
+
+            if (payslipResult.IsSuccess && payslipResult.Data is not null)
+                _payrollPayslipData.AddRange(payslipResult.Data);
+            else
+                ToastService.Error(payslipResult.ErrorMessage ?? "Error al cargar reporte por colilla.");
         }
         finally
         {
@@ -124,17 +179,20 @@ else
 
     private async Task ExportAttendanceAsync()
     {
-        var csv = GenerateCsv("Asistencia", new[] { "Colaborador", "Departamento", "Fecha", "Entrada", "Salida", "Horas" },
+        var csv = GenerateCsv("AsistenciaGeneral", new[] { "Colaborador", "Departamento", "Fecha", "Horario", "Entrada", "Salida", "Horas", "Estado", "MinTardia" },
             _attendanceData.Select(a => new object[]
             {
                 a.EmployeeName,
                 a.DepartmentName,
                 a.WorkDate.ToString("dd/MM/yyyy"),
+                a.ExpectedStartTime?.ToString("HH:mm") ?? "-",
                 a.CheckIn?.ToLocalTime().ToString("HH:mm") ?? "-",
                 a.CheckOut?.ToLocalTime().ToString("HH:mm") ?? "-",
-                a.HoursWorked?.ToString("N2") ?? "-"
+                a.HoursWorked?.ToString("N2") ?? "-",
+                a.Status,
+                a.MinutesLate
             }));
-        await DownloadCsvAsync("Reporte_Asistencia.csv", csv);
+        await DownloadCsvAsync("Reporte_Asistencia_General.csv", csv);
     }
 
     private async Task ExportLeaveRequestsAsync()
@@ -154,17 +212,33 @@ else
 
     private async Task ExportPayrollAsync()
     {
-        var csv = GenerateCsv("Nómina", new[] { "Período", "Rango", "Empleados", "Ingresos Brutos", "Deducciones", "Ejecutada" },
+        var csv = GenerateCsv("Nómina", new[] { "Período", "Rango", "Empleados", "Ingresos Brutos", "Deducciones", "Neto", "Aportes Patronales", "Costo Patrono", "Ejecutada" },
             _payrollData.Select(p => new object[]
             {
                 p.PeriodNo,
                 $"{p.PeriodStart:dd/MM/yyyy} - {p.PeriodEnd:dd/MM/yyyy}",
                 p.TotalEmployees,
-                p.TotalGrossEarnings.ToString("N2"),
-                p.TotalDeductions.ToString("N2"),
+                Crc(p.TotalGrossEarnings),
+                Crc(p.TotalDeductions),
+                Crc(p.TotalNetPaid),
+                Crc(p.TotalEmployerContributions),
+                Crc(p.TotalEmployerCost),
                 p.ExecutedAt.ToString("dd/MM/yyyy HH:mm")
             }));
         await DownloadCsvAsync("Reporte_Nomina.csv", csv);
+
+        var csvPayslips = GenerateCsv("NominaPayslips", new[] { "Fecha", "Colaborador", "Bruto", "Deducciones", "TotalPagado", "AportesPatronales", "CostoPatrono" },
+            _payrollPayslipData.Select(p => new object[]
+            {
+                p.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy"),
+                p.EmployeeName,
+                Crc(p.GrossEarnings),
+                Crc(p.TotalDeductions),
+                Crc(p.NetPaid),
+                Crc(p.EmployerContributions),
+                Crc(p.EmployerTotalCost)
+            }));
+        await DownloadCsvAsync("Reporte_Nomina_Payslips.csv", csvPayslips);
     }
 
     private string GenerateCsv(string sheetName, string[] headers, IEnumerable<object[]> rows)
@@ -178,10 +252,13 @@ else
         return csv.ToString();
     }
 
+    private static string Crc(decimal amount) => $"? {amount:N2}";
+
     private async Task DownloadCsvAsync(string filename, string content)
     {
         var bytes = System.Text.Encoding.UTF8.GetBytes(content);
-        await JSRuntime.InvokeVoidAsync("downloadFile", bytes, filename, "text/csv");
+        var base64 = Convert.ToBase64String(bytes);
+        await JSRuntime.InvokeVoidAsync("downloadFileFromBytes", filename, "text/csv", base64);
     }
 
     [Inject]

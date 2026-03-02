@@ -17,7 +17,7 @@ public static class AuthEndpoints
 
         #region Login-Logout-Refresh
 
-        group.MapPost("/login", async Task<Results<Ok<LoginResponse>, BadRequest<string>>>(HttpContext http, LoginDTO login, AuthService auth) =>
+        group.MapPost("/login", async Task<Results<Ok<LoginResponse>, UnauthorizedHttpResult, BadRequest<string>>>(HttpContext http, LoginDTO login, AuthService auth) =>
         {
             try
             {
@@ -26,6 +26,10 @@ public static class AuthEndpoints
 
                 var loginResponse = await auth.Login(login);
                 return TypedResults.Ok(loginResponse);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return TypedResults.Unauthorized();
             }
             catch (Exception ex)
             {
@@ -37,19 +41,24 @@ public static class AuthEndpoints
         .Produces<LoginResponse>(StatusCodes.Status200OK)
         .Produces<ProblemDetails>(StatusCodes.Status400BadRequest);
 
-        group.MapPost("/logout", async (ClaimsPrincipal principal, AuthService auth) =>
+        group.MapPost("/logout", async Task<Ok>([FromBody] RefreshRequestDTO? request, ClaimsPrincipal principal, AuthService auth) =>
         {
-            var token = principal.FindFirstValue("RefreshToken");
+            var token = request?.RefreshToken;
 
-            if (!string.IsNullOrEmpty(token))
+            if (string.IsNullOrWhiteSpace(token))
+            {
+                token = principal.FindFirstValue("RefreshToken");
+            }
+
+            if (!string.IsNullOrWhiteSpace(token))
             {
                 await auth.Logout(token);
             }
 
             return TypedResults.Ok();
         })
-        .RequireAuthorization()
         .WithName("Auth_Logout")
+        .RequireRateLimiting("login-ip-5-1m")
         .Produces(StatusCodes.Status400BadRequest)
         .Produces(StatusCodes.Status200OK);
 

@@ -4,7 +4,7 @@
 
 <div class="top-row ps-3 navbar navbar-dark">
     <div class="container-fluid">
-        <a class="navbar-brand" href="dashboard">FrontendTFG</a>
+        <a class="navbar-brand" href="dashboard">Sistema de Pago de Nomina</a>
         <button title="Navigation menu" class="navbar-toggler" @onclick="ToggleNavMenu">
             <span class="navbar-toggler-icon"></span>
         </button>
@@ -45,6 +45,11 @@
                         <Icon Name="@IconNames.Calendar" Width="18" Height="18" Class="me-2" /> Asistencia
                     </NavLink>
                 </div>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="horas-extra" @onclick="HandleNavItemClick">
+                        <Icon Name="@IconNames.Calendar" Width="18" Height="18" Class="me-2" /> Horas Extra
+                    </NavLink>
+                </div>
             </Authorized>
         </AuthorizeView>
 
@@ -71,6 +76,11 @@
         <AuthorizeView Policy="IsHR">
             <Authorized>
                 <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="aprobaciones" @onclick="HandleNavItemClick">
+                        <Icon Name="@IconNames.CheckCircle" Width="18" Height="18" Class="me-2" /> Aprobaciones
+                    </NavLink>
+                </div>
+                <div class="nav-item px-3">
                     <NavLink class="nav-link" href="asistencia" @onclick="HandleNavItemClick">
                         <Icon Name="@IconNames.Calendar" Width="18" Height="18" Class="me-2" /> Mi Asistencia
                     </NavLink>
@@ -87,7 +97,7 @@
                 </div>
                 <div class="nav-item px-3">
                     <NavLink class="nav-link" href="aguinaldo" @onclick="HandleNavItemClick">
-                        <Icon Name="@IconNames.Excel" Width="18" Height="18" Class="me-2" /> Aguinaldo
+                        <Icon Name="@IconNames.Gift" Width="18" Height="18" Class="me-2" /> Aguinaldo
                     </NavLink>
                 </div>
                 <div class="nav-item px-3">
@@ -116,6 +126,21 @@
         <AuthorizeView Policy="IsAdmin">
             <Authorized>
                 <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="mis-solicitudes" @onclick="HandleNavItemClick">
+                        <Icon Name="@IconNames.Docs" Width="18" Height="18" Class="me-2" /> Mis Solicitudes
+                    </NavLink>
+                </div>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="mis-colillas" @onclick="HandleNavItemClick">
+                        <Icon Name="@IconNames.Download" Width="18" Height="18" Class="me-2" /> Mis Colillas
+                    </NavLink>
+                </div>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="aprobaciones" @onclick="HandleNavItemClick">
+                        <Icon Name="@IconNames.CheckCircle" Width="18" Height="18" Class="me-2" /> Aprobaciones
+                    </NavLink>
+                </div>
+                <div class="nav-item px-3">
                     <NavLink class="nav-link" href="asistencia" @onclick="HandleNavItemClick">
                         <Icon Name="@IconNames.Calendar" Width="18" Height="18" Class="me-2" /> Mi Asistencia
                     </NavLink>
@@ -132,7 +157,7 @@
                 </div>
                 <div class="nav-item px-3">
                     <NavLink class="nav-link" href="aguinaldo" @onclick="HandleNavItemClick">
-                        <Icon Name="@IconNames.Excel" Width="18" Height="18" Class="me-2" /> Aguinaldo
+                        <Icon Name="@IconNames.Gift" Width="18" Height="18" Class="me-2" /> Aguinaldo
                     </NavLink>
                 </div>
                 <div class="nav-item px-3">
@@ -155,6 +180,11 @@
                         <Icon Name="@IconNames.Lock" Width="18" Height="18" Class="me-2" /> Seguridad
                     </NavLink>
                 </div>
+                @* <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="configuracion-payroll-runtime" @onclick="HandleNavItemClick">
+                        <Icon Name="@IconNames.Edit" Width="18" Height="18" Class="me-2" /> Config. Payroll Runtime
+                    </NavLink>
+                </div> *@
             </Authorized>
         </AuthorizeView>
 

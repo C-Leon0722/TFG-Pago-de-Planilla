@@ -30,5 +30,6 @@ public class PayslipEarningItemDTO
 public class PayslipDeductionItemDTO
 {
     public string TypeName { get; set; } = string.Empty;
+    public string TypeCode { get; set; } = string.Empty;
     public decimal Amount { get; set; }
 }

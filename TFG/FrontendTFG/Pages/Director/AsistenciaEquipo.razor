@@ -35,9 +35,11 @@
                     <tr>
                         <th>Colaborador</th>
                         <th>Departamento</th>
+                        <th>Horario</th>
                         <th>Entrada</th>
                         <th>Salida</th>
                         <th>Horas</th>
+                        <th>Min tardía</th>
                         <th>Estado</th>
                         <th>Acciones</th>
                     </tr>
@@ -48,9 +50,11 @@
                         <tr>
                             <td>@item.EmployeeName</td>
                             <td>@item.DepartmentName</td>
+                            <td>@(item.ExpectedStartTime?.ToString("HH:mm") ?? "-")</td>
                             <td>@(item.CheckIn?.ToLocalTime().ToString("hh:mm tt") ?? "-")</td>
                             <td>@(item.CheckOut?.ToLocalTime().ToString("hh:mm tt") ?? "-")</td>
                             <td>@(item.HoursWorked.HasValue ? item.HoursWorked.Value.ToString("N2") : "-")</td>
+                            <td>@(item.IsLate ? item.MinutesLate.ToString() : "-")</td>
                             <td><span class="badge @GetStatusBadge(item.Status)">@item.Status</span></td>
                             <td>
                                 <button class="btn btn-sm btn-outline-success me-1"
@@ -149,6 +153,7 @@
     {
         "Completo" => "bg-success",
         "Incompleto" => "bg-warning text-dark",
+        "Tardía" => "bg-danger",
         _ => "bg-secondary"
     };
 }

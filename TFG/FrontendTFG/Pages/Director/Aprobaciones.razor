@@ -1,7 +1,9 @@
 @page "/aprobaciones"
-@attribute [Authorize(Policy = "IsDirector")]
+@attribute [Authorize(Roles = $"{RoleConstants.Director},{RoleConstants.RRHH},{RoleConstants.Admin}")]
+@using FrontendTFG.DTOs.LeaveRequests
 @inject ApiService ApiService
 @inject IToastService ToastService
+@inject IJSRuntime JSRuntime
 
 <PageTitle>Aprobaciones</PageTitle>
 
@@ -73,12 +75,13 @@
                             <td>
                                 @if (_activeTab == "pending")
                                 {
+                                    <button class="btn btn-sm btn-outline-primary me-1" @onclick="() => OpenAttachmentsModalAsync(item)">Adjuntos</button>
                                     <button class="btn btn-sm btn-outline-success me-1" @onclick="() => OpenApproveModal(item)">Aprobar</button>
                                     <button class="btn btn-sm btn-outline-danger" @onclick="() => OpenRejectModal(item)">Rechazar</button>
                                 }
                                 else
                                 {
-                                    <span class="text-muted">-</span>
+                                    <button class="btn btn-sm btn-outline-primary" @onclick="() => OpenAttachmentsModalAsync(item)">Adjuntos</button>
                                 }
                             </td>
                         </tr>
@@ -144,9 +147,45 @@
     </div>
 }
 
+@if (_showAttachmentsModal && _selectedItem is not null)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0, 0, 0, 0.4);">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Adjuntos de incapacidad</h5>
+                    <button type="button" class="btn-close" @onclick="CloseAttachmentsModal"></button>
+                </div>
+                <div class="modal-body">
+                    @if (!_attachments.Any())
+                    {
+                        <div class="text-muted">No hay adjuntos para esta solicitud.</div>
+                    }
+                    else
+                    {
+                        <ul class="list-group">
+                            @foreach (var a in _attachments)
+                            {
+                                <li class="list-group-item d-flex justify-content-between align-items-center">
+                                    <span>@a.FileName</span>
+                                    <button class="btn btn-sm btn-outline-primary" @onclick="() => DownloadAttachmentAsync(a.Uuid)">Descargar</button>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-outline-secondary" @onclick="CloseAttachmentsModal">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
 @code {
     private readonly List<DirectorApprovalItemDTO> _pendingItems = new();
     private readonly List<DirectorApprovalItemDTO> _historyItems = new();
+    private readonly List<LeaveAttachmentDTO> _attachments = new();
 
     private bool _isLoading;
     private bool _isActing;
@@ -157,6 +196,7 @@
 
     private bool _showApproveModal;
     private bool _showRejectModal;
+    private bool _showAttachmentsModal;
     private DirectorApprovalItemDTO? _selectedItem;
     private string _rejectReason = string.Empty;
 
@@ -319,6 +359,39 @@
         {
             _isActing = false;
         }
+    }
+
+    private async Task OpenAttachmentsModalAsync(DirectorApprovalItemDTO item)
+    {
+        _selectedItem = item;
+        _showAttachmentsModal = true;
+        _attachments.Clear();
+
+        var result = await ApiService.GetApiDataAsync<List<LeaveAttachmentDTO>>($"api/leave-requests/{item.RequestUuid}/attachments");
+        if (result.IsSuccess && result.Data is not null)
+        {
+            _attachments.AddRange(result.Data);
+        }
+    }
+
+    private void CloseAttachmentsModal()
+    {
+        _showAttachmentsModal = false;
+        _attachments.Clear();
+        _selectedItem = null;
+    }
+
+    private async Task DownloadAttachmentAsync(Guid attachmentUuid)
+    {
+        var fileResult = await ApiService.DownloadFileAsync($"api/leave-requests/attachments/{attachmentUuid}/download");
+        if (!fileResult.IsSuccess || fileResult.Data is null)
+        {
+            ToastService.Error(fileResult.ErrorMessage ?? "error, intentalo mas tarde");
+            return;
+        }
+
+        var base64 = Convert.ToBase64String(fileResult.Data);
+        await JSRuntime.InvokeVoidAsync("downloadFileFromBytes", fileResult.FileName ?? "adjunto", fileResult.ContentType ?? "application/octet-stream", base64);
     }
 
     private static string GetStatusText(string? status) => status?.ToUpperInvariant() switch

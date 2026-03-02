@@ -14,6 +14,7 @@ namespace Infrastructura.Extensions
         private const string AccountUuidClaim = "AccountUuid";
         private const string PersonIdClaim = "PersonId";
         private const string EmployeeUuidClaim = "EmployeeUuid";
+        private const string CompanyUuidClaim = "CompanyUuid";
 
         /// <summary>
         /// Obtiene el UUID del Account desde el JWT.
@@ -36,6 +37,22 @@ namespace Infrastructura.Extensions
                 throw new UnauthorizedAccessException("AccountUuid inválido.");
 
             return uuid;
+        }
+
+        public static Guid GetAccountCompany(this ClaimsPrincipal user) 
+        {
+            if (user == null)
+                throw new ArgumentNullException(nameof(user));
+
+            var value =user.FindFirst(CompanyUuidClaim)?.Value;
+
+            if (string.IsNullOrWhiteSpace(value))
+                throw new UnauthorizedAccessException("CompanyUuid no presente en el token.");
+
+            if (!Guid.TryParse(value, out var uuidCompany))
+                throw new UnauthorizedAccessException("CompanyUuid inválido.");
+
+            return uuidCompany;
         }
 
         public static Guid GetEmployeeUuid(this ClaimsPrincipal user) 

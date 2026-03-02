@@ -12,6 +12,13 @@ namespace Aplicacion.UseCases
     {
         public readonly TFGContext _db;
 
+        private static readonly HashSet<string> MandatoryEmployeeDeductionCodes = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "CCSS_SEM",
+            "CCSS_IVM",
+            "BANCO_POPULAR_EMP"
+        };
+
         public EmployeeUseCase(TFGContext db)
         {
             _db = db;
@@ -45,6 +52,8 @@ namespace Aplicacion.UseCases
 
             _db.Employees.Add(newEmployee);
             await _db.SaveChangesAsync();
+
+            await EnsureMandatoryEmployeeDeductions(newEmployee.Uuid, employeeDTO.HireDate);
 
             return newEmployee;
         }
@@ -91,5 +100,37 @@ namespace Aplicacion.UseCases
             return affected == 1;
         }
 
+        private async Task EnsureMandatoryEmployeeDeductions(Guid employeeUuid, DateOnly startDate)
+        {
+            var mandatoryTypes = await _db.DeductionTypes
+                .Where(d => d.Scope == "EMPLOYEE" && d.DeletedAt == null && MandatoryEmployeeDeductionCodes.Contains(d.Code))
+                .ToListAsync();
+
+            foreach (var type in mandatoryTypes)
+            {
+                var exists = await _db.EmployeeDeductions.AnyAsync(ed =>
+                    ed.EmployeeUuid == employeeUuid &&
+                    ed.DeductionTypeUuid == type.Uuid &&
+                    ed.DeletedAt == null);
+
+                if (exists)
+                    continue;
+
+                _db.EmployeeDeductions.Add(new EmployeeDeduction
+                {
+                    Uuid = Guid.CreateVersion7(),
+                    EmployeeUuid = employeeUuid,
+                    DeductionTypeUuid = type.Uuid,
+                    Amount = 1m,
+                    StartDate = startDate,
+                    EndDate = null,
+                    Frequency = "BIWEEKLY",
+                    Status = EntitiesStatus.Active,
+                    CreatedAt = DateTime.UtcNow
+                });
+            }
+
+            await _db.SaveChangesAsync();
+        }
     }
 }

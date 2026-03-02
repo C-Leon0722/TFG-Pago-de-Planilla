@@ -41,7 +41,7 @@
 
         public void Error(string message, int duration = 5000)
         {
-            Show(message, ToastType.Error, duration);
+            Show("error, intentalo mas tarde", ToastType.Error, duration);
         }
 
         public void Warning(string message, int duration = 4000)

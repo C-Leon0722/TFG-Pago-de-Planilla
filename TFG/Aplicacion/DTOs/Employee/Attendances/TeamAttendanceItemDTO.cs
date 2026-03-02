@@ -8,6 +8,9 @@ namespace Aplicacion.DTOs.Employee.Attendances
         public DateTime? CheckIn { get; set; }
         public DateTime? CheckOut { get; set; }
         public decimal? HoursWorked { get; set; }
+        public TimeOnly? ExpectedStartTime { get; set; }
+        public bool IsLate { get; set; }
+        public int MinutesLate { get; set; }
         public string Status { get; set; } = string.Empty;
     }
 }

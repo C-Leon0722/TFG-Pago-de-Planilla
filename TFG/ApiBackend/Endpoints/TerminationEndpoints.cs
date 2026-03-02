@@ -3,6 +3,7 @@ using Aplicacion.UseCases;
 using Dominio.Entidades;
 using Infrastructura.Contexto;
 using Infrastructura.Extensions;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 
@@ -14,12 +15,46 @@ namespace ApiBackend.Endpoints
         {
             var group = routes.MapGroup("/api/terminations")
                               .WithTags(nameof(Termination))
-                              .RequireAuthorization();
+                              .RequireAuthorization(new AuthorizeAttribute { Roles = "RRHH,Admin" });
+
+            group.MapPost("/calculate", async (CreateTerminationDTO dto, TerminationUseCase app) =>
+            {
+                try
+                {
+                    var result = await app.CalculateTermination(dto);
+                    return Results.Ok(result);
+                }
+                catch
+                {
+                    return Results.BadRequest("error, intentalo mas tarde");
+                }
+            });
 
             group.MapPost("/", async (CreateTerminationDTO dto, TerminationUseCase app) =>
             {
-                var result = await app.TerminateEmployee(dto);
-                return Results.Created($"/api/terminations/{result.Uuid}", result);
+                try
+                {
+                    var result = await app.TerminateEmployee(dto);
+                    var proportionalBonus = await app.CalculateProportionalBonus(result.EmployeeUuid, result.TerminationDate);
+
+                    return Results.Created($"/api/terminations/{result.Uuid}", new
+                    {
+                        result.Uuid,
+                        result.EmployeeUuid,
+                        result.TerminationDate,
+                        result.Reason,
+                        result.NoticePaid,
+                        result.UnusedVacationPaid,
+                        result.SeverancePaid,
+                        ProportionalBonusPaid = proportionalBonus,
+                        TotalSettlement = result.NoticePaid + result.UnusedVacationPaid + result.SeverancePaid + proportionalBonus,
+                        result.CreatedAt
+                    });
+                }
+                catch
+                {
+                    return Results.BadRequest("error, intentalo mas tarde");
+                }
             });
 
             group.MapGet("/company/mine", async (ClaimsPrincipal principal, TFGContext db, TerminationUseCase app) =>

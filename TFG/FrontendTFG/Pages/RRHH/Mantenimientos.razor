@@ -10,14 +10,15 @@
 <div class="card mb-3">
     <div class="card-body">
         <div class="btn-group" role="group">
-            <button type="button" class="btn @(_activeTab == "deducciones" ? "btn-primary" : "btn-outline-primary")" @onclick="@(() => SwitchTab("deducciones"))">Deducciones</button>
             <button type="button" class="btn @(_activeTab == "ingresos" ? "btn-primary" : "btn-outline-primary")" @onclick="@(() => SwitchTab("ingresos"))">Ingresos</button>
             <button type="button" class="btn @(_activeTab == "departamentos" ? "btn-primary" : "btn-outline-primary")" @onclick="@(() => SwitchTab("departamentos"))">Departamentos</button>
             <button type="button" class="btn @(_activeTab == "puestos" ? "btn-primary" : "btn-outline-primary")" @onclick="@(() => SwitchTab("puestos"))">Puestos</button>
             <button type="button" class="btn @(_activeTab == "permisos" ? "btn-primary" : "btn-outline-primary")" @onclick="@(() => SwitchTab("permisos"))">Permisos</button>
+            <button type="button" class="btn @(_activeTab == "horarios" ? "btn-primary" : "btn-outline-primary")" @onclick="@(() => SwitchTab("horarios"))">Horarios</button>
+            <button type="button" class="btn @(_activeTab == "feriados" ? "btn-primary" : "btn-outline-primary")" @onclick="@(() => SwitchTab("feriados"))">Feriados</button>
         </div>
         <button class="btn btn-success ms-2" @onclick="OpenCreateModal">
-            ? Agregar @GetTabTitle()
+            + Agregar @GetTabTitle()
         </button>
     </div>
 </div>
@@ -28,96 +29,166 @@
 }
 else
 {
-    <div class="card">
-        <div class="card-header">@GetTabTitle()</div>
-        <div class="table-responsive">
-            <table class="table mb-0">
-                <thead>
-                    <tr>
-                        @foreach (var header in GetHeaders())
+    @if (_activeTab != "feriados")
+    {
+        <div class="card">
+            <div class="card-header">@GetTabTitle()</div>
+            <div class="table-responsive">
+                <table class="table mb-0">
+                    <thead>
+                        <tr>
+                            @foreach (var header in GetHeaders())
+                            {
+                                <th>@header</th>
+                            }
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @switch (_activeTab)
                         {
-                            <th>@header</th>
+                            case "deducciones":
+                                @foreach (var item in _deductions)
+                                {
+                                    <tr>
+                                        <td>@item.Name</td>
+                                        <td>@item.Code</td>
+                                        <td>@item.Scope</td>
+                                        <td>
+                                            <button class="btn btn-sm btn-outline-danger" @onclick="@(() => DeleteDeductionAsync(item))">Eliminar</button>
+                                        </td>
+                                    </tr>
+                                }
+                                break;
+
+                            case "ingresos":
+                                @foreach (var item in _earnings)
+                                {
+                                    <tr>
+                                        <td>@item.Name</td>
+                                        <td>@item.Code</td>
+                                        <td>@item.Description</td>
+                                        <td>
+                                            <button class="btn btn-sm btn-outline-danger" @onclick="@(() => DeleteEarningAsync(item))">Eliminar</button>
+                                        </td>
+                                    </tr>
+                                }
+                                break;
+
+                            case "departamentos":
+                                @foreach (var item in _departments)
+                                {
+                                    <tr>
+                                        <td>@item.Name</td>
+                                        <td>@item.Status</td>
+                                        <td></td>
+                                        <td>
+                                            <button class="btn btn-sm btn-outline-danger" @onclick="@(() => DeleteDepartmentAsync(item))">Eliminar</button>
+                                        </td>
+                                    </tr>
+                                }
+                                break;
+
+                            case "puestos":
+                                @foreach (var item in _jobPositions)
+                                {
+                                    <tr>
+                                        <td>@item.Name</td>
+                                        <td>@item.Status</td>
+                                        <td></td>
+                                        <td>
+                                            <button class="btn btn-sm btn-outline-danger" @onclick="@(() => DeleteJobPositionAsync(item))">Eliminar</button>
+                                        </td>
+                                    </tr>
+                                }
+                                break;
+
+                            case "permisos":
+                                @foreach (var item in _leaveTypes)
+                                {
+                                    <tr>
+                                        <td>@item.Name</td>
+                                        <td>@item.Code</td>
+                                        <td>@item.PaidPolicy</td>
+                                        <td>
+                                            <button class="btn btn-sm btn-outline-danger" @onclick="@(() => DeleteLeaveTypeAsync(item))">Eliminar</button>
+                                        </td>
+                                    </tr>
+                                }
+                                break;
+
+                            case "horarios":
+                                @foreach (var item in _workSchedules)
+                                {
+                                    <tr>
+                                        <td>@item.Name</td>
+                                        <td>@item.WeeklyHours</td>
+                                        <td>@(item.DayStart?.ToString() ?? "-") - @(item.DayEnd?.ToString() ?? "-")</td>
+                                        <td>@(string.IsNullOrWhiteSpace(item.DaysOfWeek) ? "-" : item.DaysOfWeek)</td>
+                                        <td>
+                                            <button class="btn btn-sm btn-outline-danger" @onclick="@(() => DeleteWorkScheduleAsync(item))">Eliminar</button>
+                                        </td>
+                                    </tr>
+                                }
+                                break;
                         }
-                        <th>Acciones</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @switch (_activeTab)
-                    {
-                        case "deducciones":
-                            @foreach (var item in _deductions)
-                            {
-                                <tr>
-                                    <td>@item.Name</td>
-                                    <td>@item.Code</td>
-                                    <td>@item.Description</td>
-                                    <td>
-                                        <button class="btn btn-sm btn-outline-danger" @onclick="@(() => DeleteDeductionAsync(item))">Eliminar</button>
-                                    </td>
-                                </tr>
-                            }
-                            break;
-
-                        case "ingresos":
-                            @foreach (var item in _earnings)
-                            {
-                                <tr>
-                                    <td>@item.Name</td>
-                                    <td>@item.Code</td>
-                                    <td>@item.Description</td>
-                                    <td>
-                                        <button class="btn btn-sm btn-outline-danger" @onclick="@(() => DeleteEarningAsync(item))">Eliminar</button>
-                                    </td>
-                                </tr>
-                            }
-                            break;
-
-                        case "departamentos":
-                            @foreach (var item in _departments)
-                            {
-                                <tr>
-                                    <td>@item.Name</td>
-                                    <td>@item.Status</td>
-                                    <td></td>
-                                    <td>
-                                        <button class="btn btn-sm btn-outline-danger" @onclick="@(() => DeleteDepartmentAsync(item))">Eliminar</button>
-                                    </td>
-                                </tr>
-                            }
-                            break;
-
-                        case "puestos":
-                            @foreach (var item in _jobPositions)
-                            {
-                                <tr>
-                                    <td>@item.Name</td>
-                                    <td>@item.Description</td>
-                                    <td></td>
-                                    <td>
-                                        <button class="btn btn-sm btn-outline-danger" @onclick="@(() => DeleteJobPositionAsync(item))">Eliminar</button>
-                                    </td>
-                                </tr>
-                            }
-                            break;
-
-                        case "permisos":
-                            @foreach (var item in _leaveTypes)
-                            {
-                                <tr>
-                                    <td>@item.Name</td>
-                                    <td>@item.Code</td>
-                                    <td>@item.MaxDaysPerYear</td>
-                                    <td>
-                                        <button class="btn btn-sm btn-outline-danger" @onclick="@(() => DeleteLeaveTypeAsync(item))">Eliminar</button>
-                                    </td>
-                                </tr>
-                            }
-                            break;
-                    }
-                </tbody>
-            </table>
+                    </tbody>
+                </table>
+            </div>
         </div>
-    </div>
+    }
+
+    @if (_activeTab == "feriados")
+    {
+        <div class="card mt-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Feriados</span>
+                <button class="btn btn-sm btn-success" @onclick="OpenHolidayModalForCreate">+ Agregar Feriado</button>
+            </div>
+            <div class="card-body">
+
+                <div class="table-responsive">
+                    <table class="table mb-0">
+                        <thead>
+                            <tr>
+                                <th>Fecha</th>
+                                <th>Nombre</th>
+                                <th>Obligatorio</th>
+                                <th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (!_holidays.Any())
+                            {
+                                <tr>
+                                    <td colspan="4" class="text-center text-muted">No hay feriados cargados.</td>
+                                </tr>
+                            }
+                            else
+                            {
+                                @foreach (var h in _holidays.OrderBy(x => x.Date))
+                                {
+                                    <tr>
+                                        <td>@h.Date.ToString("dd/MM/yyyy")</td>
+                                        <td>@h.Name</td>
+                                        <td>
+                                            <span class="badge @(h.IsMandatory ? "bg-success" : "bg-secondary")">
+                                                @(h.IsMandatory ? "Sí" : "No")
+                                            </span>
+                                        </td>
+                                        <td>
+                                            <button class="btn btn-sm btn-outline-primary me-1" @onclick="() => OpenHolidayModalForEdit(h)">Editar</button>
+                                            <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteHolidayAsync(h)">Eliminar</button>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
 }
 
 <!-- Modal Crear -->
@@ -143,8 +214,11 @@ else
                                 <input type="text" class="form-control" @bind="_deductionForm.Code" />
                             </div>
                             <div class="mb-3">
-                                <label class="form-label">Descripción</label>
-                                <textarea class="form-control" @bind="_deductionForm.Description" rows="3"></textarea>
+                                <label class="form-label">Scope</label>
+                                <select class="form-select" @bind="_deductionForm.Scope">
+                                    <option value="EMPLOYEE">Empleado</option>
+                                    <option value="EMPLOYER">Patrono</option>
+                                </select>
                             </div>
                             break;
 
@@ -171,8 +245,8 @@ else
                             <div class="mb-3">
                                 <label class="form-label">Estado</label>
                                 <select class="form-select" @bind="_departmentForm.Status">
-                                    <option value="Activo">Activo</option>
-                                    <option value="Inactivo">Inactivo</option>
+                                    <option value="ACTIVE">Activo</option>
+                                    <option value="INACTIVE">Inactivo</option>
                                 </select>
                             </div>
                             break;
@@ -183,8 +257,11 @@ else
                                 <input type="text" class="form-control" @bind="_jobPositionForm.Name" />
                             </div>
                             <div class="mb-3">
-                                <label class="form-label">Descripción</label>
-                                <textarea class="form-control" @bind="_jobPositionForm.Description" rows="3"></textarea>
+                                <label class="form-label">Estado</label>
+                                <select class="form-select" @bind="_jobPositionForm.Status">
+                                    <option value="ACTIVE">Activo</option>
+                                    <option value="INACTIVE">Inactivo</option>
+                                </select>
                             </div>
                             break;
 
@@ -197,9 +274,51 @@ else
                                 <label class="form-label">Código</label>
                                 <input type="text" class="form-control" @bind="_leaveTypeForm.Code" />
                             </div>
+                            <div class="form-check mb-3">
+                                <input class="form-check-input" type="checkbox" id="countsAsWork" @bind="_leaveTypeForm.CountsAsWork">
+                                <label class="form-check-label" for="countsAsWork">Cuenta como trabajo</label>
+                            </div>
                             <div class="mb-3">
-                                <label class="form-label">Días Máximos por Año</label>
-                                <input type="number" class="form-control" @bind="_leaveTypeForm.MaxDaysPerYear" />
+                                <label class="form-label">Política de pago</label>
+                                <select class="form-select" @bind="_leaveTypeForm.PaidPolicy">
+                                    <option value="PAID">Pagado</option>
+                                    <option value="UNPAID">No pagado</option>
+                                </select>
+                            </div>
+                            break;
+
+                        case "horarios":
+                            <div class="mb-3">
+                                <label class="form-label">Nombre</label>
+                                <input type="text" class="form-control" @bind="_workScheduleForm.Name" />
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Horas semanales</label>
+                                <input type="number" min="1" step="0.5" class="form-control" @bind="_workScheduleForm.WeeklyHours" />
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Inicio</label>
+                                <input type="time" class="form-control" @bind="_workScheduleStart" />
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Fin</label>
+                                <input type="time" class="form-control" @bind="_workScheduleEnd" />
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Días laborables</label>
+                                <div class="d-flex flex-wrap gap-3">
+                                    @foreach (var day in _workDayOptions)
+                                    {
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" id="day_@day.Code" checked="@_selectedWorkDays.Contains(day.Code)" @onchange="(e) => ToggleWorkDay(day.Code, e.Value)" />
+                                            <label class="form-check-label" for="day_@day.Code">@day.Label</label>
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Notas</label>
+                                <textarea class="form-control" @bind="_workScheduleForm.Notes" rows="2"></textarea>
                             </div>
                             break;
                     }
@@ -219,8 +338,46 @@ else
     </div>
 }
 
+@if (_showHolidayModal)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0, 0, 0, 0.4);">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">@(_isEditingHoliday ? "Editar Feriado" : "Agregar Feriado")</h5>
+                    <button type="button" class="btn-close" @onclick="CloseHolidayModal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Fecha</label>
+                        <input type="date" class="form-control" value="@_holidayDateString" @onchange="OnHolidayDateChanged" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Nombre</label>
+                        <input type="text" class="form-control" @bind="_holidayForm.Name" />
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="isMandatoryHoliday" @bind="_holidayForm.IsMandatory">
+                        <label class="form-check-label" for="isMandatoryHoliday">Obligatorio</label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" @onclick="CloseHolidayModal">Cancelar</button>
+                    <button type="button" class="btn btn-primary" @onclick="SaveHolidayAsync" disabled="@_isSavingHoliday">
+                        @if (_isSavingHoliday)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                        }
+                        Guardar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
 @code {
-    private string _activeTab = "deducciones";
+    private string _activeTab = "ingresos";
     private bool _isLoading;
     private bool _showCreateModal;
     private bool _isCreating;
@@ -230,6 +387,16 @@ else
     private readonly List<DepartmentDTO> _departments = new();
     private readonly List<JobPositionDTO> _jobPositions = new();
     private readonly List<RHHLeaveTypeDTO> _leaveTypes = new();
+    private readonly List<WorkScheduleDTO> _workSchedules = new();
+
+    private readonly List<CompanyDTO> _companies = new();
+    private readonly List<HolidayDTO> _holidays = new();
+    private string _selectedHolidayCompanyUuidString = string.Empty;
+    private bool _showHolidayModal;
+    private bool _isEditingHoliday;
+    private bool _isSavingHoliday;
+    private string _holidayDateString = string.Empty;
+    private HolidayDTO _holidayForm = new();
 
     // Formularios
     private DeductionTypeDTO _deductionForm = new();
@@ -237,6 +404,20 @@ else
     private DepartmentDTO _departmentForm = new();
     private JobPositionDTO _jobPositionForm = new();
     private RHHLeaveTypeDTO _leaveTypeForm = new();
+    private WorkScheduleDTO _workScheduleForm = new();
+    private TimeOnly? _workScheduleStart = new TimeOnly(8, 0);
+    private TimeOnly? _workScheduleEnd = new TimeOnly(17, 0);
+    private readonly HashSet<string> _selectedWorkDays = new(new[] { "L", "Ma", "Mi", "J", "V" });
+    private readonly (string Code, string Label)[] _workDayOptions =
+    {
+        ("L", "Lunes"),
+        ("Ma", "Martes"),
+        ("Mi", "Miércoles"),
+        ("J", "Jueves"),
+        ("V", "Viernes"),
+        ("S", "Sábado"),
+        ("D", "Domingo")
+    };
 
     protected override async Task OnInitializedAsync()
     {
@@ -250,6 +431,12 @@ else
 
     private void OpenCreateModal()
     {
+        if (_activeTab == "feriados")
+        {
+            OpenHolidayModalForCreate();
+            return;
+        }
+
         _showCreateModal = true;
         ResetForms();
     }
@@ -267,6 +454,113 @@ else
         _departmentForm = new();
         _jobPositionForm = new();
         _leaveTypeForm = new();
+        _workScheduleForm = new();
+        _workScheduleStart = new TimeOnly(8, 0);
+        _workScheduleEnd = new TimeOnly(17, 0);
+        _selectedWorkDays.Clear();
+        _selectedWorkDays.UnionWith(new[] { "L", "Ma", "Mi", "J", "V" });
+    }
+
+    private void OpenHolidayModalForCreate()
+    {
+        if (!Guid.TryParse(_selectedHolidayCompanyUuidString, out var companyUuid))
+        {
+            ToastService.Warning("Selecciona una empresa para gestionar feriados.");
+            return;
+        }
+
+        _holidayForm = new HolidayDTO
+        {
+            CompanyUuid = companyUuid,
+            IsMandatory = true
+        };
+        _holidayDateString = DateOnly.FromDateTime(DateTime.Today).ToString("yyyy-MM-dd");
+        _isEditingHoliday = false;
+        _showHolidayModal = true;
+    }
+
+    private void OpenHolidayModalForEdit(HolidayDTO holiday)
+    {
+        _holidayForm = new HolidayDTO
+        {
+            Uuid = holiday.Uuid,
+            CompanyUuid = holiday.CompanyUuid,
+            Date = holiday.Date,
+            Name = holiday.Name,
+            IsMandatory = holiday.IsMandatory
+        };
+        _holidayDateString = holiday.Date.ToString("yyyy-MM-dd");
+        _isEditingHoliday = true;
+        _showHolidayModal = true;
+    }
+
+    private void CloseHolidayModal()
+    {
+        _showHolidayModal = false;
+        _holidayForm = new HolidayDTO();
+        _holidayDateString = string.Empty;
+        _isEditingHoliday = false;
+    }
+
+    private async Task SaveHolidayAsync()
+    {
+        if (!DateOnly.TryParse(_holidayDateString, out var date))
+        {
+            ToastService.Warning("La fecha es obligatoria.");
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_holidayForm.Name))
+        {
+            ToastService.Warning("El nombre del feriado es obligatorio.");
+            return;
+        }
+
+        _holidayForm.Date = date;
+
+        _isSavingHoliday = true;
+        try
+        {
+            if (_isEditingHoliday)
+            {
+                var result = await ApiService.PutApiDataAsync<object>($"api/holidays/{_holidayForm.Uuid}", _holidayForm);
+                if (!result.IsSuccess)
+                {
+                    ToastService.Error(result.ErrorMessage ?? "No se pudo actualizar el feriado.");
+                    return;
+                }
+
+                ToastService.Success("Feriado actualizado.");
+            }
+            else
+            {
+                var result = await ApiService.PostApiDataAsync<HolidayDTO>("api/holidays/", _holidayForm);
+                if (!result.IsSuccess)
+                {
+                    ToastService.Error(result.ErrorMessage ?? "No se pudo crear el feriado.");
+                    return;
+                }
+
+                ToastService.Success("Feriado creado.");
+            }
+
+            await LoadHolidaysAsync();
+            CloseHolidayModal();
+        }
+        finally
+        {
+            _isSavingHoliday = false;
+        }
+    }
+
+    private async Task OnHolidayCompanyChanged()
+    {
+        await LoadHolidaysAsync();
+    }
+
+    private void OnHolidayDateChanged(ChangeEventArgs e)
+    {
+        _holidayDateString = e.Value?.ToString() ?? string.Empty;
     }
 
     private async Task CreateNewAsync()
@@ -282,11 +576,20 @@ else
                         ToastService.Warning("El nombre es obligatorio");
                         return;
                     }
+
+                    if (TryGetPercentageFromDeductionCode(_deductionForm.Code, out var percentage) && percentage > 100m)
+                    {
+                        ToastService.Warning("El porcentaje de la deducción no puede ser mayor a 100.");
+                        return;
+                    }
+
+                    _deductionForm.Scope ??= "EMPLOYEE";
                     var deductionResult = await ApiService.PostApiDataAsync<DeductionTypeDTO>(
                         "api/deduction-types/", _deductionForm);
                     if (deductionResult.IsSuccess)
                     {
-                        _deductions.Add(_deductionForm);
+                        if (deductionResult.Data is not null)
+                            _deductions.Add(deductionResult.Data);
                         ToastService.Success("Deducción creada exitosamente");
                         CloseCreateModal();
                     }
@@ -295,16 +598,17 @@ else
                     break;
 
                 case "ingresos":
-                    if (string.IsNullOrWhiteSpace(_earningForm.Name))
+                    if (string.IsNullOrWhiteSpace(_earningForm.Name) || string.IsNullOrWhiteSpace(_earningForm.Code))
                     {
-                        ToastService.Warning("El nombre es obligatorio");
+                        ToastService.Warning("El nombre y código son obligatorios");
                         return;
                     }
                     var earningResult = await ApiService.PostApiDataAsync<EarningTypeDTO>(
                         "api/earning-types/", _earningForm);
                     if (earningResult.IsSuccess)
                     {
-                        _earnings.Add(_earningForm);
+                        if (earningResult.Data is not null)
+                            _earnings.Add(earningResult.Data);
                         ToastService.Success("Ingreso creado exitosamente");
                         CloseCreateModal();
                     }
@@ -313,16 +617,33 @@ else
                     break;
 
                 case "departamentos":
+                    _departmentForm.Name = _departmentForm.Name?.Trim() ?? string.Empty;
                     if (string.IsNullOrWhiteSpace(_departmentForm.Name))
                     {
                         ToastService.Warning("El nombre es obligatorio");
                         return;
                     }
+
+                    if (!IsLettersOnly(_departmentForm.Name))
+                    {
+                        ToastService.Warning("El nombre del departamento solo debe contener letras");
+                        return;
+                    }
+                    if (!TryGetSelectedCompanyUuid(out var departmentCompanyUuid))
+                    {
+                        ToastService.Warning("No se pudo determinar la empresa activa.");
+                        return;
+                    }
+
+                    _departmentForm.CompanyUuid = departmentCompanyUuid;
+                    _departmentForm.Status = _departmentForm.Status?.ToUpperInvariant() == "INACTIVE" ? "INACTIVE" : "ACTIVE";
+
                     var deptResult = await ApiService.PostApiDataAsync<DepartmentDTO>(
                         "api/Department/", _departmentForm);
                     if (deptResult.IsSuccess)
                     {
-                        _departments.Add(_departmentForm);
+                        if (deptResult.Data is not null)
+                            _departments.Add(deptResult.Data);
                         ToastService.Success("Departamento creado exitosamente");
                         CloseCreateModal();
                     }
@@ -331,16 +652,33 @@ else
                     break;
 
                 case "puestos":
+                    _jobPositionForm.Name = _jobPositionForm.Name?.Trim() ?? string.Empty;
                     if (string.IsNullOrWhiteSpace(_jobPositionForm.Name))
                     {
                         ToastService.Warning("El nombre es obligatorio");
                         return;
                     }
+
+                    if (!IsLettersOnly(_jobPositionForm.Name))
+                    {
+                        ToastService.Warning("El nombre del puesto solo debe contener letras");
+                        return;
+                    }
+                    if (!TryGetSelectedCompanyUuid(out var jobCompanyUuid))
+                    {
+                        ToastService.Warning("No se pudo determinar la empresa activa.");
+                        return;
+                    }
+
+                    _jobPositionForm.CompanyUuid = jobCompanyUuid;
+                    _jobPositionForm.Status = _jobPositionForm.Status?.ToUpperInvariant() == "INACTIVE" ? "INACTIVE" : "ACTIVE";
+
                     var jobResult = await ApiService.PostApiDataAsync<JobPositionDTO>(
                         "api/JobPosition/", _jobPositionForm);
                     if (jobResult.IsSuccess)
                     {
-                        _jobPositions.Add(_jobPositionForm);
+                        if (jobResult.Data is not null)
+                            _jobPositions.Add(jobResult.Data);
                         ToastService.Success("Puesto creado exitosamente");
                         CloseCreateModal();
                     }
@@ -349,21 +687,88 @@ else
                     break;
 
                 case "permisos":
-                    if (string.IsNullOrWhiteSpace(_leaveTypeForm.Name))
+                    if (string.IsNullOrWhiteSpace(_leaveTypeForm.Name) || string.IsNullOrWhiteSpace(_leaveTypeForm.Code))
                     {
-                        ToastService.Warning("El nombre es obligatorio");
+                        ToastService.Warning("El nombre y código son obligatorios");
                         return;
                     }
+
+                    _leaveTypeForm.PaidPolicy = _leaveTypeForm.PaidPolicy?.ToUpperInvariant() == "UNPAID" ? "UNPAID" : "PAID";
+
                     var leaveResult = await ApiService.PostApiDataAsync<RHHLeaveTypeDTO>(
                         "api/LeaveType/", _leaveTypeForm);
                     if (leaveResult.IsSuccess)
                     {
-                        _leaveTypes.Add(_leaveTypeForm);
+                        if (leaveResult.Data is not null)
+                            _leaveTypes.Add(leaveResult.Data);
                         ToastService.Success("Tipo de permiso creado exitosamente");
                         CloseCreateModal();
                     }
                     else
                         ToastService.Error(leaveResult.ErrorMessage ?? "Error al crear");
+                    break;
+
+                case "horarios":
+                    if (string.IsNullOrWhiteSpace(_workScheduleForm.Name))
+                    {
+                        ToastService.Warning("El nombre es obligatorio");
+                        return;
+                    }
+
+                    if (_workScheduleForm.WeeklyHours <= 0)
+                    {
+                        ToastService.Warning("Las horas semanales deben ser mayores a 0");
+                        return;
+                    }
+
+                    if (!_workScheduleStart.HasValue || !_workScheduleEnd.HasValue)
+                    {
+                        ToastService.Warning("Debes indicar hora de inicio y fin válidas");
+                        return;
+                    }
+
+                    if (_selectedWorkDays.Count == 0)
+                    {
+                        ToastService.Warning("Debes seleccionar al menos un día laborable");
+                        return;
+                    }
+
+                    var start = _workScheduleStart.Value;
+                    var end = _workScheduleEnd.Value;
+                    var dayHours = CalculateDailyHours(start, end);
+                    if (dayHours <= 0)
+                    {
+                        ToastService.Warning("La jornada diaria debe ser mayor a 0 horas");
+                        return;
+                    }
+
+                    var expectedWeekly = dayHours * _selectedWorkDays.Count;
+                    if (Math.Round(expectedWeekly, 2) != Math.Round(_workScheduleForm.WeeklyHours, 2))
+                    {
+                        ToastService.Warning("Las horas semanales deben ser iguales a (horas por día x cantidad de días laborables)");
+                        return;
+                    }
+
+                    var workSchedulePayload = new
+                    {
+                        Name = _workScheduleForm.Name.Trim(),
+                        WeeklyHours = _workScheduleForm.WeeklyHours,
+                        DayStart = start,
+                        DayEnd = end,
+                        DaysOfWeek = NormalizeWorkDays(_selectedWorkDays),
+                        Notes = _workScheduleForm.Notes
+                    };
+
+                    var workScheduleResult = await ApiService.PostApiDataAsync<WorkScheduleDTO>("api/work-schedules/", workSchedulePayload);
+                    if (workScheduleResult.IsSuccess)
+                    {
+                        if (workScheduleResult.Data is not null)
+                            _workSchedules.Add(workScheduleResult.Data);
+                        ToastService.Success("Horario creado exitosamente");
+                        CloseCreateModal();
+                    }
+                    else
+                        ToastService.Error(workScheduleResult.ErrorMessage ?? "Error al crear");
                     break;
             }
         }
@@ -375,21 +780,22 @@ else
 
     private string GetTabTitle() => _activeTab switch
     {
-        "deducciones" => "Tipos de Deducción",
         "ingresos" => "Tipos de Ingreso",
         "departamentos" => "Departamentos",
         "puestos" => "Puestos",
         "permisos" => "Tipos de Permiso",
+        "horarios" => "Horarios",
+        "feriados" => "Feriados",
         _ => "Mantenimientos"
     };
 
     private string[] GetHeaders() => _activeTab switch
     {
-        "deducciones" => new[] { "Nombre", "Código", "Descripción" },
         "ingresos" => new[] { "Nombre", "Código", "Descripción" },
         "departamentos" => new[] { "Nombre", "Estado", "" },
-        "puestos" => new[] { "Nombre", "Descripción", "" },
-        "permisos" => new[] { "Nombre", "Código", "Días" },
+        "puestos" => new[] { "Nombre", "Estado", "" },
+        "permisos" => new[] { "Nombre", "Código", "Política" },
+        "horarios" => new[] { "Nombre", "Horas", "Jornada", "Días" },
         _ => Array.Empty<string>()
     };
 
@@ -403,11 +809,37 @@ else
             await LoadDepartmentsAsync();
             await LoadJobPositionsAsync();
             await LoadLeaveTypesAsync();
+            await LoadWorkSchedulesAsync();
+            await LoadCompaniesAsync();
+            await LoadHolidaysAsync();
         }
         finally
         {
             _isLoading = false;
         }
+    }
+
+    private async Task LoadCompaniesAsync()
+    {
+        var result = await ApiService.GetApiDataAsync<List<CompanyDTO>>("api/Company/");
+        _companies.Clear();
+        if (result.IsSuccess && result.Data is not null)
+            _companies.AddRange(result.Data);
+
+        if (string.IsNullOrWhiteSpace(_selectedHolidayCompanyUuidString) && _companies.Any())
+            _selectedHolidayCompanyUuidString = _companies.First().Uuid.ToString();
+    }
+
+    private async Task LoadHolidaysAsync()
+    {
+        _holidays.Clear();
+
+        if (!Guid.TryParse(_selectedHolidayCompanyUuidString, out var companyUuid))
+            return;
+
+        var result = await ApiService.GetApiDataAsync<List<HolidayDTO>>($"api/holidays/company/{companyUuid}");
+        if (result.IsSuccess && result.Data is not null)
+            _holidays.AddRange(result.Data);
     }
 
     private async Task LoadDeductionsAsync()
@@ -448,6 +880,28 @@ else
         _leaveTypes.Clear();
         if (result.IsSuccess && result.Data is not null)
             _leaveTypes.AddRange(result.Data);
+    }
+
+    private async Task LoadWorkSchedulesAsync()
+    {
+        var result = await ApiService.GetApiDataAsync<List<WorkScheduleDTO>>("api/work-schedules/");
+        _workSchedules.Clear();
+        if (result.IsSuccess && result.Data is not null)
+            _workSchedules.AddRange(result.Data);
+    }
+
+    private async Task DeleteHolidayAsync(HolidayDTO item)
+    {
+        if (!await ConfirmAsync($"¿Eliminar feriado '{item.Name}' ({item.Date:dd/MM/yyyy})?")) return;
+
+        var result = await ApiService.DeleteApiDataAsync($"api/holidays/{item.Uuid}");
+        if (result.Item1)
+        {
+            _holidays.Remove(item);
+            ToastService.Success("Feriado eliminado.");
+        }
+        else
+            ToastService.Error(result.Item2);
     }
 
     private async Task DeleteDeductionAsync(DeductionTypeDTO item)
@@ -515,8 +969,104 @@ else
             ToastService.Error(result.Item2);
     }
 
+    private async Task DeleteWorkScheduleAsync(WorkScheduleDTO item)
+    {
+        if (!await ConfirmAsync($"¿Eliminar horario '{item.Name}'?")) return;
+        var result = await ApiService.DeleteApiDataAsync($"api/work-schedules/{item.Uuid}");
+        if (result.Item1)
+        {
+            _workSchedules.Remove(item);
+            ToastService.Success("Horario eliminado.");
+        }
+        else
+        {
+            ToastService.Error(result.Item2);
+        }
+    }
+
     private async Task<bool> ConfirmAsync(string message)
     {
         return await JSRuntime.InvokeAsync<bool>("confirm", message);
+    }
+
+    private bool TryGetSelectedCompanyUuid(out Guid companyUuid)
+    {
+        if (Guid.TryParse(_selectedHolidayCompanyUuidString, out companyUuid))
+            return true;
+
+        companyUuid = _companies.FirstOrDefault()?.Uuid ?? Guid.Empty;
+        if (companyUuid == Guid.Empty)
+            return false;
+
+        _selectedHolidayCompanyUuidString = companyUuid.ToString();
+        return true;
+    }
+
+    private static bool TryGetPercentageFromDeductionCode(string? code, out decimal percentage)
+    {
+        percentage = 0;
+
+        if (string.IsNullOrWhiteSpace(code))
+            return false;
+
+        var normalized = code.Trim().ToUpperInvariant();
+
+        if (normalized.EndsWith("%"))
+        {
+            var candidate = normalized.TrimEnd('%')
+                .Split(new[] { '_', '-', ':' }, StringSplitOptions.RemoveEmptyEntries)
+                .LastOrDefault();
+
+            if (decimal.TryParse(candidate?.Replace(',', '.'), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var parsed))
+            {
+                percentage = parsed;
+                return parsed > 0;
+            }
+        }
+
+        if (normalized.StartsWith("PCT_") || normalized.StartsWith("PERCENT_"))
+        {
+            var candidate = normalized.StartsWith("PCT_")
+                ? normalized.Replace("PCT_", string.Empty)
+                : normalized.Replace("PERCENT_", string.Empty);
+
+            if (decimal.TryParse(candidate.Replace(',', '.'), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var parsed))
+            {
+                percentage = parsed;
+                return parsed > 0;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsLettersOnly(string value)
+    {
+        return System.Text.RegularExpressions.Regex.IsMatch(value, "^[A-Za-zÁÉÍÓÚáéíóúÑñ ]+$");
+    }
+
+    private void ToggleWorkDay(string code, object? checkedValue)
+    {
+        var isChecked = checkedValue is bool b && b;
+        if (isChecked)
+            _selectedWorkDays.Add(code);
+        else
+            _selectedWorkDays.Remove(code);
+    }
+
+    private static decimal CalculateDailyHours(TimeOnly start, TimeOnly end)
+    {
+        var duration = end.ToTimeSpan() - start.ToTimeSpan();
+        if (duration < TimeSpan.Zero)
+            duration += TimeSpan.FromHours(24);
+
+        return (decimal)duration.TotalHours;
+    }
+
+    private static string NormalizeWorkDays(IEnumerable<string> selectedDays)
+    {
+        var order = new[] { "L", "Ma", "Mi", "J", "V", "S", "D" };
+        var set = selectedDays.ToHashSet();
+        return string.Join(',', order.Where(set.Contains));
     }
 }

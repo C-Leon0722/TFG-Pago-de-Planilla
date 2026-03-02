@@ -70,6 +70,7 @@
         // Documentos
         public const string Docs = "docs";
         public const string Excel = "excel";
+        public const string Gift = "gift";
 
         // Fallback
         public const string Fallback = "fallback";

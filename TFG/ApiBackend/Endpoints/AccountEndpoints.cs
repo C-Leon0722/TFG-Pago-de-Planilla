@@ -40,7 +40,7 @@ public static class AccountEndpoints
 
             return success ? TypedResults.Ok() : TypedResults.NotFound();
         })
-        .WithName("UpdateAccountPassword");
+        .WithName("UpdateAccountPasswordOnAccount");
 
         group.MapPost("/", async (CreateAccountDTO account, AccountUseCase app) =>
         {

@@ -11,21 +11,30 @@
         <div class="row g-2">
             <div class="col-md-6">
                 <label class="form-label">Colaborador</label>
-                <select class="form-select" @bind="_model.EmployeeUuid">
+                <select class="form-select @(IsInvalid("Employee") ? "is-invalid" : "")" @bind="_model.EmployeeUuid">
                     <option value="@Guid.Empty">Selecciona...</option>
                     @foreach (var e in _employees)
                     {
                         <option value="@e.Uuid">@e.FullName</option>
                     }
                 </select>
+                <div class="invalid-feedback">
+                    Selecciona un colaborador válido.
+                </div>
             </div>
             <div class="col-md-3">
                 <label class="form-label">Fecha de salida</label>
-                <InputDate class="form-control" @bind-Value="_model.TerminationDate" />
+                <InputDate class='@($"form-control {(IsInvalid("TerminationDate") ? "is-invalid" : string.Empty)}")' @bind-Value="_model.TerminationDate" />
+                <div class="invalid-feedback">
+                    La fecha de liquidación no puede estar en el futuro.
+                </div>
             </div>
             <div class="col-md-3">
                 <label class="form-label">Motivo</label>
-                <InputText class="form-control" @bind-Value="_model.Reason" />
+                <InputText class='@($"form-control {(IsInvalid("Reason") ? "is-invalid" : string.Empty)}")' @bind-Value="_model.Reason" />
+                <div class="invalid-feedback">
+                    El motivo de liquidación es requerido.
+                </div>
             </div>
             <div class="col-md-4 form-check mt-3 ms-2">
                 <InputCheckbox class="form-check-input" @bind-Value="_model.IsWithEmployerLiability" />
@@ -35,20 +44,35 @@
                 <InputCheckbox class="form-check-input" @bind-Value="_model.PayNotice" />
                 <label class="form-check-label">Pagar preaviso</label>
             </div>
-            <div class="col-12 mt-2">
-                <button class="btn btn-primary" @onclick="CreateAsync" disabled="_isLoading">Registrar liquidación</button>
+            <div class="col-12 mt-2 d-flex gap-2">
+                <button class="btn btn-outline-primary" @onclick="CalculateOnlyAsync" disabled="@_isLoading">Calcular (sin guardar)</button>
+                <button class="btn btn-primary" @onclick="CreateAsync" disabled="@_isLoading">Registrar liquidación</button>
             </div>
         </div>
     </div>
 </div>
 
+@if (_calculationPreview is not null)
+{
+    <div class="alert alert-warning">
+        <div><strong>Simulación de liquidación (sin guardar)</strong></div>
+        <div>Preaviso: @Crc(_calculationPreview.NoticePaid)</div>
+        <div>Vacaciones: @Crc(_calculationPreview.UnusedVacationPaid)</div>
+        <div>Cesantía: @Crc(_calculationPreview.SeverancePaid)</div>
+        <div>Aguinaldo proporcional: @Crc(_calculationPreview.ProportionalBonusPaid)</div>
+        <div class="fw-semibold">Total: @Crc(_calculationPreview.TotalSettlement)</div>
+    </div>
+}
+
 @if (_lastTermination is not null)
 {
     <div class="alert alert-info">
         <div><strong>Última liquidación creada:</strong> @_lastTermination.Uuid</div>
-        <div>Preaviso: @_lastTermination.NoticePaid.ToString("N2")</div>
-        <div>Vacaciones: @_lastTermination.UnusedVacationPaid.ToString("N2")</div>
-        <div>Cesantía: @_lastTermination.SeverancePaid.ToString("N2")</div>
+        <div>Preaviso: @Crc(_lastTermination.NoticePaid)</div>
+        <div>Vacaciones: @Crc(_lastTermination.UnusedVacationPaid)</div>
+        <div>Cesantía: @Crc(_lastTermination.SeverancePaid)</div>
+        <div>Aguinaldo proporcional: @Crc(_lastTermination.ProportionalBonusPaid)</div>
+        <div class="fw-semibold">Total: @Crc(_lastTermination.TotalSettlement)</div>
     </div>
 }
 
@@ -80,13 +104,14 @@
                     <th>Preaviso</th>
                     <th>Vacaciones</th>
                     <th>Cesantía</th>
+                    <th>Aguinaldo prop.</th>
                     <th>Total</th>
                 </tr>
             </thead>
             <tbody>
                 @if (!FilteredHistory.Any())
                 {
-                    <tr><td colspan="7" class="text-center text-muted">No hay liquidaciones para los filtros aplicados.</td></tr>
+                    <tr><td colspan="8" class="text-center text-muted">No hay liquidaciones para los filtros aplicados.</td></tr>
                 }
                 else
                 {
@@ -96,10 +121,11 @@
                             <td>@item.EmployeeName</td>
                             <td>@item.TerminationDate.ToString("dd/MM/yyyy")</td>
                             <td>@item.Reason</td>
-                            <td>@item.NoticePaid.ToString("N2")</td>
-                            <td>@item.UnusedVacationPaid.ToString("N2")</td>
-                            <td>@item.SeverancePaid.ToString("N2")</td>
-                            <td class="fw-semibold">@((item.NoticePaid + item.UnusedVacationPaid + item.SeverancePaid).ToString("N2"))</td>
+                            <td>@Crc(item.NoticePaid)</td>
+                            <td>@Crc(item.UnusedVacationPaid)</td>
+                            <td>@Crc(item.SeverancePaid)</td>
+                            <td>@Crc(item.ProportionalBonusPaid)</td>
+                            <td class="fw-semibold">@Crc(item.TotalSettlement)</td>
                         </tr>
                     }
                 }
@@ -115,6 +141,8 @@
 
     private CreateTerminationDTO _model = new() { TerminationDate = DateOnly.FromDateTime(DateTime.Today) };
     private TerminationDTO? _lastTermination;
+    private TerminationCalculationDTO? _calculationPreview;
+    private readonly HashSet<string> _invalidFields = new();
 
     private string _employeeSearch = string.Empty;
     private DateOnly? _fromDate;
@@ -165,22 +193,69 @@
             ToastService.Error(result.ErrorMessage ?? "No se pudo cargar historial de liquidaciones.");
     }
 
-    private async Task CreateAsync()
+    private async Task CalculateOnlyAsync()
     {
+        _invalidFields.Clear();
         if (_model.EmployeeUuid == Guid.Empty)
         {
+            _invalidFields.Add("Employee");
             ToastService.Warning("Selecciona un colaborador.");
             return;
         }
 
         if (_model.TerminationDate > DateOnly.FromDateTime(DateTime.Today))
         {
+            _invalidFields.Add("TerminationDate");
             ToastService.Warning("La fecha de liquidación no puede estar en el futuro.");
             return;
         }
 
         if (string.IsNullOrWhiteSpace(_model.Reason))
         {
+            _invalidFields.Add("Reason");
+            ToastService.Warning("El motivo de liquidación es requerido.");
+            return;
+        }
+
+        _isLoading = true;
+        try
+        {
+            var calc = await ApiService.PostApiDataAsync<TerminationCalculationDTO>("api/terminations/calculate", _model);
+            if (!calc.IsSuccess || calc.Data is null)
+            {
+                ToastService.Error(calc.ErrorMessage ?? "error, intentalo mas tarde");
+                return;
+            }
+
+            _calculationPreview = calc.Data;
+            ToastService.Success("Cálculo generado correctamente.");
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task CreateAsync()
+    {
+        _invalidFields.Clear();
+        if (_model.EmployeeUuid == Guid.Empty)
+        {
+            _invalidFields.Add("Employee");
+            ToastService.Warning("Selecciona un colaborador.");
+            return;
+        }
+
+        if (_model.TerminationDate > DateOnly.FromDateTime(DateTime.Today))
+        {
+            _invalidFields.Add("TerminationDate");
+            ToastService.Warning("La fecha de liquidación no puede estar en el futuro.");
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_model.Reason))
+        {
+            _invalidFields.Add("Reason");
             ToastService.Warning("El motivo de liquidación es requerido.");
             return;
         }
@@ -196,6 +271,7 @@
             }
 
             _lastTermination = create.Data;
+            _calculationPreview = null;
             ToastService.Success("Liquidación registrada correctamente.");
             await LoadEmployeesAsync();
             await LoadHistoryAsync();
@@ -205,4 +281,8 @@
             _isLoading = false;
         }
     }
+
+    private bool IsInvalid(string field) => _invalidFields.Contains(field);
+
+    private static string Crc(decimal amount) => $"? {amount:N2}";
 }

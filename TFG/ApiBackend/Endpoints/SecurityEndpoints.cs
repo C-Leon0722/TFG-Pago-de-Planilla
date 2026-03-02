@@ -72,5 +72,25 @@ public static class SecurityEndpoints
             return success ? Results.Ok() : Results.NotFound();
         })
         .WithName("ActivateAccount");
+
+        group.MapPut("/accounts/{accountUuid:guid}/password", async ( Guid accountUuid,
+            UpdateAccountPasswordDTO dto,
+            ClaimsPrincipal principal,
+            SecurityUseCase securityUseCase) =>
+        {
+            if (!principal.IsInRole("Admin"))
+                return Results.Forbid();
+
+            try
+            {
+                var success = await securityUseCase.UpdateAccountPasswordAsync(accountUuid, dto.NewPassword);
+                return success ? Results.Ok() : Results.NotFound();
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.BadRequest(ex.Message);
+            }
+        })
+        .WithName("UpdateAccountPassword");
     }
 }

@@ -60,7 +60,9 @@
                     </div>
                 }
 
-                <button class="btn btn-sm btn-outline-light d-flex align-items-center" @onclick="HandleLogout" disabled="_isLoading">
+                <button class="btn btn-sm btn-outline-light d-flex align-items-center"
+                        @onclick="HandleLogout"
+                        disabled="@_isLoading">
                     @if (_isLoading)
                     {
                         <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>

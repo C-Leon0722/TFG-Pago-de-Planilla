@@ -58,6 +58,8 @@ namespace Aplicacion.UseCases
             {
                 Uuid = Guid.CreateVersion7(),
                 AccountUuid = newAccount.Uuid,
+                RefreshToken = Guid.NewGuid().ToString("N"),
+                RefreshTokenExpiration = DateTime.UtcNow,
                 TokenVersion = 1,
                 CreatedAt = DateTime.UtcNow,
             };

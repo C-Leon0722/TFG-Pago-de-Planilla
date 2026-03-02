@@ -10,6 +10,8 @@ namespace Aplicacion.DTOs.Employee
         public decimal NoticePaid { get; set; }
         public decimal UnusedVacationPaid { get; set; }
         public decimal SeverancePaid { get; set; }
+        public decimal ProportionalBonusPaid { get; set; }
+        public decimal TotalSettlement { get; set; }
         public DateTime CreatedAt { get; set; }
     }
 }

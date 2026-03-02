@@ -14,7 +14,15 @@
             <div class="row align-items-center">
                 <div class="col-12 col-md-8">
                     <div class="mb-1 text-muted">Fecha y hora actual</div>
-                    <div class="h4 mb-3">@_currentTime.ToString("dd/MM/yyyy HH:mm:ss")</div>
+                    <div class="h4 mb-2">@_currentTime.ToString("dd/MM/yyyy HH:mm:ss")</div>
+                    <div class="mb-3 text-muted">
+                        Horario esperado:
+                        <strong>
+                            @(CurrentExpectedStartTime?.ToString("HH:mm") ?? "No definido")
+                            -
+                            @(CurrentExpectedEndTime?.ToString("HH:mm") ?? "No definido")
+                        </strong>
+                    </div>
 
                     @if (_todayRecord is null)
                     {
@@ -22,13 +30,27 @@
                     }
                     else if (_todayRecord.CheckIn.HasValue && !_todayRecord.CheckOut.HasValue)
                     {
-                        <div class="alert alert-info mb-0">Entrada registrada: @_todayRecord.CheckIn.Value.ToLocalTime().ToString("hh:mm tt")</div>
+                        <div class="alert alert-info mb-0">
+                            Entrada registrada: @_todayRecord.CheckIn.Value.ToLocalTime().ToString("hh:mm tt")
+                            @if (_todayRecord.ExpectedStartTime.HasValue)
+                            {
+                                <span class="ms-2">(Horario: @_todayRecord.ExpectedStartTime.Value.ToString("HH:mm"))</span>
+                            }
+                            @if (_todayRecord.IsLate)
+                            {
+                                <span class="ms-2 badge bg-danger">Tardía (@_todayRecord.MinutesLate min)</span>
+                            }
+                        </div>
                     }
                     else
                     {
                         <div class="alert alert-success mb-0">
                             Jornada cerrada. Entrada: @_todayRecord.CheckIn?.ToLocalTime().ToString("hh:mm tt") -
                             Salida: @_todayRecord.CheckOut?.ToLocalTime().ToString("hh:mm tt")
+                            @if (_todayRecord.IsLate)
+                            {
+                                <span class="ms-2 badge bg-danger">Tardía (@_todayRecord.MinutesLate min)</span>
+                            }
                         </div>
                     }
                 </div>
@@ -56,7 +78,7 @@
 
     <div class="card">
         <div class="card-header">
-            <h5 class="mb-0">Historial (últimos 30 días)</h5>
+            <h5 class="mb-0">Historial (últimos 14 días)</h5>
         </div>
         <div class="card-body p-0">
             <div class="table-responsive">
@@ -64,9 +86,11 @@
                     <thead>
                         <tr>
                             <th>Fecha</th>
+                            <th>Horario esperado</th>
                             <th>Entrada</th>
                             <th>Salida</th>
                             <th>Horas trabajadas</th>
+                            <th>Min tardía</th>
                             <th>Estado</th>
                         </tr>
                     </thead>
@@ -75,9 +99,11 @@
                         {
                             <tr>
                                 <td>@item.WorkDate.ToString("dd/MM/yyyy")</td>
+                                <td>@(item.ExpectedStartTime?.ToString("HH:mm") ?? "-")</td>
                                 <td>@(item.CheckIn?.ToLocalTime().ToString("hh:mm tt") ?? "-")</td>
                                 <td>@(item.CheckOut?.ToLocalTime().ToString("hh:mm tt") ?? "-")</td>
                                 <td>@(item.HoursWorked.HasValue ? item.HoursWorked.Value.ToString("N2") : "-")</td>
+                                <td>@(item.IsLate ? item.MinutesLate.ToString() : "-")</td>
                                 <td><span class="badge @GetStatusBadge(item.Status)">@item.Status</span></td>
                             </tr>
                         }
@@ -94,6 +120,8 @@
     private bool _isActing;
     private DateTime _currentTime = DateTime.Now;
     private Timer? _clockTimer;
+    private TimeOnly? _expectedStartFromContract;
+    private TimeOnly? _expectedEndFromContract;
 
     protected override async Task OnInitializedAsync()
     {
@@ -105,14 +133,25 @@
 
     private bool CanCheckOut => _todayRecord is not null && _todayRecord.CheckIn.HasValue && !_todayRecord.CheckOut.HasValue;
 
+    private TimeOnly? CurrentExpectedStartTime =>
+        _todayRecord?.ExpectedStartTime
+        ?? _expectedStartFromContract
+        ?? _attendances
+            .Where(a => a.ExpectedStartTime.HasValue)
+            .OrderByDescending(a => a.WorkDate)
+            .Select(a => a.ExpectedStartTime)
+            .FirstOrDefault();
+
+    private TimeOnly? CurrentExpectedEndTime => _expectedEndFromContract;
+
     private IEnumerable<AttendanceHistoryRow> HistoryRows
     {
         get
         {
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var today = DateOnly.FromDateTime(DateTime.Now);
             var itemsByDate = _attendances.ToDictionary(a => a.WorkDate, a => a);
 
-            for (var i = 0; i < 30; i++)
+            for (var i = 0; i < 14; i++)
             {
                 var date = today.AddDays(-i);
                 if (itemsByDate.TryGetValue(date, out var attendance))
@@ -120,9 +159,12 @@
                     yield return new AttendanceHistoryRow
                     {
                         WorkDate = date,
+                        ExpectedStartTime = attendance.ExpectedStartTime,
                         CheckIn = attendance.CheckIn,
                         CheckOut = attendance.CheckOut,
                         HoursWorked = attendance.HoursWorked,
+                        IsLate = attendance.IsLate,
+                        MinutesLate = attendance.MinutesLate,
                         Status = GetAttendanceStatus(attendance)
                     };
                 }
@@ -150,8 +192,17 @@
         _attendances.Clear();
         _attendances.AddRange(result.Data.OrderByDescending(x => x.WorkDate));
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = DateOnly.FromDateTime(DateTime.Now);
         _todayRecord = _attendances.FirstOrDefault(x => x.WorkDate == today);
+
+        await LoadExpectedScheduleAsync();
+    }
+
+    private async Task LoadExpectedScheduleAsync()
+    {
+        var result = await ApiService.GetApiDataAsync<ActiveContractDTO>("api/employment-contracts/mine/active");
+        _expectedStartFromContract = result.IsSuccess ? result.Data?.ExpectedStartTime : null;
+        _expectedEndFromContract = result.IsSuccess ? result.Data?.ExpectedEndTime : null;
     }
 
     private async Task CheckInAsync()
@@ -217,6 +268,12 @@
 
     private static string GetAttendanceStatus(AttendanceDTO attendance)
     {
+        if (string.Equals(attendance.Status, "OVERTIME", StringComparison.OrdinalIgnoreCase))
+            return "Tiempo extra";
+
+        if (attendance.IsLate)
+            return "Tardía";
+
         if (attendance.CheckIn.HasValue && attendance.CheckOut.HasValue)
             return "Completo";
 
@@ -230,7 +287,9 @@
     {
         "Completo" => "bg-success",
         "Incompleto" => "bg-warning text-dark",
-        _ => "bg-danger"
+        "Tardía" => "bg-danger",
+        "Tiempo extra" => "bg-info text-dark",
+        _ => "bg-secondary"
     };
 
     public void Dispose()
@@ -238,12 +297,21 @@
         _clockTimer?.Dispose();
     }
 
+    private sealed class ActiveContractDTO
+    {
+        public TimeOnly? ExpectedStartTime { get; set; }
+        public TimeOnly? ExpectedEndTime { get; set; }
+    }
+
     private sealed class AttendanceHistoryRow
     {
         public DateOnly WorkDate { get; set; }
+        public TimeOnly? ExpectedStartTime { get; set; }
         public DateTime? CheckIn { get; set; }
         public DateTime? CheckOut { get; set; }
         public decimal? HoursWorked { get; set; }
+        public bool IsLate { get; set; }
+        public int MinutesLate { get; set; }
         public string Status { get; set; } = "Ausente";
     }
 }

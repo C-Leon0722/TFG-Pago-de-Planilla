@@ -45,6 +45,8 @@ namespace Aplicacion.UseCases
                 LastName = personDTO.LastName,
                 Email = personDTO.Email,
                 Phone = personDTO.Phone,
+                DateOfBirth = personDTO.DateOfBirth,
+                Address = personDTO.Address,
                 CreatedAt = DateTime.UtcNow,
             };
 
@@ -64,6 +66,8 @@ namespace Aplicacion.UseCases
                     .SetProperty(m => m.LastName, personDTO.LastName)
                     .SetProperty(m => m.Email, personDTO.Email)
                     .SetProperty(m => m.Phone, personDTO.Phone)
+                    .SetProperty(m => m.DateOfBirth, personDTO.DateOfBirth)
+                    .SetProperty(m => m.Address, personDTO.Address)
                     .SetProperty(m => m.UpdatedAt, DateTime.UtcNow)
                     );
 

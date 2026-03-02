@@ -9,6 +9,7 @@ namespace Aplicacion.UseCases
     public class AttendanceUseCase
     {
         private readonly TFGContext _db;
+        private static readonly TimeZoneInfo BusinessTimeZone = ResolveBusinessTimeZone();
 
         public AttendanceUseCase(TFGContext db)
         {
@@ -18,7 +19,7 @@ namespace Aplicacion.UseCases
         // 🔹 CHECK-IN
         public async Task<bool> CheckIn(Guid employeeUuid, string source = "WEB")
         {
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var today = GetBusinessToday();
 
             var employeeActive = await _db.Employees
                 .AnyAsync(e =>
@@ -29,15 +30,14 @@ namespace Aplicacion.UseCases
             if (!employeeActive)
                 return false;
 
-            var exists = await _db.Attendances
+            var todayAttendanceExists = await _db.Attendances
                 .AnyAsync(a =>
                     a.EmployeeUuid == employeeUuid &&
                     a.WorkDate == today &&
-                    a.DeletedAt == null &&
-                    a.CheckOut == null);
+                    a.DeletedAt == null);
 
-            if (exists)
-                return false;
+            if (todayAttendanceExists)
+                return true;
 
             var attendance = new Attendance
             {
@@ -45,7 +45,7 @@ namespace Aplicacion.UseCases
                 EmployeeUuid = employeeUuid,
                 WorkDate = today,
                 CheckIn = DateTime.UtcNow,
-                Source = source,
+                Status = source,
                 CreatedAt = DateTime.UtcNow
             };
 
@@ -58,7 +58,7 @@ namespace Aplicacion.UseCases
         // 🔹 CHECK-OUT
         public async Task<bool> CheckOut(Guid employeeUuid)
         {
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var today = GetBusinessToday();
 
             var attendance = await _db.Attendances
                 .Where(a =>
@@ -72,7 +72,8 @@ namespace Aplicacion.UseCases
                 return false;
 
             var checkout = DateTime.UtcNow;
-            var hours = (decimal)(checkout - attendance.CheckIn.Value).TotalHours;
+            var checkInUtc = NormalizeAsUtc(attendance.CheckIn.Value);
+            var hours = (decimal)(checkout - checkInUtc).TotalHours;
 
             attendance.CheckOut = checkout;
             attendance.HoursWorked = Math.Round(hours, 2);
@@ -121,7 +122,7 @@ namespace Aplicacion.UseCases
 
             var directorDepartmentUuid = directorAccount.EmployeeUu.DepartmentUuid;
             var directorCompanyUuid = directorAccount.EmployeeUu.CompanyUuid;
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var today = GetBusinessToday();
 
             var employeesQuery = _db.Employees
                 .AsNoTracking()
@@ -147,25 +148,55 @@ namespace Aplicacion.UseCases
                 .Where(a => employeeUuids.Contains(a.EmployeeUuid) && a.WorkDate == today && a.DeletedAt == null)
                 .ToListAsync();
 
+            var contracts = await _db.EmploymentContracts
+                .AsNoTracking()
+                .Include(c => c.WorkScheduleUu)
+                .Where(c =>
+                    employeeUuids.Contains(c.EmployeeUuid) &&
+                    c.DeletedAt == null &&
+                    c.StartDate <= today &&
+                    (c.EndDate == null || c.EndDate >= today))
+                .OrderByDescending(c => c.StartDate)
+                .ToListAsync();
+
             var attendancesByEmployee = attendances.ToDictionary(a => a.EmployeeUuid, a => a);
+            var scheduleByEmployee = contracts
+                .GroupBy(c => c.EmployeeUuid)
+                .ToDictionary(g => g.Key, g => g.First().WorkScheduleUu?.DayStart);
 
             var result = employees
                 .Select(e =>
                 {
                     attendancesByEmployee.TryGetValue(e.Uuid, out var attendance);
+                    scheduleByEmployee.TryGetValue(e.Uuid, out var expectedStartTime);
+
+                    var normalizedCheckIn = attendance?.CheckIn.HasValue == true
+                        ? NormalizeAsUtc(attendance.CheckIn.Value)
+                        : (DateTime?)null;
+                    var normalizedCheckOut = attendance?.CheckOut.HasValue == true
+                        ? NormalizeAsUtc(attendance.CheckOut.Value)
+                        : (DateTime?)null;
+
+                    var (isLate, minutesLate) = CalculateLate(normalizedCheckIn, expectedStartTime);
+
                     return new TeamAttendanceItemDTO
                     {
                         EmployeeUuid = e.Uuid,
                         EmployeeName = $"{e.PersonUu.FirstName} {e.PersonUu.LastName}",
                         DepartmentName = e.DepartmentUu?.Name ?? "Sin departamento",
-                        CheckIn = attendance?.CheckIn,
-                        CheckOut = attendance?.CheckOut,
+                        CheckIn = normalizedCheckIn,
+                        CheckOut = normalizedCheckOut,
                         HoursWorked = attendance?.HoursWorked,
+                        ExpectedStartTime = expectedStartTime,
+                        IsLate = isLate,
+                        MinutesLate = minutesLate,
                         Status = attendance is null
                             ? "Sin marca"
-                            : attendance.CheckOut.HasValue
-                                ? "Completo"
-                                : "Incompleto"
+                            : isLate
+                                ? "Tardía"
+                                : attendance.CheckOut.HasValue
+                                    ? "Completo"
+                                    : "Incompleto"
                     };
                 })
                 .OrderBy(x => x.EmployeeName)
@@ -175,15 +206,65 @@ namespace Aplicacion.UseCases
         }
 
         // 🔹 CONSULTA POR EMPLEADO
-        public async Task<List<Attendance>> GetByEmployee(Guid employeeUuid)
+        public async Task<List<AttendanceDTO>> GetByEmployee(Guid employeeUuid)
         {
-            return await _db.Attendances
+            var attendances = await _db.Attendances
                 .AsNoTracking()
                 .Where(a =>
                     a.EmployeeUuid == employeeUuid &&
                     a.DeletedAt == null)
                 .OrderByDescending(a => a.WorkDate)
                 .ToListAsync();
+
+            if (!attendances.Any())
+                return [];
+
+            var fromDate = attendances.Min(a => a.WorkDate);
+            var toDate = attendances.Max(a => a.WorkDate);
+
+            var contracts = await _db.EmploymentContracts
+                .AsNoTracking()
+                .Include(c => c.WorkScheduleUu)
+                .Where(c =>
+                    c.EmployeeUuid == employeeUuid &&
+                    c.DeletedAt == null &&
+                    c.StartDate <= toDate &&
+                    (c.EndDate == null || c.EndDate >= fromDate))
+                .OrderByDescending(c => c.StartDate)
+                .ToListAsync();
+
+            return attendances
+                .Select(a =>
+                {
+                    var expectedStart = contracts
+                        .Where(c => c.StartDate <= a.WorkDate && (c.EndDate == null || c.EndDate >= a.WorkDate))
+                        .OrderByDescending(c => c.StartDate)
+                        .Select(c => c.WorkScheduleUu.DayStart)
+                        .FirstOrDefault();
+
+                    var hasSchedule = contracts.Any(c => c.StartDate <= a.WorkDate && (c.EndDate == null || c.EndDate >= a.WorkDate));
+                    var expected = hasSchedule ? expectedStart : (TimeOnly?)null;
+
+                    var normalizedCheckIn = a.CheckIn.HasValue ? NormalizeAsUtc(a.CheckIn.Value) : (DateTime?)null;
+                    var normalizedCheckOut = a.CheckOut.HasValue ? NormalizeAsUtc(a.CheckOut.Value) : (DateTime?)null;
+
+                    var (isLate, minutesLate) = CalculateLate(normalizedCheckIn, expected);
+
+                    return new AttendanceDTO
+                    {
+                        Uuid = a.Uuid,
+                        EmployeeUuid = a.EmployeeUuid,
+                        WorkDate = a.WorkDate,
+                        CheckIn = normalizedCheckIn,
+                        CheckOut = normalizedCheckOut,
+                        HoursWorked = a.HoursWorked,
+                        Status = a.Status,
+                        ExpectedStartTime = expected,
+                        IsLate = isLate,
+                        MinutesLate = minutesLate
+                    };
+                })
+                .ToList();
         }
 
         // 🔹 CONSULTA POR RANGO
@@ -236,6 +317,68 @@ namespace Aplicacion.UseCases
             }
 
             return targetEmployee.CompanyUuid == directorAccount.EmployeeUu.CompanyUuid;
+        }
+
+        private static (bool IsLate, int MinutesLate) CalculateLate(DateTime? checkIn, TimeOnly? expectedStart)
+        {
+            if (!checkIn.HasValue || !expectedStart.HasValue)
+                return (false, 0);
+
+            var localCheckIn = ToBusinessLocalTime(checkIn.Value);
+            if (localCheckIn.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+                return (false, 0);
+
+            var expectedDateTime = localCheckIn.Date + expectedStart.Value.ToTimeSpan();
+            var delay = localCheckIn - expectedDateTime;
+
+            if (delay <= TimeSpan.Zero)
+                return (false, 0);
+
+            return (true, (int)Math.Round(delay.TotalMinutes));
+        }
+
+        private static bool IsWeekend(DateOnly date)
+        {
+            var day = date.DayOfWeek;
+            return day is DayOfWeek.Saturday or DayOfWeek.Sunday;
+        }
+
+        private static DateOnly GetBusinessToday() => DateOnly.FromDateTime(ToBusinessLocalTime(DateTime.UtcNow));
+
+        private static DateTime NormalizeAsUtc(DateTime value)
+        {
+            if (value.Kind == DateTimeKind.Utc)
+                return value;
+
+            if (value.Kind == DateTimeKind.Local)
+                return value.ToUniversalTime();
+
+            return DateTime.SpecifyKind(value, DateTimeKind.Utc);
+        }
+
+        private static DateTime ToBusinessLocalTime(DateTime value)
+        {
+            var utc = NormalizeAsUtc(value);
+            return TimeZoneInfo.ConvertTimeFromUtc(utc, BusinessTimeZone);
+        }
+
+        private static TimeZoneInfo ResolveBusinessTimeZone()
+        {
+            try
+            {
+                return TimeZoneInfo.FindSystemTimeZoneById("Central America Standard Time");
+            }
+            catch
+            {
+                try
+                {
+                    return TimeZoneInfo.FindSystemTimeZoneById("America/Costa_Rica");
+                }
+                catch
+                {
+                    return TimeZoneInfo.Utc;
+                }
+            }
         }
     }
 }

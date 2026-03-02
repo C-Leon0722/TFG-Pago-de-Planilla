@@ -8,10 +8,12 @@ namespace Aplicacion.UseCases;
 public class SecurityUseCase
 {
     private readonly TFGContext _db;
+    private readonly AccountUseCase _accountUseCase;
 
-    public SecurityUseCase(TFGContext db)
+    public SecurityUseCase(TFGContext db, AccountUseCase accountUseCase)
     {
         _db = db;
+        _accountUseCase = accountUseCase;
     }
 
     public async Task<List<AccountSecurityDTO>> GetAccountsByCompanyAsync(Guid companyUuid)
@@ -69,5 +71,35 @@ public class SecurityUseCase
                 .SetProperty(a => a.UpdatedAt, DateTime.UtcNow));
 
         return affected == 1;
+    }
+
+    public async Task<bool> UpdateAccountPasswordAsync(Guid accountUuid, string newPassword)
+    {
+        if (string.IsNullOrWhiteSpace(newPassword))
+            throw new ArgumentException("La nueva contraseña es requerida.");
+
+        var accountExists = await _db.Accounts.AnyAsync(a => a.Uuid == accountUuid && a.DeletedAt == null);
+        if (!accountExists)
+            return false;
+
+        var updated = await _accountUseCase.UpdatePassword(accountUuid, newPassword);
+        if (!updated)
+            return false;
+
+        var tokens = await _db.AccountTokens
+            .Where(t => t.AccountUuid == accountUuid)
+            .ToListAsync();
+
+        foreach (var token in tokens)
+        {
+            token.RefreshToken = $"revoked-{Guid.NewGuid():N}";
+            token.RefreshTokenExpiration = DateTime.UtcNow;
+            token.RevokedAt = DateTime.UtcNow;
+            token.TokenVersion += 1;
+        }
+
+        await _db.SaveChangesAsync();
+
+        return true;
     }
 }

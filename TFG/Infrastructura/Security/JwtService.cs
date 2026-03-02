@@ -30,6 +30,7 @@ public class JwtService
             new("AccountUuid", account.Uuid.ToString()),
             new("EmployeeUuid", account.EmployeeUuid.ToString()),
             new("NationalId",  account.PersonUu!.NationalId),
+            new("CompanyUuid", account.CompanyUuid.ToString()),
             new(ClaimTypes.Email, account.PersonUu!.Email),
             new(ClaimTypes.Role, account.RoleUu!.Name),
             new("RoleLevel", account.RoleUu.Level.ToString()),

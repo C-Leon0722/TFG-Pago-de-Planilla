@@ -30,12 +30,24 @@ public sealed class BonusUseCase
         if (req.OnlyActiveEmployees)
             employeesQuery = employeesQuery.Where(e => e.Status == "ACTIVE");
 
-        var employeeUuids = await employeesQuery
-            .Select(e => e.Uuid)
+        var employees = await employeesQuery
+            .AsNoTracking()
+            .Include(e => e.PersonUu)
+            .Select(e => new
+            {
+                e.Uuid,
+                e.HireDate,
+                Name = (e.PersonUu.FirstName + " " + e.PersonUu.LastName).Trim()
+            })
             .ToListAsync();
+
+        var employeeUuids = employees.Select(e => e.Uuid).ToList();
 
         if (employeeUuids.Count == 0)
             return new List<BonusRecordResponse>();
+
+        var employeeNames = employees.ToDictionary(x => x.Uuid, x => x.Name);
+        var employeeHireDates = employees.ToDictionary(x => x.Uuid, x => x.HireDate);
 
         // Con DateOnly -> DateTime para filtrar por CreatedAt del Payslip
         var startDt = periodStart.ToDateTime(TimeOnly.MinValue);
@@ -56,6 +68,22 @@ public sealed class BonusUseCase
 
         var baseMap = baseByEmployee.ToDictionary(x => x.EmployeeUuid, x => x.Base);
 
+        var periodDays = (periodEnd.DayNumber - periodStart.DayNumber) + 1;
+
+        var fallbackContractBase = await _db.EmploymentContracts
+            .AsNoTracking()
+            .Where(c => employeeUuids.Contains(c.EmployeeUuid) && c.DeletedAt == null)
+            .Where(c => c.StartDate <= periodEnd && (c.EndDate == null || c.EndDate >= periodStart))
+            .GroupBy(c => c.EmployeeUuid)
+            .Select(g => new
+            {
+                EmployeeUuid = g.Key,
+                BaseSalary = g.OrderByDescending(x => x.StartDate).Select(x => x.BaseSalary).FirstOrDefault()
+            })
+            .ToListAsync();
+
+        var fallbackMap = fallbackContractBase.ToDictionary(x => x.EmployeeUuid, x => x.BaseSalary);
+
         // Records existentes del año
         var existing = await _db.BonusRecords
             .Where(a => employeeUuids.Contains(a.EmployeeUuid) && a.Year == req.Year)
@@ -67,17 +95,50 @@ public sealed class BonusUseCase
 
         foreach (var empUuid in employeeUuids)
         {
-            baseMap.TryGetValue(empUuid, out var baseAmount);
-            if (baseAmount < 0) baseAmount = 0;
+            baseMap.TryGetValue(empUuid, out var payslipBase);
+
+            var usingFallback = false;
+            var baseAmount = payslipBase;
+
+            if (baseAmount <= 0 && fallbackMap.TryGetValue(empUuid, out var contractBase) && contractBase > 0)
+            {
+                employeeHireDates.TryGetValue(empUuid, out var hireDate);
+
+                var workedStart = hireDate > periodStart ? hireDate : periodStart;
+                if (workedStart <= periodEnd && periodDays > 0)
+                {
+                    var workedDays = (periodEnd.DayNumber - workedStart.DayNumber) + 1;
+                    var workFactor = workedDays / (decimal)periodDays;
+
+                    baseAmount = contractBase * 12m * workFactor;
+                }
+                else
+                {
+                    baseAmount = 0m;
+                }
+
+                usingFallback = true;
+            }
+
+            if (baseAmount < 0)
+                baseAmount = 0;
 
             var bonusAmount = decimal.Round(baseAmount / 12m, 2, MidpointRounding.AwayFromZero);
+
+            if (usingFallback)
+            {
+                bonusAmount = decimal.Round(baseAmount / 12m, 2, MidpointRounding.AwayFromZero);
+            }
+
+            employeeNames.TryGetValue(empUuid, out var employeeName);
+            employeeName ??= empUuid.ToString();
 
             if (existingMap.TryGetValue(empUuid, out var record))
             {
                 // Si está pagado, no lo tocamos para no dañar histórico
                 if (record.PaidAt is not null)
                 {
-                    results.Add(ToResponse(record));
+                    results.Add(ToResponse(record, employeeName));
                     continue;
                 }
 
@@ -87,7 +148,7 @@ public sealed class BonusUseCase
                 record.BaseAmount = baseAmount;
                 record.BonusAmount = bonusAmount;
 
-                results.Add(ToResponse(record));
+                results.Add(ToResponse(record, employeeName));
             }
             else
             {
@@ -104,7 +165,7 @@ public sealed class BonusUseCase
                 };
 
                 _db.BonusRecords.Add(newRecord);
-                results.Add(ToResponse(newRecord));
+                results.Add(ToResponse(newRecord, employeeName));
             }
         }
 
@@ -117,18 +178,30 @@ public sealed class BonusUseCase
         if (companyUuid == Guid.Empty) throw new ArgumentException("CompanyUuid requerido");
         if (year < 1900 || year > 3000) throw new ArgumentException("Year inválido");
 
-        // Filtrar por empresa vía join con Employee (porque BonusRecord no tiene CompanyUuid)
         var records = await _db.BonusRecords
             .AsNoTracking()
             .Where(a => a.Year == year)
-            .Join(_db.Employees.AsNoTracking().Where(e => e.CompanyUuid == companyUuid && e.DeletedAt == null),
-                  a => a.EmployeeUuid,
-                  e => e.Uuid,
-                  (a, e) => a)
-            .OrderBy(a => a.EmployeeUuid) // No hay CreatedAt, así que orden estable
+            .Join(
+                _db.Employees.AsNoTracking().Where(e => e.CompanyUuid == companyUuid),
+                a => a.EmployeeUuid,
+                e => e.Uuid,
+                (a, e) => new { Record = a, e.PersonUuid })
+            .Join(
+                _db.People.AsNoTracking(),
+                x => x.PersonUuid,
+                p => p.Uuid,
+                (x, p) => new
+                {
+                    x.Record,
+                    EmployeeName = (p.FirstName + " " + p.LastName).Trim()
+                })
+            .OrderBy(x => x.Record.EmployeeUuid)
             .ToListAsync();
 
-        return records.Select(ToResponse).ToList();
+        return records.Select(x => ToResponse(
+            x.Record,
+            string.IsNullOrWhiteSpace(x.EmployeeName) ? x.Record.EmployeeUuid.ToString() : x.EmployeeName
+        )).ToList();
     }
 
     public async Task MarkAsPaidAsync(Guid bonusRecordUuid, DateOnly paidAt)
@@ -147,10 +220,11 @@ public sealed class BonusUseCase
         await _db.SaveChangesAsync();
     }
 
-    private static BonusRecordResponse ToResponse(BonusRecord a) => new()
+    private static BonusRecordResponse ToResponse(BonusRecord a, string employeeName) => new()
     {
         Uuid = a.Uuid,
         EmployeeUuid = a.EmployeeUuid,
+        EmployeeName = employeeName,
         Year = a.Year,
         PeriodStart = a.PeriodStart,
         PeriodEnd = a.PeriodEnd,

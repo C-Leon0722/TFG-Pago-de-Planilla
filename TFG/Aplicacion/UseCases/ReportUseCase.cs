@@ -1,4 +1,5 @@
 using Aplicacion.DTOs.Reports;
+using Aplicacion.Services;
 using Infrastructura.Contexto;
 using Microsoft.EntityFrameworkCore;
 
@@ -7,40 +8,177 @@ namespace Aplicacion.UseCases;
 public class ReportUseCase
 {
     private readonly TFGContext _db;
+    private readonly IPayrollRuntimeSettingsService _runtimeSettingsService;
 
-    public ReportUseCase(TFGContext db)
+    public ReportUseCase(TFGContext db, IPayrollRuntimeSettingsService runtimeSettingsService)
     {
         _db = db;
+        _runtimeSettingsService = runtimeSettingsService;
     }
 
     public async Task<List<AttendanceReportItemDTO>> GetAttendanceReportAsync(
-        Guid companyUuid, 
-        DateOnly fromDate, 
-        DateOnly toDate)
+        Guid companyUuid,
+        DateOnly fromDate,
+        DateOnly toDate,
+        Guid? departmentUuid = null,
+        Guid? employeeUuid = null)
     {
-        var result = await _db.Attendances
+        var employeesQuery = _db.Employees
             .AsNoTracking()
-            .Include(a => a.EmployeeUu)
-                .ThenInclude(e => e.PersonUu)
-            .Include(a => a.EmployeeUu)
-                .ThenInclude(e => e.DepartmentUu)
-            .Where(a => a.EmployeeUu.CompanyUuid == companyUuid && a.DeletedAt == null)
+            .Include(e => e.PersonUu)
+            .Include(e => e.DepartmentUu)
+            .Where(e => e.CompanyUuid == companyUuid && e.DeletedAt == null);
+
+        if (departmentUuid.HasValue && departmentUuid.Value != Guid.Empty)
+            employeesQuery = employeesQuery.Where(e => e.DepartmentUuid == departmentUuid.Value);
+
+        if (employeeUuid.HasValue && employeeUuid.Value != Guid.Empty)
+            employeesQuery = employeesQuery.Where(e => e.Uuid == employeeUuid.Value);
+
+        var employees = await employeesQuery.ToListAsync();
+        if (!employees.Any())
+            return [];
+
+        var employeeIds = employees.Select(e => e.Uuid).ToList();
+
+        var attendances = await _db.Attendances
+            .AsNoTracking()
+            .Where(a => employeeIds.Contains(a.EmployeeUuid) && a.DeletedAt == null)
             .Where(a => a.WorkDate >= fromDate && a.WorkDate <= toDate)
-            .OrderBy(a => a.WorkDate)
-            .ThenBy(a => a.EmployeeUu.PersonUu.LastName)
-            .Select(a => new AttendanceReportItemDTO
+            .ToListAsync();
+
+        var approvedLeaves = await _db.LeaveRequests
+            .AsNoTracking()
+            .Include(lr => lr.LeaveTypeUu)
+            .Where(lr => employeeIds.Contains(lr.EmployeeUuid) && lr.DeletedAt == null && lr.Status == "APPROVED")
+            .Where(lr => lr.StartDate <= toDate && lr.EndDate >= fromDate)
+            .Select(lr => new
             {
-                EmployeeUuid = a.EmployeeUuid,
-                EmployeeName = $"{a.EmployeeUu.PersonUu.FirstName} {a.EmployeeUu.PersonUu.LastName}",
-                DepartmentName = a.EmployeeUu.DepartmentUu.Name ?? "Sin departamento",
-                WorkDate = a.WorkDate,
-                CheckIn = a.CheckIn,
-                CheckOut = a.CheckOut,
-                HoursWorked = a.HoursWorked
+                lr.EmployeeUuid,
+                lr.StartDate,
+                lr.EndDate,
+                LeaveLabel = lr.LeaveTypeUu.Code == "VAC"
+                    ? "Vacaciones"
+                    : lr.LeaveTypeUu.Code == "INC"
+                        ? "Incapacidad"
+                        : "Permiso"
             })
             .ToListAsync();
 
+        var contracts = await _db.EmploymentContracts
+            .AsNoTracking()
+            .Include(c => c.WorkScheduleUu)
+            .Where(c => employeeIds.Contains(c.EmployeeUuid) && c.DeletedAt == null)
+            .Where(c => c.StartDate <= toDate && (c.EndDate == null || c.EndDate >= fromDate))
+            .OrderByDescending(c => c.StartDate)
+            .ToListAsync();
+
+        var attendanceByEmployeeDate = attendances.ToDictionary(a => (a.EmployeeUuid, a.WorkDate), a => a);
+        var leaveByEmployeeDate = new Dictionary<(Guid EmployeeUuid, DateOnly Date), string>();
+
+        foreach (var leave in approvedLeaves)
+        {
+            for (var d = leave.StartDate; d <= leave.EndDate; d = d.AddDays(1))
+            {
+                if (d < fromDate || d > toDate)
+                    continue;
+
+                leaveByEmployeeDate[(leave.EmployeeUuid, d)] = leave.LeaveLabel;
+            }
+        }
+
+        var result = new List<AttendanceReportItemDTO>();
+
+        foreach (var employee in employees.OrderBy(e => e.PersonUu.LastName).ThenBy(e => e.PersonUu.FirstName))
+        {
+            var datesWithAttendance = attendances
+                .Where(a => a.EmployeeUuid == employee.Uuid)
+                .Select(a => a.WorkDate);
+
+            var datesWithLeave = leaveByEmployeeDate
+                .Where(k => k.Key.EmployeeUuid == employee.Uuid)
+                .Select(k => k.Key.Date);
+
+            var relevantDates = datesWithAttendance
+                .Concat(datesWithLeave)
+                .Distinct()
+                .OrderBy(d => d)
+                .ToList();
+
+            foreach (var date in relevantDates)
+            {
+                attendanceByEmployeeDate.TryGetValue((employee.Uuid, date), out var attendance);
+                leaveByEmployeeDate.TryGetValue((employee.Uuid, date), out var leaveLabel);
+
+                var expectedStart = contracts
+                    .Where(c => c.EmployeeUuid == employee.Uuid)
+                    .Where(c => c.StartDate <= date && (c.EndDate == null || c.EndDate >= date))
+                    .OrderByDescending(c => c.StartDate)
+                    .Select(c => (TimeOnly?)c.WorkScheduleUu.DayStart)
+                    .FirstOrDefault();
+
+                var (isLate, minutesLate) = CalculateLate(attendance?.CheckIn, expectedStart);
+                var status = attendance is null
+                    ? leaveLabel ?? "Sin marca"
+                    : isLate
+                        ? "Tardía"
+                        : attendance.CheckOut.HasValue
+                            ? "Completo"
+                            : "Incompleto";
+
+                result.Add(new AttendanceReportItemDTO
+                {
+                    EmployeeUuid = employee.Uuid,
+                    EmployeeName = $"{employee.PersonUu.FirstName} {employee.PersonUu.LastName}",
+                    DepartmentName = employee.DepartmentUu?.Name ?? "Sin departamento",
+                    WorkDate = date,
+                    ExpectedStartTime = expectedStart,
+                    CheckIn = attendance?.CheckIn,
+                    CheckOut = attendance?.CheckOut,
+                    HoursWorked = attendance?.HoursWorked,
+                    Status = status,
+                    MinutesLate = minutesLate
+                });
+            }
+        }
+
         return result;
+    }
+
+    public async Task<List<LateEntriesByEmployeeReportDTO>> GetLateEntriesByEmployeeReportAsync(
+        Guid companyUuid,
+        DateOnly fromDate,
+        DateOnly toDate,
+        Guid? departmentUuid = null,
+        Guid? employeeUuid = null)
+    {
+        var general = await GetAttendanceReportAsync(companyUuid, fromDate, toDate, departmentUuid, employeeUuid);
+
+        return general
+            .Where(x => x.Status == "Tardía")
+            .GroupBy(x => new { x.EmployeeUuid, x.EmployeeName, x.DepartmentName })
+            .Select(g => new LateEntriesByEmployeeReportDTO
+            {
+                EmployeeUuid = g.Key.EmployeeUuid,
+                EmployeeName = g.Key.EmployeeName,
+                DepartmentName = g.Key.DepartmentName,
+                TotalLateEntries = g.Count(),
+                Details = g.OrderBy(x => x.WorkDate)
+                    .Select(x => new LateEntryDetailDTO
+                    {
+                        EmployeeUuid = x.EmployeeUuid,
+                        EmployeeName = x.EmployeeName,
+                        DepartmentName = x.DepartmentName,
+                        WorkDate = x.WorkDate,
+                        ExpectedStartTime = x.ExpectedStartTime,
+                        CheckIn = x.CheckIn,
+                        MinutesLate = x.MinutesLate
+                    })
+                    .ToList()
+            })
+            .OrderByDescending(x => x.TotalLateEntries)
+            .ThenBy(x => x.EmployeeName)
+            .ToList();
     }
 
     public async Task<List<LeaveRequestReportItemDTO>> GetLeaveRequestReportAsync(
@@ -80,33 +218,123 @@ public class ReportUseCase
 
     public async Task<List<PayrollReportItemDTO>> GetPayrollReportAsync(Guid companyUuid)
     {
-        var result = await _db.PayrollRuns
+        var settings = await _runtimeSettingsService.GetAsync();
+        var employerRateTotal =
+            settings.SocialSecurity.EmployerContributionsRates.CcssSem +
+            settings.SocialSecurity.EmployerContributionsRates.CcssIvm +
+            settings.SocialSecurity.EmployerContributionsRates.BancoPopularEmployerOther +
+            settings.SocialSecurity.EmployerContributionsRates.AsignacionesFamiliares +
+            settings.SocialSecurity.EmployerContributionsRates.Imas +
+            settings.SocialSecurity.EmployerContributionsRates.Ina +
+            settings.SocialSecurity.EmployerContributionsRates.BancoPopularEmployerLpt +
+            settings.SocialSecurity.EmployerContributionsRates.Fcl +
+            settings.SocialSecurity.EmployerContributionsRates.PensionComplementaria +
+            settings.SocialSecurity.EmployerContributionsRates.Ins;
+
+        var runs = await _db.PayrollRuns
             .AsNoTracking()
             .Include(pr => pr.PeriodUu)
             .Where(pr => pr.PeriodUu.CalendarUu.CompanyUuid == companyUuid)
             .OrderByDescending(pr => pr.CreatedAt)
-            .Select(pr => new PayrollReportItemDTO
+            .ToListAsync();
+
+        if (!runs.Any())
+            return [];
+
+        var runIds = runs.Select(r => r.Uuid).ToList();
+
+        var payslipAgg = await _db.Payslips
+            .AsNoTracking()
+            .Where(ps => runIds.Contains(ps.PayrollRunUuid))
+            .GroupBy(ps => ps.PayrollRunUuid)
+            .Select(g => new
             {
-                RunUuid = pr.Uuid,
-                PeriodNo = pr.PeriodUu.PeriodNo,
-                PeriodStart = pr.PeriodUu.StartDate,
-                PeriodEnd = pr.PeriodUu.EndDate,
-                TotalEmployees = _db.Payslips
-                    .Count(ps => ps.CreatedAt >= pr.PeriodUu.StartDate.ToDateTime(TimeOnly.MinValue) 
-                        && ps.CreatedAt <= pr.PeriodUu.EndDate.ToDateTime(TimeOnly.MaxValue)),
-                TotalGrossEarnings = _db.Payslips
-                    .Where(ps => ps.CreatedAt >= pr.PeriodUu.StartDate.ToDateTime(TimeOnly.MinValue) 
-                        && ps.CreatedAt <= pr.PeriodUu.EndDate.ToDateTime(TimeOnly.MaxValue))
-                    .Sum(ps => ps.GrossEarnings),
-                TotalDeductions = _db.Payslips
-                    .Where(ps => ps.CreatedAt >= pr.PeriodUu.StartDate.ToDateTime(TimeOnly.MinValue) 
-                        && ps.CreatedAt <= pr.PeriodUu.EndDate.ToDateTime(TimeOnly.MaxValue))
-                    .Sum(ps => ps.TotalDeductions),
-                Status = pr.Status ?? "Ejecutado",
-                ExecutedAt = pr.ExecutedAt ?? pr.CreatedAt
+                PayrollRunUuid = g.Key,
+                TotalEmployees = g.Count(),
+                TotalGross = g.Sum(x => x.GrossEarnings),
+                TotalDeductions = g.Sum(x => x.TotalDeductions)
             })
             .ToListAsync();
 
-        return result;
+        var aggByRun = payslipAgg.ToDictionary(x => x.PayrollRunUuid, x => x);
+
+        return runs.Select(run =>
+        {
+            aggByRun.TryGetValue(run.Uuid, out var agg);
+
+            var totalEmployees = agg?.TotalEmployees ?? 0;
+            var totalGross = agg?.TotalGross ?? 0m;
+            var totalDeductions = agg?.TotalDeductions ?? 0m;
+            var totalNet = totalGross - totalDeductions;
+            var totalEmployerContributions = totalGross * employerRateTotal;
+
+            return new PayrollReportItemDTO
+            {
+                RunUuid = run.Uuid,
+                PeriodNo = run.PeriodUu.PeriodNo,
+                PeriodStart = run.PeriodUu.StartDate,
+                PeriodEnd = run.PeriodUu.EndDate,
+                TotalEmployees = totalEmployees,
+                TotalGrossEarnings = totalGross,
+                TotalDeductions = totalDeductions,
+                TotalNetPaid = totalNet,
+                TotalEmployerContributions = totalEmployerContributions,
+                TotalEmployerCost = totalGross + totalEmployerContributions,
+                Status = run.Status ?? "Ejecutado",
+                ExecutedAt = run.ExecutedAt ?? run.CreatedAt
+            };
+        }).ToList();
+    }
+
+    public async Task<List<PayrollPayslipReportItemDTO>> GetPayrollPayslipReportAsync(Guid companyUuid)
+    {
+        var settings = await _runtimeSettingsService.GetAsync();
+        var employerRateTotal =
+            settings.SocialSecurity.EmployerContributionsRates.CcssSem +
+            settings.SocialSecurity.EmployerContributionsRates.CcssIvm +
+            settings.SocialSecurity.EmployerContributionsRates.BancoPopularEmployerOther +
+            settings.SocialSecurity.EmployerContributionsRates.AsignacionesFamiliares +
+            settings.SocialSecurity.EmployerContributionsRates.Imas +
+            settings.SocialSecurity.EmployerContributionsRates.Ina +
+            settings.SocialSecurity.EmployerContributionsRates.BancoPopularEmployerLpt +
+            settings.SocialSecurity.EmployerContributionsRates.Fcl +
+            settings.SocialSecurity.EmployerContributionsRates.PensionComplementaria +
+            settings.SocialSecurity.EmployerContributionsRates.Ins;
+
+        var payslips = await _db.Payslips
+            .AsNoTracking()
+            .Include(p => p.EmployeeUu)
+                .ThenInclude(e => e.PersonUu)
+            .Where(p => p.EmployeeUu.CompanyUuid == companyUuid)
+            .OrderByDescending(p => p.CreatedAt)
+            .Select(p => new PayrollPayslipReportItemDTO
+            {
+                PayslipUuid = p.Uuid,
+                EmployeeUuid = p.EmployeeUuid,
+                EmployeeName = $"{p.EmployeeUu.PersonUu.FirstName} {p.EmployeeUu.PersonUu.LastName}",
+                CreatedAt = p.CreatedAt,
+                GrossEarnings = p.GrossEarnings,
+                TotalDeductions = p.TotalDeductions,
+                NetPaid = p.GrossEarnings - p.TotalDeductions,
+                EmployerContributions = p.GrossEarnings * employerRateTotal,
+                EmployerTotalCost = p.GrossEarnings + (p.GrossEarnings * employerRateTotal)
+            })
+            .ToListAsync();
+
+        return payslips;
+    }
+
+    private static (bool IsLate, int MinutesLate) CalculateLate(DateTime? checkIn, TimeOnly? expectedStart)
+    {
+        if (!checkIn.HasValue || !expectedStart.HasValue)
+            return (false, 0);
+
+        var expectedDateTime = checkIn.Value.Date + expectedStart.Value.ToTimeSpan();
+        var delay = checkIn.Value - expectedDateTime;
+
+        if (delay <= TimeSpan.Zero)
+            return (false, 0);
+
+        return (true, (int)Math.Round(delay.TotalMinutes));
     }
 }

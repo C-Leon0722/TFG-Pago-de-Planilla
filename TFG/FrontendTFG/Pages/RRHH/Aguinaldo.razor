@@ -1,4 +1,4 @@
-@page "/aguinaldo"
+﻿@page "/aguinaldo"
 @attribute [Authorize(Roles = $"{RoleConstants.RRHH},{RoleConstants.Admin}")]
 @inject ApiService ApiService
 @inject IToastService ToastService
@@ -9,7 +9,7 @@
     <div class="card-body">
         <div class="row g-2 align-items-end">
             <div class="col-md-2">
-                <label class="form-label">A�o</label>
+                <label class="form-label">Año</label>
                 <input class="form-control" type="number" @bind="_year" />
             </div>
             <div class="col-md-3">
@@ -31,8 +31,8 @@
                 </select>
             </div>
             <div class="col-md-4 d-flex gap-2 justify-content-md-end">
-                <button class="btn btn-outline-secondary" @onclick="LoadAsync" disabled="_isLoading">Consultar</button>
-                <button class="btn btn-primary" @onclick="CalculateAsync" disabled="_isLoading">Calcular</button>
+                <button class="btn btn-outline-secondary" @onclick="LoadAsync" disabled="@_isLoading">Consultar</button>
+                <button class="btn btn-primary" @onclick="CalculateAsync" disabled="@_isLoading">Calcular</button>
             </div>
         </div>
     </div>
@@ -41,7 +41,7 @@
 <div class="row g-3 mb-3">
     <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted">Registros</div><div class="h4">@FilteredRecords.Count()</div></div></div></div>
     <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted">Pendientes</div><div class="h4">@FilteredRecords.Count(x => x.PaidAt is null)</div></div></div></div>
-    <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted">Monto total</div><div class="h4">@FilteredRecords.Sum(x => x.BonusAmount).ToString("N2")</div></div></div></div>
+    <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted">Monto total</div><div class="h4">@Crc(FilteredRecords.Sum(x => x.BonusAmount))</div></div></div></div>
 </div>
 
 @if (_isLoading)
@@ -54,15 +54,15 @@ else
         <div class="card-header">Resultados (@FilteredRecords.Count())</div>
         <div class="table-responsive">
             <table class="table mb-0">
-                <thead><tr><th>Empleado</th><th>Per�odo</th><th>Base</th><th>Aguinaldo</th><th>Estado</th><th>Acciones</th></tr></thead>
+                <thead><tr><th>Empleado</th><th>Período</th><th>Base</th><th>Aguinaldo</th><th>Estado</th><th>Acciones</th></tr></thead>
                 <tbody>
                     @foreach (var r in FilteredRecords)
                     {
                         <tr>
-                            <td>@GetEmployeeName(r.EmployeeUuid)</td>
+                            <td>@(!string.IsNullOrWhiteSpace(r.EmployeeName) ? r.EmployeeName : GetEmployeeName(r.EmployeeUuid))</td>
                             <td>@r.PeriodStart.ToString("dd/MM/yyyy") - @r.PeriodEnd.ToString("dd/MM/yyyy")</td>
-                            <td>@r.BaseAmount.ToString("N2")</td>
-                            <td>@r.BonusAmount.ToString("N2")</td>
+                            <td>@Crc(r.BaseAmount)</td>
+                            <td>@Crc(r.BonusAmount)</td>
                             <td>
                                 @if (r.PaidAt is null)
                                 {
@@ -115,7 +115,7 @@ else
                 query = query.Where(x => x.PaidAt is not null);
 
             return query.OrderByDescending(x => x.BonusAmount).ToList();
-        }
+         }
     }
 
     protected override async Task OnInitializedAsync()
@@ -196,4 +196,6 @@ else
     {
         return _employees.FirstOrDefault(x => x.Uuid == employeeUuid)?.FullName ?? employeeUuid.ToString();
     }
+
+    private static string Crc(decimal amount) => $"₡{amount:N2}";
 }

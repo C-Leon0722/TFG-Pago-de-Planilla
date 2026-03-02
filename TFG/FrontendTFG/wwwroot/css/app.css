@@ -60,7 +60,7 @@ svg {
 .btn-login {
     width: 100%;
     color: #ffffff;
-    background: #008E95;
+    background: #0fb90d;
 }
 
     .btn-login:hover {
@@ -127,8 +127,14 @@ svg {
     box-shadow: none !important;
 }
 
+/* Login inputs should keep black text while typing */
+.login-page .form-control,
+.login-page .form-control:focus {
+    color: #000 !important;
+}
+
 .form-floating .form-control:focus + label {
-    color: #53B4BA;
+    color: black;
 }
 
 /* Input Background */
@@ -684,3 +690,15 @@ table .dropdown-menu {
     .blazor-error-boundary::after {
         content: "An error has occurred."
     }
+
+.modal .form-control,
+.modal .form-select,
+.modal textarea {
+    color: #000 !important;
+}
+
+.modal .form-control:focus,
+.modal .form-select:focus,
+.modal textarea:focus {
+    color: #000 !important;
+}
