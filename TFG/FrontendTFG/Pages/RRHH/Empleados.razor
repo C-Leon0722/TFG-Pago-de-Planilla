@@ -1,6 +1,8 @@
 @page "/empleados"
 @attribute [Authorize(Roles = $"{RoleConstants.RRHH},{RoleConstants.Admin}")]
 @using FrontendTFG.DTOs.RRHH
+@using FrontendTFG.DTOs.Payslips
+@using FrontendTFG.Utils
 @inject ApiService ApiService
 @inject IToastService ToastService
 @inject IJSRuntime JSRuntime
@@ -51,6 +53,9 @@ else
                             <td>
                                 <button class="btn btn-sm btn-outline-primary me-1" @onclick="@(() => OpenEditModalAsync(employee))">
                                     Editar
+                                </button>
+                                <button class="btn btn-sm btn-outline-secondary me-1" @onclick="@(() => OpenAdjustmentsModalAsync(employee))">
+                                    Ajustes
                                 </button>
                                 <button class="btn btn-sm btn-outline-danger" @onclick="@(() => DeleteEmployeeAsync(employee))">
                                     Eliminar
@@ -216,6 +221,207 @@ else
     </div>
 }
 
+@if (_showAdjustmentsModal && _selectedEmployeeForAdjustments is not null)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0, 0, 0, 0.4);">
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Ajustes de planilla - @_selectedEmployeeForAdjustments.FullName</h5>
+                    <button type="button" class="btn-close" @onclick="CloseAdjustmentsModal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-12 col-lg-6">
+                            <div class="card h-100">
+                                <div class="card-header">Agregar deducción</div>
+                                <div class="card-body">
+                                    <div class="mb-2">
+                                        <label class="form-label">Tipo de deducción</label>
+                                        <div class="small text-muted mb-1">
+                                            <span class="badge bg-warning text-dark me-1">Porcentual</span>
+                                            <span class="me-2">se calcula sobre salario bruto</span>
+                                            <span class="badge bg-info text-dark me-1">Monto fijo</span>
+                                            <span>monto preconfigurado</span>
+                                        </div>
+                                        <select class="form-select @(_adjDeductionTypeUuid == Guid.Empty ? "is-invalid" : "")" @bind="_adjDeductionTypeUuid" @bind:after="OnDeductionTypeChanged">
+                                            <option value="@Guid.Empty">Seleccionar...</option>
+                                            @foreach (var item in _deductionTypesEmployee.Where(x => !IsProtectedDeductionCode(x.Code) && IsConfigurableDeductionCode(x.Code)))
+                                            {
+                                                <option value="@item.Uuid">@item.Name - @(IsDeductionTypePercentage(item.Uuid) ? "Porcentual" : "Monto fijo")</option>
+                                            }
+                                        </select>
+                                    </div>
+
+                                    @if (_selectedDeductionTypeIsPercentage)
+                                    {
+                                        <div class="alert alert-warning py-2">
+                                            Deducción porcentual configurada: <strong>@_selectedDeductionTypePercentage?.ToString("0.##")%</strong>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="alert alert-info py-2">
+                                            Monto fijo configurado: <strong>@GetDeductionFixedAmountLabel(_adjDeductionTypeUuid)</strong>
+                                        </div>
+                                    }
+
+                                    <div class="row g-2">
+                                        <div class="col-md-6">
+                                            <label class="form-label">Inicio</label>
+                                            <input type="date" class="form-control" @bind="_adjStartDate" />
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label">Frecuencia</label>
+                                            <select class="form-select" @bind="_adjFrequency">
+                                                <option value="BIWEEKLY">Quincenal</option>
+                                                <option value="MONTHLY">Mensual</option>
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <div class="form-check mt-2">
+                                        <input class="form-check-input" type="checkbox" id="recurrenteDed" @bind="_adjIsRecurrent" />
+                                        <label class="form-check-label" for="recurrenteDed">Recurrente</label>
+                                    </div>
+
+                                    @if (!_adjIsRecurrent)
+                                    {
+                                        <div class="mt-2">
+                                            <label class="form-label">Fin (solo un período)</label>
+                                            <input type="date" class="form-control" @bind="_adjEndDate" />
+                                        </div>
+                                    }
+
+                                    <div class="mt-3 d-grid">
+                                        <button class="btn btn-primary" @onclick="AddEmployeeDeductionAsync" disabled="@_savingAdjustment">
+                                            Agregar deducción
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-12 col-lg-6">
+                            <div class="card h-100">
+                                <div class="card-header">Agregar ingreso (bono por período)</div>
+                                <div class="card-body">
+                                    <div class="mb-2">
+                                        <label class="form-label">Tipo de bono</label>
+                                        <select class="form-select @(_adjBonusTypeUuid == Guid.Empty ? "is-invalid" : "")" @bind="_adjBonusTypeUuid">
+                                            <option value="@Guid.Empty">Seleccionar...</option>
+                                            @foreach (var item in _earningTypesBonus)
+                                            {
+                                                <option value="@item.Uuid">@item.Name</option>
+                                            }
+                                        </select>
+                                    </div>
+
+                                    <div class="mb-2">
+                                        <label class="form-label">Monto del bono</label>
+                                        <input type="number" min="0.01" max="4000000" step="0.01" class="form-control @(_adjBonusAmount <= 0 ? "is-invalid" : "")" @bind="_adjBonusAmount" />
+                                        <small class="text-muted">Máximo permitido: 4,000,000</small>
+                                    </div>
+
+                                    <div class="mb-2">
+                                        <label class="form-label">Período</label>
+                                        <select class="form-select @(_adjPayslipUuid == Guid.Empty ? "is-invalid" : "")" @bind="_adjPayslipUuid">
+                                            <option value="@Guid.Empty">Seleccionar...</option>
+                                            @foreach (var p in _bonusPeriodOptions)
+                                            {
+                                                <option value="@p.PayslipUuid" disabled="@(!p.CanApply)">@p.Label</option>
+                                            }
+                                        </select>
+                                        <small class="text-muted">Se muestran al menos los siguientes 3 períodos. Solo se puede aplicar si la colilla ya existe.</small>
+                                    </div>
+
+                                    <div class="mb-2">
+                                        <label class="form-label">Unidades</label>
+                                        <input type="number" min="1" step="1" class="form-control" @bind="_adjBonusUnits" />
+                                    </div>
+
+                                    <div class="mt-3 d-grid">
+                                        <button class="btn btn-success" @onclick="AddBonusToPayslipAsync" disabled="@_savingAdjustment">
+                                            Aplicar bono al período
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-12">
+                            <div class="card">
+                                <div class="card-header">Deducciones activas del colaborador</div>
+                                <div class="table-responsive">
+                                    <table class="table table-sm mb-0">
+                                        <thead>
+                                            <tr>
+                                                <th>Tipo</th>
+                                                <th>Monto</th>
+                                                <th>Inicio</th>
+                                                <th>Fin</th>
+                                                <th>Frecuencia</th>
+                                                <th>Estado</th>
+                                                <th></th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @if (!GetVisibleEmployeeDeductions().Any())
+                                            {
+                                                <tr><td colspan="7" class="text-center text-muted">Sin deducciones registradas.</td></tr>
+                                            }
+                                            else
+                                            {
+                                                @foreach (var d in GetVisibleEmployeeDeductions())
+                                                {
+                                                    <tr>
+                                                        <td>@GetDeductionTypeLabel(d.DeductionTypeUuid)</td>
+                                                        <td>
+                                                            @if (IsProtectedDeductionType(d.DeductionTypeUuid))
+                                                            {
+                                                                <span class="text-muted">Automática (porcentual)</span>
+                                                            }
+                                                            else if (IsDeductionTypePercentage(d.DeductionTypeUuid))
+                                                            {
+                                                                <span>Porcentual</span>
+                                                            }
+                                                            else
+                                                            {
+                                                                <span>@CurrencyFormatter.Format(d.Amount)</span>
+                                                            }
+                                                        </td>
+                                                        <td>@d.StartDate.ToString("dd/MM/yyyy")</td>
+                                                        <td>@(d.EndDate?.ToString("dd/MM/yyyy") ?? "Recurrente")</td>
+                                                        <td>@d.Frequency</td>
+                                                        <td>@d.Status</td>
+                                                        <td>
+                                                            @if (IsProtectedDeductionType(d.DeductionTypeUuid))
+                                                            {
+                                                                <button class="btn btn-sm btn-outline-secondary" disabled>No eliminable</button>
+                                                            }
+                                                            else
+                                                            {
+                                                                <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteEmployeeDeductionAsync(d.Uuid)">Quitar</button>
+                                                            }
+                                                        </td>
+                                                    </tr>
+                                                }
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-outline-secondary" @onclick="CloseAdjustmentsModal">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
 @code {
     private bool _isLoading;
     private bool _showCreateModal;
@@ -249,6 +455,30 @@ else
     private string _currency = "CRC";
     private string _workScheduleUuid = string.Empty;
     private readonly HashSet<string> _invalidFields = new();
+
+    // Ajustes por empleado (deducciones e ingresos)
+    private bool _showAdjustmentsModal;
+    private bool _savingAdjustment;
+    private EmployeeSummaryDTO? _selectedEmployeeForAdjustments;
+    private readonly List<DeductionTypeDTO> _deductionTypesEmployee = new();
+    private readonly List<EarningTypeDTO> _earningTypesBonus = new();
+    private readonly List<EmployeeDeductionItemDTO> _employeeDeductions = new();
+    private readonly List<PayslipListItemDTO> _employeePayslips = new();
+    private readonly List<BonusPeriodOption> _bonusPeriodOptions = new();
+
+    private Guid _adjDeductionTypeUuid = Guid.Empty;
+    private DateTime _adjStartDate = DateTime.Today;
+    private DateTime _adjEndDate = DateTime.Today;
+    private bool _adjIsRecurrent = true;
+    private string _adjFrequency = "BIWEEKLY";
+
+    private Guid _adjBonusTypeUuid = Guid.Empty;
+    private Guid _adjPayslipUuid = Guid.Empty;
+    private decimal _adjBonusAmount;
+    private decimal _adjBonusUnits = 1;
+
+    private bool _selectedDeductionTypeIsPercentage;
+    private decimal? _selectedDeductionTypePercentage;
 
     protected override async Task OnInitializedAsync()
     {
@@ -305,6 +535,22 @@ else
         }
     }
 
+    private async Task OpenAdjustmentsModalAsync(EmployeeSummaryDTO employee)
+    {
+        _selectedEmployeeForAdjustments = employee;
+        _showAdjustmentsModal = true;
+        ResetAdjustmentsForm();
+
+        await LoadAdjustmentDataAsync(employee.Uuid);
+    }
+
+    private void CloseAdjustmentsModal()
+    {
+        _showAdjustmentsModal = false;
+        _selectedEmployeeForAdjustments = null;
+        ResetAdjustmentsForm();
+    }
+
     private void CloseCreateModal()
     {
         _showCreateModal = false;
@@ -336,6 +582,21 @@ else
         _invalidFields.Clear();
     }
 
+    private void ResetAdjustmentsForm()
+    {
+        _adjDeductionTypeUuid = Guid.Empty;
+        _adjStartDate = DateTime.Today;
+        _adjEndDate = DateTime.Today;
+        _adjIsRecurrent = true;
+        _adjFrequency = "BIWEEKLY";
+        _adjBonusTypeUuid = Guid.Empty;
+        _adjPayslipUuid = Guid.Empty;
+        _adjBonusAmount = 0;
+        _adjBonusUnits = 1;
+        _selectedDeductionTypeIsPercentage = false;
+        _selectedDeductionTypePercentage = null;
+    }
+
     private async Task LoadAllAsync()
     {
         _isLoading = true;
@@ -352,25 +613,21 @@ else
 
     private async Task LoadDropdowns()
     {
-        // Cargar departamentos
         var deptResult = await ApiService.GetApiDataAsync<List<DepartmentDTO>>("api/Department/");
         _departments.Clear();
         if (deptResult.IsSuccess && deptResult.Data is not null)
             _departments.AddRange(deptResult.Data);
 
-        // Cargar puestos
         var jobResult = await ApiService.GetApiDataAsync<List<JobPositionDTO>>("api/JobPosition/");
         _jobPositions.Clear();
         if (jobResult.IsSuccess && jobResult.Data is not null)
             _jobPositions.AddRange(jobResult.Data);
 
-        // Cargar roles
         var roleResult = await ApiService.GetApiDataAsync<List<RoleDTO>>("api/Role/");
         _roles.Clear();
         if (roleResult.IsSuccess && roleResult.Data is not null)
             _roles.AddRange(roleResult.Data);
 
-        // Cargar horarios
         var workScheduleResult = await ApiService.GetApiDataAsync<List<WorkScheduleItemDTO>>("api/work-schedules/");
         _workSchedules.Clear();
         if (workScheduleResult.IsSuccess && workScheduleResult.Data is not null)
@@ -386,9 +643,7 @@ else
     }
 
     private string GetDepartmentName(Guid departmentUuid)
-    {
-        return _departments.FirstOrDefault(d => d.Uuid == departmentUuid)?.Name ?? "N/A";
-    }
+        => _departments.FirstOrDefault(d => d.Uuid == departmentUuid)?.Name ?? "N/A";
 
     private async Task SaveEmployeeAsync()
     {
@@ -429,15 +684,15 @@ else
             };
 
             var result = await ApiService.PostApiDataAsync<EmployeeSummaryDTO>("api/employee-admin/", payload);
-            if (result.IsSuccess && result.Data is not null)
+            if (!result.IsSuccess)
             {
-                _employees.Add(result.Data);
-                ToastService.Success("Empleado creado exitosamente");
-                CloseCreateModal();
-                await LoadEmployeesAsync();
-            }
-            else
                 ToastService.Error(result.ErrorMessage ?? "error, intentalo mas tarde");
+                return;
+            }
+
+            ToastService.Success("Empleado creado exitosamente");
+            CloseCreateModal();
+            await LoadEmployeesAsync();
         }
         finally
         {
@@ -478,16 +733,15 @@ else
             };
 
             var result = await ApiService.PutApiDataAsync<object>($"api/employee-admin/{_editingEmployeeUuid.Value}", payload);
-            if (result.IsSuccess)
+            if (!result.IsSuccess)
             {
-                ToastService.Success("Empleado actualizado exitosamente");
-                CloseCreateModal();
-                await LoadEmployeesAsync();
+                ToastService.Error(result.ErrorMessage ?? "error, intentalo mas tarde");
+                return;
             }
-            else
-            {
-                ToastService.Error(result.ErrorMessage ?? "Error al actualizar empleado");
-            }
+
+            ToastService.Success("Empleado actualizado exitosamente");
+            CloseCreateModal();
+            await LoadEmployeesAsync();
         }
         finally
         {
@@ -495,200 +749,355 @@ else
         }
     }
 
+    private async Task DeleteEmployeeAsync(EmployeeSummaryDTO employee)
+    {
+        var ok = await JSRuntime.InvokeAsync<bool>("confirm", $"¿Eliminar a {employee.FullName}?");
+        if (!ok)
+            return;
+
+        var (isSuccess, errorMessage) = await ApiService.DeleteApiDataAsync($"api/employee-admin/{employee.Uuid}");
+        if (!isSuccess)
+        {
+            ToastService.Error(string.IsNullOrWhiteSpace(errorMessage) ? "error, intentalo mas tarde" : errorMessage);
+            return;
+        }
+
+        ToastService.Success("Empleado eliminado");
+        await LoadEmployeesAsync();
+    }
+
+    private async Task LoadAdjustmentDataAsync(Guid employeeUuid)
+    {
+        var deductionTypesTask = ApiService.GetApiDataAsync<List<DeductionTypeDTO>>("api/deduction-types/");
+        var earningTypesTask = ApiService.GetApiDataAsync<List<EarningTypeDTO>>("api/earning-types/");
+        var employeeDeductionsTask = ApiService.GetApiDataAsync<List<EmployeeDeductionItemDTO>>($"api/employee-deductions/employee/{employeeUuid}");
+        var payslipsTask = ApiService.GetApiDataAsync<List<PayslipListItemDTO>>($"api/payslips/admin/all?employeeUuidFilter={employeeUuid}");
+        var periodsTask = ApiService.GetApiDataAsync<List<PayrollPeriodDTO>>("api/payroll-periods/mine");
+
+        await Task.WhenAll(deductionTypesTask, earningTypesTask, employeeDeductionsTask, payslipsTask, periodsTask);
+
+        _deductionTypesEmployee.Clear();
+        if (deductionTypesTask.Result.IsSuccess && deductionTypesTask.Result.Data is not null)
+            _deductionTypesEmployee.AddRange(deductionTypesTask.Result.Data.Where(x => x.Scope == "EMPLOYEE"));
+
+        _earningTypesBonus.Clear();
+        if (earningTypesTask.Result.IsSuccess && earningTypesTask.Result.Data is not null)
+            _earningTypesBonus.AddRange(earningTypesTask.Result.Data.Where(x => IsConfiguredBonusType(x.Code)));
+
+        _employeeDeductions.Clear();
+        if (employeeDeductionsTask.Result.IsSuccess && employeeDeductionsTask.Result.Data is not null)
+            _employeeDeductions.AddRange(employeeDeductionsTask.Result.Data.OrderByDescending(x => x.StartDate));
+
+        _employeePayslips.Clear();
+        if (payslipsTask.Result.IsSuccess && payslipsTask.Result.Data is not null)
+            _employeePayslips.AddRange(payslipsTask.Result.Data.OrderByDescending(x => x.CreatedAt));
+
+        _bonusPeriodOptions.Clear();
+        var nextPeriods = (periodsTask.Result.IsSuccess && periodsTask.Result.Data is not null)
+            ? periodsTask.Result.Data.Where(p => p.EndDate >= DateOnly.FromDateTime(DateTime.Today)).OrderBy(p => p.StartDate).Take(3).ToList()
+            : new List<PayrollPeriodDTO>();
+
+        foreach (var period in nextPeriods)
+        {
+            var payslip = _employeePayslips.FirstOrDefault(p => p.PeriodNo == period.PeriodNo);
+            _bonusPeriodOptions.Add(new BonusPeriodOption
+            {
+                Label = $"#{period.PeriodNo} | {period.StartDate:dd/MM/yyyy} - {period.EndDate:dd/MM/yyyy}" + (payslip is null ? " (sin colilla)" : string.Empty),
+                PayslipUuid = payslip?.Uuid ?? Guid.Empty,
+                CanApply = payslip is not null
+            });
+        }
+    }
+
+    private void OnDeductionTypeChanged()
+    {
+        _selectedDeductionTypeIsPercentage = IsDeductionTypePercentage(_adjDeductionTypeUuid);
+        _selectedDeductionTypePercentage = GetDeductionTypePercentage(_adjDeductionTypeUuid);
+    }
+
+    private async Task AddEmployeeDeductionAsync()
+    {
+        if (_selectedEmployeeForAdjustments is null || _adjDeductionTypeUuid == Guid.Empty)
+        {
+            ToastService.Warning("error, intentalo mas tarde");
+            return;
+        }
+
+        if (!_adjIsRecurrent && _adjEndDate.Date < _adjStartDate.Date)
+        {
+            ToastService.Warning("error, intentalo mas tarde");
+            return;
+        }
+
+        var deductionAmount = _selectedDeductionTypeIsPercentage ? 1m : GetDeductionTypeFixedAmount(_adjDeductionTypeUuid);
+        if (deductionAmount <= 0)
+        {
+            ToastService.Warning("error, intentalo mas tarde");
+            return;
+        }
+
+        _savingAdjustment = true;
+        try
+        {
+            var payload = new
+            {
+                EmployeeUuid = _selectedEmployeeForAdjustments.Uuid,
+                DeductionTypeUuid = _adjDeductionTypeUuid,
+                Amount = deductionAmount,
+                StartDate = DateOnly.FromDateTime(_adjStartDate),
+                EndDate = _adjIsRecurrent ? (DateOnly?)null : DateOnly.FromDateTime(_adjEndDate),
+                Frequency = _adjFrequency,
+                Status = "ACTIVE"
+            };
+
+            var result = await ApiService.PostApiDataAsync<EmployeeDeductionItemDTO>("api/employee-deductions/", payload);
+            if (!result.IsSuccess)
+            {
+                ToastService.Error(result.ErrorMessage ?? "error, intentalo mas tarde");
+                return;
+            }
+
+            ToastService.Success("Deducción agregada");
+            await LoadAdjustmentDataAsync(_selectedEmployeeForAdjustments.Uuid);
+            ResetAdjustmentsForm();
+        }
+        finally { _savingAdjustment = false; }
+    }
+
+    private async Task DeleteEmployeeDeductionAsync(Guid deductionUuid)
+    {
+        var current = _employeeDeductions.FirstOrDefault(x => x.Uuid == deductionUuid);
+        if (current is not null && IsProtectedDeductionType(current.DeductionTypeUuid))
+        {
+            ToastService.Warning("Esta deducción es obligatoria y no se puede eliminar.");
+            return;
+        }
+
+        var ok = await JSRuntime.InvokeAsync<bool>("confirm", new object?[] { "¿Eliminar deducción del colaborador?" });
+        if (!ok)
+            return;
+
+        var (isSuccess, errorMessage) = await ApiService.DeleteApiDataAsync($"api/employee-deductions/{deductionUuid}");
+        if (!isSuccess)
+        {
+            ToastService.Error(string.IsNullOrWhiteSpace(errorMessage) ? "error, intentalo mas tarde" : errorMessage);
+            return;
+        }
+
+        ToastService.Success("Deducción eliminada");
+        if (_selectedEmployeeForAdjustments is not null)
+            await LoadAdjustmentDataAsync(_selectedEmployeeForAdjustments.Uuid);
+    }
+
+    private async Task AddBonusToPayslipAsync()
+    {
+        if (_adjBonusTypeUuid == Guid.Empty || _adjPayslipUuid == Guid.Empty || _adjBonusAmount <= 0 || _adjBonusAmount > 4_000_000m || _adjBonusUnits <= 0)
+        {
+            ToastService.Warning("error, intentalo mas tarde");
+            return;
+        }
+
+        _savingAdjustment = true;
+        try
+        {
+            var payload = new { Amount = _adjBonusAmount, Units = _adjBonusUnits };
+            var result = await ApiService.PostApiDataAsync<object>($"api/payslips/{_adjPayslipUuid}/earnings/bonus", payload);
+            if (!result.IsSuccess)
+            {
+                ToastService.Error(result.ErrorMessage ?? "error, intentalo mas tarde");
+                return;
+            }
+
+            ToastService.Success("Bono aplicado al período seleccionado");
+            _adjBonusTypeUuid = Guid.Empty;
+            _adjPayslipUuid = Guid.Empty;
+            _adjBonusAmount = 0;
+            _adjBonusUnits = 1;
+            if (_selectedEmployeeForAdjustments is not null)
+                await LoadAdjustmentDataAsync(_selectedEmployeeForAdjustments.Uuid);
+        }
+        finally { _savingAdjustment = false; }
+    }
+
+    private bool IsDeductionTypePercentage(Guid deductionTypeUuid)
+    {
+        var code = _deductionTypesEmployee.FirstOrDefault(x => x.Uuid == deductionTypeUuid)?.Code;
+        if (string.IsNullOrWhiteSpace(code))
+            return false;
+
+        var normalized = code.Trim().ToUpperInvariant();
+        return normalized.EndsWith("%") || normalized.StartsWith("PCT_") || normalized.StartsWith("PERCENT_");
+    }
+
+    private bool IsProtectedDeductionType(Guid deductionTypeUuid)
+    {
+        var code = _deductionTypesEmployee.FirstOrDefault(x => x.Uuid == deductionTypeUuid)?.Code;
+        return IsProtectedDeductionCode(code);
+    }
+
+    private static bool IsProtectedDeductionCode(string? code)
+    {
+        if (string.IsNullOrWhiteSpace(code))
+            return false;
+
+        var normalized = code.Trim().ToUpperInvariant();
+        return normalized is "CCSS_SEM" or "CCSS_IVM" or "BANCO_POPULAR_EMP" or "CCSS_BPOP_TOTAL" or "RENTA";
+    }
+
+    private static bool IsConfiguredBonusType(string? code)
+        => !string.IsNullOrWhiteSpace(code) && code.Trim().ToUpperInvariant().StartsWith("BONUS");
+
+    private decimal? GetDeductionTypePercentage(Guid deductionTypeUuid)
+    {
+        var code = _deductionTypesEmployee.FirstOrDefault(x => x.Uuid == deductionTypeUuid)?.Code;
+        if (string.IsNullOrWhiteSpace(code))
+            return null;
+
+        var normalized = code.Trim().ToUpperInvariant();
+
+        if (normalized.EndsWith("%"))
+        {
+            var valuePart = normalized.TrimEnd('%');
+            var separators = new[] { '_', '-', ':' };
+            var candidate = valuePart.Split(separators, StringSplitOptions.RemoveEmptyEntries).LastOrDefault();
+            if (decimal.TryParse(candidate?.Replace(',', '.'), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var parsed))
+                return parsed;
+        }
+
+        if (normalized.StartsWith("PCT_") || normalized.StartsWith("PERCENT_"))
+        {
+            var candidate = normalized.StartsWith("PCT_") ? normalized.Replace("PCT_", string.Empty) : normalized.Replace("PERCENT_", string.Empty);
+            if (decimal.TryParse(candidate.Replace(',', '.'), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var parsed))
+                return parsed;
+        }
+
+        return null;
+    }
+
+    private decimal GetDeductionTypeFixedAmount(Guid deductionTypeUuid)
+    {
+        var code = _deductionTypesEmployee.FirstOrDefault(x => x.Uuid == deductionTypeUuid)?.Code;
+        if (string.IsNullOrWhiteSpace(code))
+            return 0;
+
+        var normalized = code.Trim().ToUpperInvariant();
+        if (!normalized.Contains("FIX_"))
+            return 0;
+
+        var candidate = normalized.Split('_', StringSplitOptions.RemoveEmptyEntries).LastOrDefault();
+        return decimal.TryParse(candidate?.Replace(',', '.'), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var parsed)
+            ? parsed
+            : 0;
+    }
+
+    private string GetDeductionFixedAmountLabel(Guid deductionTypeUuid)
+    {
+        var amount = GetDeductionTypeFixedAmount(deductionTypeUuid);
+        return amount > 0 ? CurrencyFormatter.Format(amount) : "No configurado";
+    }
+
+    private string GetDeductionTypeLabel(Guid deductionTypeUuid)
+    {
+        var item = _deductionTypesEmployee.FirstOrDefault(x => x.Uuid == deductionTypeUuid);
+        if (item is null)
+            return deductionTypeUuid.ToString();
+
+        var pct = GetDeductionTypePercentage(deductionTypeUuid);
+        if (pct.HasValue)
+            return $"{item.Name} ({pct:0.##}%)";
+
+        var fixedAmount = GetDeductionTypeFixedAmount(deductionTypeUuid);
+        return fixedAmount > 0 ? $"{item.Name} ({CurrencyFormatter.Format(fixedAmount)})" : item.Name;
+    }
+
     private bool ValidateCommonEmployeeForm(bool requirePassword, bool validateEmploymentDates, out DateOnly hireDate, out DateOnly contractStartDate)
     {
-        hireDate = default;
-        contractStartDate = default;
+        hireDate = DateOnly.FromDateTime(_hireDate);
+        contractStartDate = DateOnly.FromDateTime(_contractStartDate);
         _invalidFields.Clear();
 
         _firstName = _firstName.Trim();
         _lastName = _lastName.Trim();
         _identification = _identification.Trim();
         _email = _email.Trim();
-        _phoneNumber = _phoneNumber.Trim();
-        _address = _address.Trim();
 
-        if (string.IsNullOrWhiteSpace(_firstName) || !IsLettersOnly(_firstName))
+        if (string.IsNullOrWhiteSpace(_firstName) || !IsLettersOnly(_firstName)) _invalidFields.Add("FirstName");
+        if (string.IsNullOrWhiteSpace(_lastName) || !IsLettersOnly(_lastName)) _invalidFields.Add("LastName");
+        if (string.IsNullOrWhiteSpace(_identification) || _identification.Length < 9 || _identification.Length > 12 || !_identification.All(char.IsDigit)) _invalidFields.Add("NationalId");
+        if (string.IsNullOrWhiteSpace(_email) || !_email.Contains('@')) _invalidFields.Add("Email");
+        if (string.IsNullOrWhiteSpace(_roleUuid)) _invalidFields.Add("Role");
+        if (_baseSalary < 250000 || _baseSalary > 2500000) _invalidFields.Add("BaseSalary");
+        if (string.IsNullOrWhiteSpace(_workScheduleUuid)) _invalidFields.Add("WorkSchedule");
+        if (requirePassword && string.IsNullOrWhiteSpace(_password)) _invalidFields.Add("Password");
+
+        if (validateEmploymentDates)
         {
-            _invalidFields.Add("FirstName");
-            ToastService.Warning("El nombre es obligatorio y solo debe contener letras");
-            return false;
+            if (_hireDate.Date < DateTime.Today) _invalidFields.Add("HireDate");
+            if (_contractStartDate.Date < DateTime.Today) _invalidFields.Add("ContractStart");
         }
 
-        if (string.IsNullOrWhiteSpace(_lastName) || !IsLettersOnly(_lastName))
+        if (_invalidFields.Any())
         {
-            _invalidFields.Add("LastName");
-            ToastService.Warning("El apellido es obligatorio y solo debe contener letras");
-            return false;
-        }
-
-        if (DateOnly.FromDateTime(_dateOfBirth) > DateOnly.FromDateTime(DateTime.Today.AddYears(-18)))
-        {
-            _invalidFields.Add("DateOfBirth");
-            ToastService.Warning("El empleado debe ser mayor de 18 años");
-            return false;
-        }
-
-        if (string.IsNullOrWhiteSpace(_identification))
-        {
-            _invalidFields.Add("NationalId");
-            ToastService.Warning("La cédula es obligatoria");
-            return false;
-        }
-
-        if (!System.Text.RegularExpressions.Regex.IsMatch(_identification, "^[0-9]{9,12}$"))
-        {
-            _invalidFields.Add("NationalId");
-            ToastService.Warning("La cédula debe tener entre 9 y 12 dígitos numéricos");
-            return false;
-        }
-
-        if (string.IsNullOrWhiteSpace(_email))
-        {
-            _invalidFields.Add("Email");
-            ToastService.Warning("El email es obligatorio");
-            return false;
-        }
-
-        if (!IsValidEmail(_email))
-        {
-            _invalidFields.Add("Email");
-            ToastService.Warning("El formato del correo es inválido");
-            return false;
-        }
-
-        if (string.IsNullOrEmpty(_departmentUuid))
-        {
-            _invalidFields.Add("Department");
-            ToastService.Warning("Selecciona un departamento");
-            return false;
-        }
-
-        if (string.IsNullOrEmpty(_roleUuid))
-        {
-            _invalidFields.Add("Role");
-            ToastService.Warning("Selecciona un rol");
-            return false;
-        }
-
-        if (requirePassword && (string.IsNullOrWhiteSpace(_password) || _password.Trim().Length < 8))
-        {
-            _invalidFields.Add("Password");
-            ToastService.Warning("La contraseña debe tener al menos 8 caracteres");
-            return false;
-        }
-
-        if (_baseSalary < 250000m || _baseSalary > 2500000m)
-        {
-            _invalidFields.Add("BaseSalary");
-            ToastService.Warning("El salario base debe estar entre 250000 y 2500000");
-            return false;
-        }
-
-        if (_baseSalary < 0)
-        {
-            _invalidFields.Add("BaseSalary");
-            ToastService.Warning("No se permiten salarios negativos");
-            return false;
-        }
-
-        if (string.IsNullOrEmpty(_workScheduleUuid))
-        {
-            _invalidFields.Add("WorkSchedule");
-            ToastService.Warning("Selecciona un horario de trabajo");
-            return false;
-        }
-
-        hireDate = DateOnly.FromDateTime(_hireDate);
-        contractStartDate = DateOnly.FromDateTime(_contractStartDate);
-
-        if (!validateEmploymentDates)
-            return true;
-
-        var today = DateOnly.FromDateTime(DateTime.Today);
-
-        if (hireDate < today)
-        {
-            _invalidFields.Add("HireDate");
-            ToastService.Warning("La fecha de ingreso no puede ser anterior a la fecha actual");
-            return false;
-        }
-
-        if (contractStartDate < hireDate)
-        {
-            _invalidFields.Add("ContractStart");
-            ToastService.Warning("La fecha de inicio de contrato no puede ser menor que la fecha de ingreso");
+            ToastService.Warning("error, intentalo mas tarde");
             return false;
         }
 
         return true;
     }
 
-    private bool IsInvalid(string fieldKey) => _invalidFields.Contains(fieldKey);
-
-    private static bool IsValidEmail(string email)
-    {
-        try
-        {
-            _ = new System.Net.Mail.MailAddress(email);
-            return true;
-        }
-        catch
-        {
-            return false;
-        }
-    }
+    private bool IsInvalid(string fieldName) => _invalidFields.Contains(fieldName);
 
     private static bool IsLettersOnly(string value)
-    {
-        return System.Text.RegularExpressions.Regex.IsMatch(value, "^[A-Za-zÁÉÍÓÚáéíóúÑñ ]+$");
-    }
+        => value.All(c => char.IsLetter(c) || char.IsWhiteSpace(c));
 
-    private async Task DeleteEmployeeAsync(EmployeeSummaryDTO employee)
+    private static bool IsConfigurableDeductionCode(string? code)
     {
-        if (!await ConfirmAsync($"¿Eliminar empleado '{employee.FullName}'?")) return;
-        
-        var result = await ApiService.DeleteApiDataAsync($"api/Employee/{employee.Uuid}");
-        if (result.Item1)
+        if (string.IsNullOrWhiteSpace(code))
+            return false;
+
+        var normalized = code.Trim().ToUpperInvariant();
+        if (normalized.EndsWith("%") || normalized.StartsWith("PCT_") || normalized.StartsWith("PERCENT_"))
+            return true;
+
+        if (normalized.Contains("FIX_"))
         {
-            _employees.Remove(employee);
-            ToastService.Success("Empleado eliminado.");
+            var candidate = normalized.Split('_', StringSplitOptions.RemoveEmptyEntries).LastOrDefault();
+            return decimal.TryParse(candidate?.Replace(',', '.'), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var parsed)
+                && parsed > 0;
         }
-        else
-            ToastService.Error(result.Item2);
+
+        return false;
     }
 
-    private async Task<bool> ConfirmAsync(string message)
+    private IEnumerable<EmployeeDeductionItemDTO> GetVisibleEmployeeDeductions()
     {
-        return await JSRuntime.InvokeAsync<bool>("confirm", message);
+        return _employeeDeductions.Where(d => d.Amount != 1m);
     }
 
-    private sealed class WorkScheduleItemDTO
+    private sealed class BonusPeriodOption
     {
-        public Guid Uuid { get; set; }
-        public string Name { get; set; } = string.Empty;
-        public string DayStart { get; set; } = string.Empty;
-        public string DayEnd { get; set; } = string.Empty;
+        public string Label { get; set; } = string.Empty;
+        public Guid PayslipUuid { get; set; }
+        public bool CanApply { get; set; }
     }
 
     private sealed class EmployeeAdminDetailDTO
     {
-        public Guid Uuid { get; set; }
-        public Guid? DepartmentUuid { get; set; }
-        public Guid? JobPositionUuid { get; set; }
-        public Guid? RoleUuid { get; set; }
-        public DateOnly HireDate { get; set; }
-        public DateOnly DateOfBirth { get; set; }
-        public string? Address { get; set; }
         public string FirstName { get; set; } = string.Empty;
         public string LastName { get; set; } = string.Empty;
         public string NationalId { get; set; } = string.Empty;
         public string Email { get; set; } = string.Empty;
         public string? Phone { get; set; }
-        public EmployeeContractDetailDTO? Contract { get; set; }
+        public DateOnly DateOfBirth { get; set; }
+        public string? Address { get; set; }
+        public Guid? DepartmentUuid { get; set; }
+        public Guid? JobPositionUuid { get; set; }
+        public Guid? RoleUuid { get; set; }
+        public DateOnly HireDate { get; set; }
+        public ContractDTO? Contract { get; set; }
     }
 
-    private sealed class EmployeeContractDetailDTO
+    private sealed class ContractDTO
     {
         public DateOnly StartDate { get; set; }
         public decimal BaseSalary { get; set; }
@@ -696,5 +1105,13 @@ else
         public string PayFrequency { get; set; } = "BIWEEKLY";
         public string Currency { get; set; } = "CRC";
         public Guid WorkScheduleUuid { get; set; }
+    }
+
+    private sealed class WorkScheduleItemDTO
+    {
+        public Guid Uuid { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public TimeOnly? DayStart { get; set; }
+        public TimeOnly? DayEnd { get; set; }
     }
 }

@@ -1,123 +1,413 @@
 @page "/nomina"
 @attribute [Authorize(Roles = $"{RoleConstants.RRHH},{RoleConstants.Admin}")]
+@using FrontendTFG.Utils
+@using FrontendTFG.DTOs.Payslips
 @inject ApiService ApiService
 @inject IToastService ToastService
 
 <h1>Nómina</h1>
 
-<div class="row g-3 mb-3">
-    <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted">Calendarios</div><div class="h4">@_calendars.Count</div></div></div></div>
-    <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted">Períodos</div><div class="h4">@_periods.Count</div></div></div></div>
-    <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted">Corridas Totales</div><div class="h4">@_allRuns.Count</div></div></div></div>
-</div>
+<!-- Tabs de navegación -->
+<ul class="nav nav-tabs mb-3" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link @(_activeTab == "ejecucion" ? "active" : "")" 
+                type="button" 
+                @onclick='() => _activeTab = "ejecucion"'>
+            Ejecución de Planilla
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link @(_activeTab == "colillas" ? "active" : "")" 
+                type="button" 
+                @onclick='() => _activeTab = "colillas"'>
+            Colillas Generadas
+        </button>
+    </li>
+</ul>
 
-<div class="card mb-3">
-    <div class="card-body">
-        <div class="row g-2 align-items-end">
-            <div class="col-md-7">
-                <label class="form-label">Período de nómina</label>
-                <select class="form-select" value="@_selectedPeriodUuidString" @onchange="OnPeriodChanged">
-                    <option value="">Selecciona un período...</option>
-                    @foreach (var p in _periods)
-                    {
-                        <option value="@p.Uuid">#@p.PeriodNo | @p.StartDate.ToString("dd/MM/yyyy") - @p.EndDate.ToString("dd/MM/yyyy") | @p.Status</option>
-                    }
-                </select>
+<!-- Contenido de tabs -->
+<div class="tab-content">
+    <!-- Tab: Ejecución de Planilla -->
+    <div class="tab-pane fade @(_activeTab == "ejecucion" ? "show active" : "")">
+        <div class="row g-3 mb-3">
+            <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted">Calendarios</div><div class="h4">@_calendars.Count</div></div></div></div>
+            <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted">Períodos</div><div class="h4">@_periods.Count</div></div></div></div>
+            <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted">Corridas Totales</div><div class="h4">@_allRuns.Count</div></div></div></div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-body">
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-7">
+                        <label class="form-label">Período de nómina</label>
+                        <select class="form-select" value="@_selectedPeriodUuidString" @onchange="OnPeriodChanged">
+                            <option value="">Selecciona un período...</option>
+                            @foreach (var p in _periods)
+                            {
+                                <option value="@p.Uuid">#@p.PeriodNo | @p.StartDate.ToString("dd/MM/yyyy") - @p.EndDate.ToString("dd/MM/yyyy") | @p.Status</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-5 d-flex gap-2 justify-content-md-end">
+                        <button class="btn btn-outline-secondary" @onclick="RefreshAllAsync" disabled="@_isLoading">Refrescar</button>
+                        <button class="btn btn-primary" @onclick="ExecutePayrollAsync" disabled="@(!_canExecute || _isExecuting)">
+                            @if (_isExecuting)
+                            {
+                                <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                            }
+                            Ejecutar planilla
+                        </button>
+                    </div>
+                </div>
             </div>
-            <div class="col-md-5 d-flex gap-2 justify-content-md-end">
-                <button class="btn btn-outline-secondary" @onclick="RefreshAllAsync" disabled="@_isLoading">Refrescar</button>
-                <button class="btn btn-primary" @onclick="ExecutePayrollAsync" disabled="@(!_canExecute || _isExecuting)">
-                    @if (_isExecuting)
-                    {
-                        <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-                    }
-                    Ejecutar planilla
-                </button>
+        </div>
+
+        @if (_isLoading)
+        {
+            <div class="spinner-border" role="status"></div>
+        }
+        else
+        {
+            @if (_selectedPeriod is not null)
+            {
+                <div class="alert alert-light border">
+                    <div><strong>Período:</strong> #@_selectedPeriod.PeriodNo</div>
+                    <div><strong>Rango:</strong> @_selectedPeriod.StartDate.ToString("dd/MM/yyyy") - @_selectedPeriod.EndDate.ToString("dd/MM/yyyy")</div>
+                    <div><strong>Pago:</strong> @_selectedPeriod.PayDate.ToString("dd/MM/yyyy")</div>
+                    <div><strong>Estado:</strong> @_selectedPeriod.Status</div>
+                </div>
+            }
+
+            <div class="card mb-3">
+                <div class="card-header">Últimos períodos</div>
+                <div class="table-responsive">
+                    <table class="table mb-0">
+                        <thead><tr><th>#</th><th>Rango</th><th>Pago</th><th>Estado</th></tr></thead>
+                        <tbody>
+                            @foreach (var p in _periods.Take(10))
+                            {
+                                <tr>
+                                    <td>@p.PeriodNo</td>
+                                    <td>@p.StartDate.ToString("dd/MM/yyyy") - @p.EndDate.ToString("dd/MM/yyyy")</td>
+                                    <td>@p.PayDate.ToString("dd/MM/yyyy")</td>
+                                    <td>@p.Status</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">Corridas del período seleccionado (@_periodRuns.Count)</div>
+                <div class="table-responsive">
+                    <table class="table mb-0">
+                        <thead><tr><th>Run #</th><th>Ejecutada</th><th>Estado</th><th>Creada</th></tr></thead>
+                        <tbody>
+                            @if (!_periodRuns.Any())
+                            {
+                                <tr><td colspan="4" class="text-center text-muted">Selecciona un período para ver corridas.</td></tr>
+                            }
+                            else
+                            {
+                                @foreach (var r in _periodRuns)
+                                {
+                                    <tr>
+                                        <td>@r.RunNo</td>
+                                        <td>@(r.ExecutedAt?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? "-")</td>
+                                        <td>@r.Status</td>
+                                        <td>@r.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+    </div>
+
+    <!-- Tab: Colillas Generadas -->
+    <div class="tab-pane fade @(_activeTab == "colillas" ? "show active" : "")">
+        <div class="card mb-3">
+            <div class="card-body">
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-4">
+                        <label class="form-label">Filtrar por Empleado</label>
+                        <select class="form-select" @bind="_colillasEmployeeFilter">
+                            <option value="">Todos los empleados</option>
+                            @foreach (var emp in _employeesForFilter)
+                            {
+                                <option value="@emp.Uuid">@emp.FullName</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Filtrar por Período</label>
+                        <select class="form-select" @bind="_colillasPeriodFilter">
+                            <option value="">Todos los períodos</option>
+                            @foreach (var p in _periods)
+                            {
+                                <option value="@p.PeriodNo">#@p.PeriodNo - @p.StartDate.ToString("dd/MM/yyyy")</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <button class="btn btn-primary w-100" @onclick="LoadColillasAsync" disabled="@_isLoadingColillas">
+                            @if (_isLoadingColillas)
+                            {
+                                <span class="spinner-border spinner-border-sm me-2"></span>
+                            }
+                            Buscar Colillas
+                        </button>
+                    </div>
+                </div>
             </div>
         </div>
-    </div>
-</div>
 
-@if (_isLoading)
-{
-    <div class="spinner-border" role="status"></div>
-}
-else
-{
-    @if (_selectedPeriod is not null)
-    {
-        <div class="alert alert-light border">
-            <div><strong>Período:</strong> #@_selectedPeriod.PeriodNo</div>
-            <div><strong>Rango:</strong> @_selectedPeriod.StartDate.ToString("dd/MM/yyyy") - @_selectedPeriod.EndDate.ToString("dd/MM/yyyy")</div>
-            <div><strong>Pago:</strong> @_selectedPeriod.PayDate.ToString("dd/MM/yyyy")</div>
-            <div><strong>Estado:</strong> @_selectedPeriod.Status</div>
-        </div>
-    }
-
-    <div class="card mb-3">
-        <div class="card-header">Últimos períodos</div>
-        <div class="table-responsive">
-            <table class="table mb-0">
-                <thead><tr><th>#</th><th>Rango</th><th>Pago</th><th>Estado</th></tr></thead>
-                <tbody>
-                    @foreach (var p in _periods.Take(10))
-                    {
-                        <tr>
-                            <td>@p.PeriodNo</td>
-                            <td>@p.StartDate.ToString("dd/MM/yyyy") - @p.EndDate.ToString("dd/MM/yyyy")</td>
-                            <td>@p.PayDate.ToString("dd/MM/yyyy")</td>
-                            <td>@p.Status</td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    <div class="card">
-        <div class="card-header">Corridas del período seleccionado (@_periodRuns.Count)</div>
-        <div class="table-responsive">
-            <table class="table mb-0">
-                <thead><tr><th>Run #</th><th>Ejecutada</th><th>Estado</th><th>Creada</th></tr></thead>
-                <tbody>
-                    @if (!_periodRuns.Any())
-                    {
-                        <tr><td colspan="4" class="text-center text-muted">Selecciona un período para ver corridas.</td></tr>
-                    }
-                    else
-                    {
-                        @foreach (var r in _periodRuns)
-                        {
+        @if (_isLoadingColillas)
+        {
+            <div class="d-flex justify-content-center py-4">
+                <div class="spinner-border" role="status"></div>
+            </div>
+        }
+        else if (_colillas.Any())
+        {
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span>Colillas Generadas (@_colillas.Count)</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead>
                             <tr>
-                                <td>@r.RunNo</td>
-                                <td>@(r.ExecutedAt?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? "-")</td>
-                                <td>@r.Status</td>
-                                <td>@r.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                                <th>Empleado</th>
+                                <th>Identificación</th>
+                                <th>Período</th>
+                                <th class="text-end">Ingresos</th>
+                                <th class="text-end">Deducciones</th>
+                                <th class="text-end">Neto</th>
+                                <th>Fecha</th>
+                                <th>Acciones</th>
                             </tr>
-                        }
-                    }
-                </tbody>
-            </table>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in _colillas)
+                            {
+                                <tr>
+                                    <td>@item.EmployeeName</td>
+                                    <td>@item.EmployeeIdentification</td>
+                                    <td>#@item.PeriodNo</td>
+                                    <td class="text-end">@CurrencyFormatter.Format(item.GrossEarnings)</td>
+                                    <td class="text-end">@CurrencyFormatter.Format(item.TotalDeductions)</td>
+                                    <td class="text-end fw-semibold">@CurrencyFormatter.Format(item.NetPay)</td>
+                                    <td>@item.CreatedAt.ToString("dd/MM/yyyy")</td>
+                                    <td>
+                                        <button class="btn btn-sm btn-outline-info" @onclick="() => OpenColillaDetailModalAsync(item.Uuid)">
+                                            Ver
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="alert alert-light border">
+                No se encontraron colillas. Usa los filtros arriba y presiona "Buscar Colillas".
+            </div>
+        }
+    </div>
+</div>
+
+@if (_showColillaDetailModal && _selectedColillaDetail is not null)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0, 0, 0, 0.4);">
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Detalle de Colilla - @_selectedColillaDetail.EmployeeName</h5>
+                    <button type="button" class="btn-close" @onclick="CloseColillaDetailModal"></button>
+                </div>
+                <div class="modal-body">
+                    <!-- Información del Empleado -->
+                    <div class="card mb-3">
+                        <div class="card-body">
+                            <h6 class="card-title">Información General</h6>
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <strong>Empleado:</strong> @_selectedColillaDetail.EmployeeName<br/>
+                                    <strong>Identificación:</strong> @_selectedColillaDetail.EmployeeIdentification<br/>
+                                    <strong>Email:</strong> @_selectedColillaDetail.EmployeeEmail
+                                </div>
+                                <div class="col-md-6">
+                                    <strong>Departamento:</strong> @_selectedColillaDetail.DepartmentName<br/>
+                                    <strong>Puesto:</strong> @_selectedColillaDetail.JobPositionName<br/>
+                                    <strong>Salario Base:</strong> @CurrencyFormatter.Format(_selectedColillaDetail.ContractBaseSalary)
+                                </div>
+                            </div>
+                            <div class="row g-3 mt-2">
+                                <div class="col-md-6">
+                                    <strong>Período:</strong> #@_selectedColillaDetail.PeriodNo - @_selectedColillaDetail.PeriodStartDate?.ToString("dd/MM/yyyy") - @_selectedColillaDetail.PeriodEndDate?.ToString("dd/MM/yyyy")
+                                </div>
+                                <div class="col-md-6">
+                                    <strong>Fecha de Pago:</strong> @_selectedColillaDetail.PayDate?.ToString("dd/MM/yyyy")
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <!-- Ingresos -->
+                        <div class="col-12 col-lg-6">
+                            <div class="card mb-3">
+                                <div class="card-header bg-success text-white">
+                                    <h6 class="mb-0">Ingresos</h6>
+                                </div>
+                                <div class="card-body">
+                                    <table class="table table-sm">
+                                        <thead>
+                                            <tr>
+                                                <th>Concepto</th>
+                                                <th class="text-end">Unidad</th>
+                                                <th class="text-end">Tarifa</th>
+                                                <th class="text-end">Monto</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var item in _selectedColillaDetail.Earnings)
+                                            {
+                                                <tr>
+                                                    <td>
+                                                        @item.TypeName
+                                                        @if (item.TypeCode == "BASE")
+                                                        {
+                                                            <br/><small class="text-muted">Horas regulares</small>
+                                                        }
+                                                    </td>
+                                                    <td class="text-end">
+                                                        @if (item.TypeCode == "BASE")
+                                                        {
+                                                            <span>@item.Units.ToString("N2") hrs</span>
+                                                        }
+                                                        else
+                                                        {
+                                                            <span>@item.Units.ToString("N2")</span>
+                                                        }
+                                                    </td>
+                                                    <td class="text-end">@CurrencyFormatter.Format(item.Rate)</td>
+                                                    <td class="text-end fw-semibold">@CurrencyFormatter.Format(item.Amount)</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                        <tfoot>
+                                            <tr class="table-success">
+                                                <td colspan="3" class="fw-bold">Total Ingresos</td>
+                                                <td class="text-end fw-bold">@CurrencyFormatter.Format(_selectedColillaDetail.GrossEarnings)</td>
+                                            </tr>
+                                        </tfoot>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Deducciones -->
+                        <div class="col-12 col-lg-6">
+                            <div class="card mb-3">
+                                <div class="card-header bg-danger text-white">
+                                    <h6 class="mb-0">Deducciones</h6>
+                                </div>
+                                <div class="card-body">
+                                    <table class="table table-sm">
+                                        <thead>
+                                            <tr>
+                                                <th>Concepto</th>
+                                                <th class="text-end">Monto</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var item in _selectedColillaDetail.Deductions)
+                                            {
+                                                <tr>
+                                                    <td>
+                                                        @item.TypeName
+                                                        @if (item.PercentageRate.HasValue)
+                                                        {
+                                                            <span class="badge bg-warning text-dark ms-1">@item.PercentageRate.Value.ToString("0.##")%</span>
+                                                        }
+                                                        @if (!string.IsNullOrWhiteSpace(item.TypeCode))
+                                                        {
+                                                            <br/><small class="text-muted">(@item.TypeCode)</small>
+                                                        }
+                                                    </td>
+                                                    <td class="text-end fw-semibold">@CurrencyFormatter.Format(item.Amount)</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                        <tfoot>
+                                            <tr class="table-danger">
+                                                <td class="fw-bold">Total Deducciones</td>
+                                                <td class="text-end fw-bold">@CurrencyFormatter.Format(_selectedColillaDetail.TotalDeductions)</td>
+                                            </tr>
+                                        </tfoot>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Neto a Pagar -->
+                    <div class="alert alert-primary mb-0">
+                        <div class="row align-items-center">
+                            <div class="col">
+                                <h5 class="mb-0">Neto a Pagar</h5>
+                                <small class="text-muted">Fecha de pago: @_selectedColillaDetail.PayDate?.ToString("dd/MM/yyyy")</small>
+                            </div>
+                            <div class="col-auto">
+                                <h3 class="mb-0 fw-bold">@CurrencyFormatter.Format(_selectedColillaDetail.NetPay)</h3>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-outline-secondary" @onclick="CloseColillaDetailModal">Cerrar</button>
+                </div>
+            </div>
         </div>
     </div>
 }
 
 @code {
     private bool _isLoading;
+    private bool _isLoadingColillas;
     private bool _isExecuting;
     private string _selectedPeriodUuidString = string.Empty;
+    private string _activeTab = "ejecucion";
 
     private readonly List<PayrollCalendarDTO> _calendars = new();
     private readonly List<PayrollPeriodDTO> _periods = new();
     private readonly List<PayrollRunDTO> _allRuns = new();
     private readonly List<PayrollRunDTO> _periodRuns = new();
+    private readonly List<PayslipListItemDTO> _colillas = new();
 
     private PayrollPeriodDTO? _selectedPeriod;
     private bool _canExecute => _selectedPeriod is not null;
 
+    private string _colillasEmployeeFilter = "";
+    private string _colillasPeriodFilter = "";
+
+    private readonly List<EmployeeSummaryDTO> _employeesForFilter = new();
+
+    private bool _showColillaDetailModal;
+    private PayslipDetailDTO? _selectedColillaDetail;
+
     protected override async Task OnInitializedAsync()
     {
         await RefreshAllAsync();
+        await LoadEmployeesForFilterAsync();
     }
 
     private async Task RefreshAllAsync()
@@ -181,6 +471,16 @@ else
         }
     }
 
+    private async Task LoadEmployeesForFilterAsync()
+    {
+        var employees = await ApiService.GetApiDataAsync<List<EmployeeSummaryDTO>>("api/employees/");
+        if (employees.IsSuccess && employees.Data is not null)
+        {
+            _employeesForFilter.Clear();
+            _employeesForFilter.AddRange(employees.Data);
+        }
+    }
+
     private async Task OnPeriodChanged(ChangeEventArgs e)
     {
         _selectedPeriodUuidString = e.Value?.ToString() ?? string.Empty;
@@ -236,5 +536,68 @@ else
         {
             _isExecuting = false;
         }
+    }
+
+    private async Task LoadColillasAsync()
+    {
+        _isLoadingColillas = true;
+        try
+        {
+            Guid? employeeUuidFilter = null;
+            if (Guid.TryParse(_colillasEmployeeFilter, out var empUuid))
+            {
+                employeeUuidFilter = empUuid;
+            }
+
+            int? periodNoFilter = null;
+            if (int.TryParse(_colillasPeriodFilter, out var periodNo))
+            {
+                periodNoFilter = periodNo;
+            }
+
+            var queryParams = new List<string>();
+            if (employeeUuidFilter.HasValue)
+                queryParams.Add($"employeeUuidFilter={employeeUuidFilter.Value}");
+            if (periodNoFilter.HasValue)
+                queryParams.Add($"periodNoFilter={periodNoFilter.Value}");
+
+            var query = queryParams.Any() ? "?" + string.Join("&", queryParams) : "";
+            
+            var colillasResponse = await ApiService.GetApiDataAsync<List<PayslipListItemDTO>>($"api/payslips/admin/all{query}");
+            _colillas.Clear();
+
+            if (colillasResponse.IsSuccess && colillasResponse.Data is not null)
+            {
+                _colillas.AddRange(colillasResponse.Data);
+            }
+            else
+            {
+                ToastService.Error(colillasResponse.ErrorMessage ?? "Error al cargar colillas.");
+            }
+        }
+        finally
+        {
+            _isLoadingColillas = false;
+        }
+    }
+
+    private async Task OpenColillaDetailModalAsync(Guid colillaUuid)
+    {
+        var detail = await ApiService.GetApiDataAsync<PayslipDetailDTO>($"api/payslips/admin/{colillaUuid}/detail");
+        if (detail.IsSuccess && detail.Data is not null)
+        {
+            _selectedColillaDetail = detail.Data;
+            _showColillaDetailModal = true;
+        }
+        else
+        {
+            ToastService.Error(detail.ErrorMessage ?? "Error al cargar detalle.");
+        }
+    }
+
+    private void CloseColillaDetailModal()
+    {
+        _showColillaDetailModal = false;
+        _selectedColillaDetail = null;
     }
 }

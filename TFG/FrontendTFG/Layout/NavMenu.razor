@@ -1,4 +1,5 @@
-﻿@inject CustomAuthStateProvider AuthProvider
+﻿@using FrontendTFG.Utils
+@inject CustomAuthStateProvider AuthProvider
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @implements IDisposable
 
@@ -171,6 +172,7 @@
                     </NavLink>
                 </div>
                 <div class="nav-item px-3">
+
                     <NavLink class="nav-link" href="reportes" @onclick="HandleNavItemClick">
                         <Icon Name="@IconNames.Search" Width="18" Height="18" Class="me-2" /> Reportes
                     </NavLink>
@@ -180,11 +182,6 @@
                         <Icon Name="@IconNames.Lock" Width="18" Height="18" Class="me-2" /> Seguridad
                     </NavLink>
                 </div>
-                @* <div class="nav-item px-3">
-                    <NavLink class="nav-link" href="configuracion-payroll-runtime" @onclick="HandleNavItemClick">
-                        <Icon Name="@IconNames.Edit" Width="18" Height="18" Class="me-2" /> Config. Payroll Runtime
-                    </NavLink>
-                </div> *@
             </Authorized>
         </AuthorizeView>
 
@@ -206,6 +203,28 @@
     {
         AuthenticationStateProvider.AuthenticationStateChanged += OnAuthenticationStateChanged;
         _user = await AuthProvider.GetCurrentUser();
+        
+        // Debug: Verificar estado de autenticación
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+        
+        Console.WriteLine($"=== DEBUG NavMenu ===");
+        Console.WriteLine($"Usuario autenticado: {user.Identity?.IsAuthenticated}");
+        Console.WriteLine($"Nombre: {user.Identity?.Name}");
+        Console.WriteLine($"RoleName del LocalStorage: {_user?.RoleName}");
+        Console.WriteLine($"Claims:");
+        foreach (var claim in user.Claims)
+        {
+            Console.WriteLine($"  - {claim.Type}: {claim.Value}");
+        }
+        Console.WriteLine($"IsInRole('Admin'): {user.IsInRole("Admin")}");
+        Console.WriteLine($"IsInRole('RRHH'): {user.IsInRole("RRHH")}");
+        Console.WriteLine($"IsInRole('Director'): {user.IsInRole("Director")}");
+        Console.WriteLine($"IsInRole('Employee'): {user.IsInRole("Employee")}");
+        Console.WriteLine($"RoleConstants.Admin: {RoleConstants.Admin}");
+        Console.WriteLine($"RoleConstants.RRHH: {RoleConstants.RRHH}");
+        Console.WriteLine($"RoleConstants.Director: {RoleConstants.Director}");
+        Console.WriteLine($"RoleConstants.Colaborador: {RoleConstants.Colaborador}");
     }
 
     private async void OnAuthenticationStateChanged(Task<AuthenticationState> _)

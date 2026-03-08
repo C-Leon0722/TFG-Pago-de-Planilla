@@ -89,57 +89,161 @@
 @if (_showDetailModal && _selectedDetail is not null)
 {
     <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0, 0, 0, 0.4);">
-        <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title">Detalle de Colilla</h5>
+                    <h5 class="modal-title">Detalle de Colilla - Período @_selectedDetail.PeriodNo</h5>
                     <button type="button" class="btn-close" @onclick="CloseDetailModal"></button>
                 </div>
                 <div class="modal-body">
-                    <div class="row">
-                        <div class="col-12 col-md-6">
-                            <h6>Ingresos</h6>
-                            @foreach (var item in _selectedDetail.Earnings)
+                    <!-- Información del Empleado y Período -->
+                    <div class="card mb-3">
+                        <div class="card-body">
+                            <h6 class="card-title">Información General</h6>
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <strong>Empleado:</strong> @_selectedDetail.EmployeeName<br/>
+                                    <strong>Identificación:</strong> @_selectedDetail.EmployeeIdentification<br/>
+                                    <strong>Email:</strong> @_selectedDetail.EmployeeEmail
+                                </div>
+                                <div class="col-md-6">
+                                    <strong>Departamento:</strong> @_selectedDetail.DepartmentName<br/>
+                                    <strong>Puesto:</strong> @_selectedDetail.JobPositionName<br/>
+                                    <strong>Salario Base:</strong> @CurrencyFormatter.Format(_selectedDetail.ContractBaseSalary)
+                                </div>
+                            </div>
+                            @if (_selectedDetail.PeriodStartDate.HasValue && _selectedDetail.PeriodEndDate.HasValue)
                             {
-                                <div class="d-flex justify-content-between border-bottom py-1">
-                                    <span>@item.TypeName</span>
-                                    <span>@item.Amount.ToString("N2")</span>
+                                <div class="row g-3 mt-2">
+                                    <div class="col-md-6">
+                                        <strong>Período:</strong> @_selectedDetail.PeriodStartDate?.ToString("dd/MM/yyyy") - @_selectedDetail.PeriodEndDate?.ToString("dd/MM/yyyy")
+                                    </div>
+                                    <div class="col-md-6">
+                                        <strong>Fecha de Pago:</strong> @_selectedDetail.PayDate?.ToString("dd/MM/yyyy")
+                                    </div>
                                 </div>
                             }
-                            <div class="d-flex justify-content-between fw-semibold mt-2">
-                                <span>Total Ingresos</span>
-                                <span>@_selectedDetail.GrossEarnings.ToString("N2")</span>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <!-- Ingresos -->
+                        <div class="col-12 col-lg-6">
+                            <div class="card mb-3">
+                                <div class="card-header bg-success text-white">
+                                    <h6 class="mb-0">Ingresos</h6>
+                                </div>
+                                <div class="card-body">
+                                    <table class="table table-sm">
+                                        <thead>
+                                            <tr>
+                                                <th>Concepto</th>
+                                                <th class="text-end">Unidad</th>
+                                                <th class="text-end">Tarifa</th>
+                                                <th class="text-end">Monto</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var item in _selectedDetail.Earnings)
+                                            {
+                                                <tr>
+                                                    <td>
+                                                        @item.TypeName
+                                                        @if (item.TypeCode == "BASE")
+                                                        {
+                                                            <br/><small class="text-muted">Total de horas trabajadas en el período</small>
+                                                        }
+                                                    </td>
+                                                    <td class="text-end">
+                                                        @if (item.TypeCode == "BASE")
+                                                        {
+                                                            <span>@item.Units.ToString("N2") horas</span>
+                                                        }
+                                                        else
+                                                        {
+                                                            <span>@item.Units.ToString("N2")</span>
+                                                        }
+                                                    </td>
+                                                    <td class="text-end">@CurrencyFormatter.Format(item.Rate)</td>
+                                                    <td class="text-end fw-semibold">@CurrencyFormatter.Format(item.Amount)</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                        <tfoot>
+                                            <tr class="table-success">
+                                                <td colspan="3" class="fw-bold">Total Ingresos Brutos</td>
+                                                <td class="text-end fw-bold">@CurrencyFormatter.Format(_selectedDetail.GrossEarnings)</td>
+                                            </tr>
+                                        </tfoot>
+                                    </table>
+                                </div>
                             </div>
                         </div>
-                        <div class="col-12 col-md-6 mt-3 mt-md-0">
-                            <h6>Deducciones</h6>
-                            @foreach (var item in _selectedDetail.Deductions)
-                            {
-                                <div class="d-flex justify-content-between border-bottom py-1">
-                                    <span>
-                                        @item.TypeName
-                                        @if (!string.IsNullOrWhiteSpace(item.TypeCode))
-                                        {
-                                            <small class="text-muted">(@item.TypeCode)</small>
-                                        }
-                                        @if (IsPercentageDeduction(item.TypeCode))
-                                        {
-                                            <span class="badge bg-warning text-dark ms-1">%</span>
-                                        }
-                                    </span>
-                                    <span>@item.Amount.ToString("N2")</span>
+
+                        <!-- Deducciones -->
+                        <div class="col-12 col-lg-6">
+                            <div class="card mb-3">
+                                <div class="card-header bg-danger text-white">
+                                    <h6 class="mb-0">Deducciones</h6>
                                 </div>
-                            }
-                            <div class="d-flex justify-content-between fw-semibold mt-2">
-                                <span>Total Deducciones</span>
-                                <span>@_selectedDetail.TotalDeductions.ToString("N2")</span>
+                                <div class="card-body">
+                                    <table class="table table-sm">
+                                        <thead>
+                                            <tr>
+                                                <th>Concepto</th>
+                                                <th class="text-end">Monto</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var item in _selectedDetail.Deductions)
+                                            {
+                                                <tr>
+                                                    <td>
+                                                        @item.TypeName
+                                                        @if (item.PercentageRate.HasValue)
+                                                        {
+                                                            <span class="badge bg-warning text-dark ms-1">@item.PercentageRate.Value.ToString("0.##")%</span>
+                                                        }
+                                                        else if (item.TypeCode == "CCSS_BPOP_TOTAL")
+                                                        {
+                                                            <span class="badge bg-warning text-dark ms-1">Porcentual</span>
+                                                        }
+                                                        else if (item.TypeCode == "RENTA")
+                                                        {
+                                                            <span class="badge bg-info text-dark ms-1">Por tramo</span>
+                                                        }
+                                                        @if (!string.IsNullOrWhiteSpace(item.TypeCode))
+                                                        {
+                                                            <br/><small class="text-muted">(@item.TypeCode)</small>
+                                                        }
+                                                    </td>
+                                                    <td class="text-end fw-semibold">@CurrencyFormatter.Format(item.Amount)</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                        <tfoot>
+                                            <tr class="table-danger">
+                                                <td class="fw-bold">Total Deducciones</td>
+                                                <td class="text-end fw-bold">@CurrencyFormatter.Format(_selectedDetail.TotalDeductions)</td>
+                                            </tr>
+                                        </tfoot>
+                                    </table>
+                                </div>
                             </div>
                         </div>
                     </div>
 
-                    <div class="alert alert-primary mt-3 mb-0 d-flex justify-content-between">
-                        <span class="fw-semibold">Neto a Pagar</span>
-                        <span class="fw-bold">@_selectedDetail.NetPay.ToString("N2")</span>
+                    <!-- Neto a Pagar -->
+                    <div class="alert alert-primary mb-0">
+                        <div class="row align-items-center">
+                            <div class="col">
+                                <h5 class="mb-0">Neto a Pagar</h5>
+                                <small class="text-muted">Fecha de pago: @_selectedDetail.PayDate?.ToString("dd/MM/yyyy")</small>
+                            </div>
+                            <div class="col-auto">
+                                <h3 class="mb-0 fw-bold">@CurrencyFormatter.Format(_selectedDetail.NetPay)</h3>
+                            </div>
+                        </div>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -149,7 +253,7 @@
                         {
                             <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
                         }
-                        Descargar archivo
+                        Descargar PDF
                     </button>
                 </div>
             </div>

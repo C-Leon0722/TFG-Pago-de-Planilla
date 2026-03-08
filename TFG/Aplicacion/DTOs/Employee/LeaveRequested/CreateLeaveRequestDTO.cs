@@ -6,9 +6,10 @@ namespace Aplicacion.DTOs.Employee.LeaveRequested
 {
     public class CreateLeaveRequestDTO
     {
-        public  Guid LeaveTypeUuid { get; set; }
-        public DateOnly StartDate { get; set; }
-        public DateOnly EndDate { get; set; }
+        public Guid LeaveTypeUuid { get; set; }
+        public DateTime StartDate { get; set; }
+        public DateTime EndDate { get; set; }
+        public decimal? HoursRequested { get; set; }
         public string? Reason { get; set; }
     }
 }

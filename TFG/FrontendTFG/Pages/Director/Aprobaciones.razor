@@ -69,8 +69,23 @@
                             <td>@item.EmployeeName</td>
                             <td>@item.DepartmentName</td>
                             <td>@item.LeaveTypeName</td>
-                            <td>@item.StartDate.ToString("dd/MM/yyyy") - @item.EndDate.ToString("dd/MM/yyyy")</td>
-                            <td>@item.TotalDays</td>
+                            <td>
+                                @if (item.TotalDays < 1)
+                                {
+                                    @item.StartDate.ToString("dd/MM/yyyy")
+                                    <br /><small class="text-muted">@($"{item.TotalDays * 8:N1} h")</small>
+                                }
+                                else
+                                {
+                                    @($"{item.StartDate:dd/MM/yyyy} - {item.EndDate:dd/MM/yyyy}")
+                                }
+                            </td>
+                            <td>
+                                @if (item.TotalDays >= 1)
+                                {
+                                    @item.TotalDays
+                                }
+                            </td>
                             <td><span class="badge @GetStatusBadge(item.Status)">@GetStatusText(item.Status)</span></td>
                             <td>
                                 @if (_activeTab == "pending")

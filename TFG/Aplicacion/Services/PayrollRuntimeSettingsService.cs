@@ -113,6 +113,17 @@ public sealed class PayrollRuntimeSettingsService : IPayrollRuntimeSettingsServi
         if (settings.HolidayRules.MandatoryPaidHolidayWorked.BaseMultiplier < 1 ||
             settings.HolidayRules.MandatoryPaidHolidayWorked.OvertimeMultiplierAdditional < 1)
             throw new ArgumentException("Los multiplicadores de feriado deben ser >= 1.");
+
+        if (settings.IncomeTax.MonthlyBrackets is null || settings.IncomeTax.MonthlyBrackets.Count == 0)
+            throw new ArgumentException("Debe existir al menos un tramo de renta mensual.");
+
+        foreach (var bracket in settings.IncomeTax.MonthlyBrackets)
+        {
+            if (bracket.UpTo < 0)
+                throw new ArgumentException("Los límites de tramos de renta no pueden ser negativos.");
+
+            ValidateRate(bracket.Rate, nameof(bracket.Rate));
+        }
     }
 
     private static void ValidateRate(decimal value, string name)

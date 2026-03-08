@@ -1,5 +1,6 @@
 ﻿@page "/aguinaldo"
 @attribute [Authorize(Roles = $"{RoleConstants.RRHH},{RoleConstants.Admin}")]
+@using FrontendTFG.Utils
 @inject ApiService ApiService
 @inject IToastService ToastService
 
@@ -197,5 +198,5 @@ else
         return _employees.FirstOrDefault(x => x.Uuid == employeeUuid)?.FullName ?? employeeUuid.ToString();
     }
 
-    private static string Crc(decimal amount) => $"₡{amount:N2}";
+    private static string Crc(decimal amount) => CurrencyFormatter.FormatCRC(amount);
 }

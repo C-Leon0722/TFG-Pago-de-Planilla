@@ -14,9 +14,9 @@ public partial class LeaveRequest
 
     public Guid LeaveTypeUuid { get; set; }
 
-    public DateOnly StartDate { get; set; }
+    public DateTime StartDate { get; set; }  // Cambiado de DateOnly a DateTime
 
-    public DateOnly EndDate { get; set; }
+    public DateTime EndDate { get; set; }    // Cambiado de DateOnly a DateTime
 
     public decimal TotalDays { get; set; }
 

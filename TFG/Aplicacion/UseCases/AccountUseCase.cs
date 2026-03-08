@@ -31,6 +31,18 @@ namespace Aplicacion.UseCases
 
         public async Task<Account> CreateAccount(CreateAccountDTO accountDTO) 
         {
+            // Validar que todos los datos requeridos estén presentes
+            if (accountDTO.EmployeeUuid == Guid.Empty || accountDTO.EmployeeUuid == null)
+                throw new ArgumentException("EmployeeUuid es requerido para crear una cuenta.");
+
+            if (accountDTO.CompanyUuid == Guid.Empty || accountDTO.CompanyUuid == null)
+                throw new ArgumentException("CompanyUuid es requerido para crear una cuenta.");
+
+            if (accountDTO.PersonUuid == Guid.Empty || accountDTO.PersonUuid == null)
+                throw new ArgumentException("PersonUuid es requerido para crear una cuenta.");
+
+            if (accountDTO.RoleUuid == Guid.Empty || accountDTO.RoleUuid == null)
+                throw new ArgumentException("RoleUuid es requerido para crear una cuenta.");
 
             var newAccount = new Account
             {

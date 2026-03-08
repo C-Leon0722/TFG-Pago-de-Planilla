@@ -114,7 +114,7 @@ public class ValidationUseCase
         var currentYear = DateTime.UtcNow.Year;
         var usedDaysThisYear = employee.LeaveRequests
             .Where(lr => lr.CreatedAt.Year == currentYear && lr.Status == "APPROVED" && lr.DeletedAt == null)
-            .Sum(lr => (lr.EndDate.DayNumber - lr.StartDate.DayNumber) + 1);
+            .Sum(lr => (int)((lr.EndDate.Date - lr.StartDate.Date).TotalDays + 1));
 
         var requestedDays = (request.EndDate.DayNumber - request.StartDate.DayNumber) + 1;
         response.AvailableDays = requestedDays - usedDaysThisYear;
@@ -123,7 +123,7 @@ public class ValidationUseCase
             .Where(lr => lr.LeaveTypeUuid == request.LeaveTypeUuid
                 && lr.Status == "APPROVED"
                 && lr.DeletedAt == null
-                && !(lr.EndDate < request.StartDate || lr.StartDate > request.EndDate))
+                && !(DateOnly.FromDateTime(lr.EndDate) < request.StartDate || DateOnly.FromDateTime(lr.StartDate) > request.EndDate))
             .ToList();
 
         if (overlappingRequests.Any())

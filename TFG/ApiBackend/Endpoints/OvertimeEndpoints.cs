@@ -1,4 +1,5 @@
 ﻿using Aplicacion.DTOs.Employee.Overtime;
+using Aplicacion.Services;
 using Aplicacion.UseCases;
 using Infrastructura.Contexto;
 using Infrastructura.Extensions;
@@ -18,12 +19,25 @@ namespace ApiBackend.Endpoints
 
             group.MapPost("/", async (RequestOvertimeDTO dto, ClaimsPrincipal principal, TFGContext db, OvertimeUseCase app) =>
             {
-                var employeeUuid = await ResolveEmployeeUuidAsync(principal, db);
-                if (!employeeUuid.HasValue)
-                    return Results.BadRequest("error, intentalo mas tarde");
+                try
+                {
+                    var employeeUuid = await ResolveEmployeeUuidAsync(principal, db);
+                    if (!employeeUuid.HasValue)
+                        return Results.BadRequest(new { success = false, message = UserFriendlyErrorMessages.NoEmployeeAssociated });
 
-                var success = await app.RequestOvertime(employeeUuid.Value, dto.WorkDate, dto.HoursRequested, dto.RateType);
-                return success ? Results.Ok() : Results.BadRequest("Solicitud de horas extra inválida");
+                    var success = await app.RequestOvertime(employeeUuid.Value, dto.WorkDate, dto.HoursRequested, dto.RateType);
+                    return success 
+                        ? Results.Ok(new { success = true, message = "Solicitud de horas extra creada exitosamente" })
+                        : Results.BadRequest(new { success = false, message = "No se pudo crear la solicitud de horas extra" });
+                }
+                catch (ArgumentException ex)
+                {
+                    return Results.BadRequest(new { success = false, message = ex.Message });
+                }
+                catch (Exception ex)
+                {
+                    return Results.BadRequest(new { success = false, message = UserFriendlyErrorMessages.OperationFailed });
+                }
             });
 
             group.MapGet("/mine", async (ClaimsPrincipal principal, TFGContext db, OvertimeUseCase app) =>

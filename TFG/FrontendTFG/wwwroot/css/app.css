@@ -702,3 +702,51 @@ table .dropdown-menu {
 .modal textarea:focus {
     color: #000 !important;
 }
+
+/* ============================================
+   FORM VALIDATION STYLING
+   ============================================ */
+
+/* Invalid input - red border */
+.form-control.is-invalid,
+.form-select.is-invalid {
+    border-color: #dc3545;
+    border-width: 2px;
+    box-shadow: 0 0 0 0.2rem rgba(220, 53, 69, 0.25);
+}
+
+/* Invalid input on focus */
+.form-control.is-invalid:focus,
+.form-select.is-invalid:focus {
+    border-color: #dc3545;
+    box-shadow: 0 0 0 0.2rem rgba(220, 53, 69, 0.25);
+}
+
+/* Error message styling */
+.invalid-feedback {
+    display: block;
+    color: #dc3545;
+    font-size: 0.875rem;
+    margin-top: 0.25rem;
+}
+
+/* Valid input - green border */
+.form-control.is-valid,
+.form-select.is-valid {
+    border-color: #198754;
+    border-width: 2px;
+}
+
+.form-control.is-valid:focus,
+.form-select.is-valid:focus {
+    border-color: #198754;
+    box-shadow: 0 0 0 0.2rem rgba(25, 135, 84, 0.25);
+}
+
+/* Valid feedback */
+.valid-feedback {
+    display: block;
+    color: #198754;
+    font-size: 0.875rem;
+    margin-top: 0.25rem;
+}

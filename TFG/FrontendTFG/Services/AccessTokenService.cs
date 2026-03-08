@@ -1,4 +1,4 @@
-﻿using Blazored.SessionStorage;
+﻿using Blazored.LocalStorage;
 using FrontendTFG.DTOs.Auth;
 using System.Net.Http.Json;
 
@@ -6,7 +6,7 @@ namespace FrontendTFG.Services
 {
     public class AccessTokenService : IAccessTokenService
     {
-        private readonly ISessionStorageService _sessionStorage;
+        private readonly ILocalStorageService _localStorage;
         private readonly SemaphoreSlim _refreshLock = new(1, 1);
 
         private const string AccessTokenKey = "AccessToken";
@@ -17,9 +17,9 @@ namespace FrontendTFG.Services
         private static DateTime? _cachedExpiration;
         private static string? _cachedRefreshToken;
 
-        public AccessTokenService(ISessionStorageService sessionStorage)
+        public AccessTokenService(ILocalStorageService localStorage)
         {
-            _sessionStorage = sessionStorage;
+            _localStorage = localStorage;
         }
 
         public async Task SetAccessTokenAsync(string token, DateTime expiration)
@@ -27,8 +27,8 @@ namespace FrontendTFG.Services
             _cachedAccessToken = token;
             _cachedExpiration = expiration;
 
-            await _sessionStorage.SetItemAsync(AccessTokenKey, token);
-            await _sessionStorage.SetItemAsync(AccessTokenExpirationKey, expiration);
+            await _localStorage.SetItemAsync(AccessTokenKey, token);
+            await _localStorage.SetItemAsync(AccessTokenExpirationKey, expiration);
         }
 
         public async Task<string> GetAccessTokenAsync()
@@ -48,20 +48,26 @@ namespace FrontendTFG.Services
                 }
             }
 
-            // 2. Fallback: leer de SessionStorage (al iniciar la app o después de refresh)
-            var token = await _sessionStorage.GetItemAsync<string>(AccessTokenKey);
+            // 2. Fallback: leer de LocalStorage (al iniciar la app o después de refresh)
+            var token = await _localStorage.GetItemAsync<string>(AccessTokenKey);
             if (!string.IsNullOrEmpty(token))
             {
-                var expiration = await _sessionStorage.GetItemAsync<DateTime?>(AccessTokenExpirationKey);
+                var expiration = await _localStorage.GetItemAsync<DateTime?>(AccessTokenExpirationKey);
                 
-                // Validar que el token de SessionStorage tampoco esté expirado
+                // Validar que el token de LocalStorage tampoco esté expirado
                 if (expiration.HasValue && DateTime.UtcNow < expiration.Value)
                 {
-                    // Actualizar caché con el valor de SessionStorage
+                    // Actualizar caché con el valor de LocalStorage
                     _cachedAccessToken = token;
                     _cachedExpiration = expiration.Value;
                     
                     return token;
+                }
+                else
+                {
+                    // Token en localStorage está expirado, limpiarlo
+                    await _localStorage.RemoveItemAsync(AccessTokenKey);
+                    await _localStorage.RemoveItemAsync(AccessTokenExpirationKey);
                 }
             }
 
@@ -76,8 +82,8 @@ namespace FrontendTFG.Services
                 return _cachedExpiration.Value;
             }
 
-            // 2. Fallback: leer de SessionStorage
-            var expiration = await _sessionStorage.GetItemAsync<DateTime?>(AccessTokenExpirationKey);
+            // 2. Fallback: leer de LocalStorage
+            var expiration = await _localStorage.GetItemAsync<DateTime?>(AccessTokenExpirationKey);
             if (expiration.HasValue)
             {
                 _cachedExpiration = expiration.Value;
@@ -97,8 +103,8 @@ namespace FrontendTFG.Services
             _cachedAccessToken = null;
             _cachedExpiration = null;
 
-            await _sessionStorage.RemoveItemAsync(AccessTokenKey);
-            await _sessionStorage.RemoveItemAsync(AccessTokenExpirationKey);
+            await _localStorage.RemoveItemAsync(AccessTokenKey);
+            await _localStorage.RemoveItemAsync(AccessTokenExpirationKey);
         }
 
         public async Task<string> GetRefreshTokenAsync()
@@ -108,7 +114,7 @@ namespace FrontendTFG.Services
                 return _cachedRefreshToken;
             }
 
-            var refreshToken = await _sessionStorage.GetItemAsync<string>(RefreshTokenKey);
+            var refreshToken = await _localStorage.GetItemAsync<string>(RefreshTokenKey);
             if (!string.IsNullOrEmpty(refreshToken))
             {
                 _cachedRefreshToken = refreshToken;
@@ -121,13 +127,13 @@ namespace FrontendTFG.Services
         public async Task SetRefreshTokenAsync(string refreshToken)
         {
             _cachedRefreshToken = refreshToken;
-            await _sessionStorage.SetItemAsync(RefreshTokenKey, refreshToken);
+            await _localStorage.SetItemAsync(RefreshTokenKey, refreshToken);
         }
 
         public async Task RemoveRefreshTokenAsync()
         {
             _cachedRefreshToken = null;
-            await _sessionStorage.RemoveItemAsync(RefreshTokenKey);
+            await _localStorage.RemoveItemAsync(RefreshTokenKey);
         }
 
         public async Task<bool> RefreshAccessTokenAsync(HttpClient httpClient)

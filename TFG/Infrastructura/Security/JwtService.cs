@@ -32,10 +32,10 @@ public class JwtService
             new("NationalId",  account.PersonUu!.NationalId),
             new("CompanyUuid", account.CompanyUuid.ToString()),
             new(ClaimTypes.Email, account.PersonUu!.Email),
-            new(ClaimTypes.Role, account.RoleUu!.Name),
+            new("role", account.RoleUu!.Name),
             new("RoleLevel", account.RoleUu.Level.ToString()),
             new("RefreshToken", account.AccountTokens.RefreshToken!),
-            new("TokenVersion", (account.AccountTokens.TokenVersion + 1).ToString()),
+            new("TokenVersion", account.AccountTokens.TokenVersion.ToString()),
             new(JwtRegisteredClaimNames.Jti, Guid.CreateVersion7().ToString())
         };
 

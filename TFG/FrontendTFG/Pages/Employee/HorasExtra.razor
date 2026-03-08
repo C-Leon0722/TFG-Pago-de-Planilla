@@ -28,7 +28,7 @@
                     <button class="btn btn-primary" @onclick="CreateAsync" disabled="@_isSaving">Solicitar</button>
                 </div>
             </div>
-            <small class="text-muted">Solo se permite solicitar para hoy y hasta 4 semanas.</small>
+            <small class="text-muted">Solo se permite solicitar para hoy y hasta 7 días atrás, si registras asistencia y horas extra en ese día.</small>
         </div>
     </div>
 
@@ -111,10 +111,13 @@
     {
         _invalidFields.Clear();
         var today = DateOnly.FromDateTime(DateTime.Today);
-        if (_request.WorkDate < today || _request.WorkDate > today.AddDays(28))
+        var oneWeekAgo = today.AddDays(-7);
+        
+        // Validar que la fecha esté entre hace una semana y hoy
+        if (_request.WorkDate < oneWeekAgo || _request.WorkDate > today)
         {
             _invalidFields.Add("WorkDate");
-            ToastService.Warning("La fecha debe estar entre hoy y las próximas 4 semanas.");
+            ToastService.Warning("Solo puedes solicitar horas extra desde hace una semana hasta hoy.");
             return;
         }
 
@@ -131,11 +134,12 @@
             var result = await ApiService.PostApiDataAsync<object>("api/overtime/", _request);
             if (!result.IsSuccess)
             {
-                ToastService.Error(result.ErrorMessage ?? "error, intentalo mas tarde");
+                // Mostrar mensaje específico del servidor
+                ToastService.Error(result.ErrorMessage ?? "No se pudo registrar la solicitud de horas extra");
                 return;
             }
 
-            ToastService.Success("Solicitud registrada.");
+            ToastService.Success("Solicitud registrada exitosamente.");
             _request = new RequestOvertimeDTO
             {
                 WorkDate = DateOnly.FromDateTime(DateTime.Today),

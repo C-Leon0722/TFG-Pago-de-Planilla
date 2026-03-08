@@ -20,7 +20,9 @@ namespace Aplicacion.UseCases
 
         public async Task<List<LeaveType>> GetAllLeaveTypes()
         {
-            return await _db.LeaveTypes.AsNoTracking().ToListAsync();
+            return await _db.LeaveTypes.AsNoTracking()
+                .Where(lt => lt.DeletedAt == null)
+                .ToListAsync();
         }
 
         public async Task<LeaveType?> GetLeaveTypeByUuid(Guid uuid)

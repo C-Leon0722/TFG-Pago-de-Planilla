@@ -55,7 +55,14 @@ else
                                         <td>@item.Code</td>
                                         <td>@item.Scope</td>
                                         <td>
-                                            <button class="btn btn-sm btn-outline-danger" @onclick="@(() => DeleteDeductionAsync(item))">Eliminar</button>
+                                            @if (IsProtectedDeductionCode(item.Code))
+                                            {
+                                                <button class="btn btn-sm btn-outline-secondary" disabled>No eliminable</button>
+                                            }
+                                            else
+                                            {
+                                                <button class="btn btn-sm btn-outline-danger" @onclick="@(() => DeleteDeductionAsync(item))">Eliminar</button>
+                                            }
                                         </td>
                                     </tr>
                                 }
@@ -67,7 +74,7 @@ else
                                     <tr>
                                         <td>@item.Name</td>
                                         <td>@item.Code</td>
-                                        <td>@item.Description</td>
+                                        <td>@GetEarningDisplayDescription(item)</td>
                                         <td>
                                             <button class="btn btn-sm btn-outline-danger" @onclick="@(() => DeleteEarningAsync(item))">Eliminar</button>
                                         </td>
@@ -210,8 +217,15 @@ else
                                 <input type="text" class="form-control" @bind="_deductionForm.Name" />
                             </div>
                             <div class="mb-3">
-                                <label class="form-label">Código</label>
-                                <input type="text" class="form-control" @bind="_deductionForm.Code" />
+                                <label class="form-label">Tipo</label>
+                                <select class="form-select" @bind="_deductionValueMode">
+                                    <option value="PERCENTAGE">Porcentual</option>
+                                    <option value="FIXED">Fijo</option>
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Monto @(_deductionValueMode == "PERCENTAGE" ? "(%)" : "(CRC)")</label>
+                                <input type="number" min="0.01" step="0.01" class="form-control" @bind="_deductionConfiguredValue" />
                             </div>
                             <div class="mb-3">
                                 <label class="form-label">Scope</label>
@@ -224,16 +238,12 @@ else
 
                         case "ingresos":
                             <div class="mb-3">
-                                <label class="form-label">Nombre</label>
+                                <label class="form-label">Tipo de bono</label>
                                 <input type="text" class="form-control" @bind="_earningForm.Name" />
                             </div>
                             <div class="mb-3">
-                                <label class="form-label">Código</label>
-                                <input type="text" class="form-control" @bind="_earningForm.Code" />
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label">Descripción</label>
-                                <textarea class="form-control" @bind="_earningForm.Description" rows="3"></textarea>
+                                <label class="form-label">Descripción (opcional)</label>
+                                <textarea class="form-control" @bind="_earningForm.Description" rows="2"></textarea>
                             </div>
                             break;
 
@@ -407,6 +417,9 @@ else
     private WorkScheduleDTO _workScheduleForm = new();
     private TimeOnly? _workScheduleStart = new TimeOnly(8, 0);
     private TimeOnly? _workScheduleEnd = new TimeOnly(17, 0);
+    private decimal _deductionConfiguredValue;
+    private string _deductionValueMode = "PERCENTAGE";
+
     private readonly HashSet<string> _selectedWorkDays = new(new[] { "L", "Ma", "Mi", "J", "V" });
     private readonly (string Code, string Label)[] _workDayOptions =
     {
@@ -424,10 +437,7 @@ else
         await LoadAllAsync();
     }
 
-    private void SwitchTab(string tab)
-    {
-        _activeTab = tab;
-    }
+    private void SwitchTab(string tab) => _activeTab = tab;
 
     private void OpenCreateModal()
     {
@@ -457,6 +467,8 @@ else
         _workScheduleForm = new();
         _workScheduleStart = new TimeOnly(8, 0);
         _workScheduleEnd = new TimeOnly(17, 0);
+        _deductionConfiguredValue = 0;
+        _deductionValueMode = "PERCENTAGE";
         _selectedWorkDays.Clear();
         _selectedWorkDays.UnionWith(new[] { "L", "Ma", "Mi", "J", "V" });
     }
@@ -469,11 +481,7 @@ else
             return;
         }
 
-        _holidayForm = new HolidayDTO
-        {
-            CompanyUuid = companyUuid,
-            IsMandatory = true
-        };
+        _holidayForm = new HolidayDTO { CompanyUuid = companyUuid, IsMandatory = true };
         _holidayDateString = DateOnly.FromDateTime(DateTime.Today).ToString("yyyy-MM-dd");
         _isEditingHoliday = false;
         _showHolidayModal = true;
@@ -504,20 +512,13 @@ else
 
     private async Task SaveHolidayAsync()
     {
-        if (!DateOnly.TryParse(_holidayDateString, out var date))
+        if (!DateOnly.TryParse(_holidayDateString, out var date) || string.IsNullOrWhiteSpace(_holidayForm.Name))
         {
-            ToastService.Warning("La fecha es obligatoria.");
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(_holidayForm.Name))
-        {
-            ToastService.Warning("El nombre del feriado es obligatorio.");
+            ToastService.Warning("error, intentalo mas tarde");
             return;
         }
 
         _holidayForm.Date = date;
-
         _isSavingHoliday = true;
         try
         {
@@ -526,42 +527,28 @@ else
                 var result = await ApiService.PutApiDataAsync<object>($"api/holidays/{_holidayForm.Uuid}", _holidayForm);
                 if (!result.IsSuccess)
                 {
-                    ToastService.Error(result.ErrorMessage ?? "No se pudo actualizar el feriado.");
+                    ToastService.Error(result.ErrorMessage ?? "error, intentalo mas tarde");
                     return;
                 }
-
-                ToastService.Success("Feriado actualizado.");
             }
             else
             {
                 var result = await ApiService.PostApiDataAsync<HolidayDTO>("api/holidays/", _holidayForm);
                 if (!result.IsSuccess)
                 {
-                    ToastService.Error(result.ErrorMessage ?? "No se pudo crear el feriado.");
+                    ToastService.Error(result.ErrorMessage ?? "error, intentalo mas tarde");
                     return;
                 }
-
-                ToastService.Success("Feriado creado.");
             }
 
             await LoadHolidaysAsync();
             CloseHolidayModal();
         }
-        finally
-        {
-            _isSavingHoliday = false;
-        }
+        finally { _isSavingHoliday = false; }
     }
 
-    private async Task OnHolidayCompanyChanged()
-    {
-        await LoadHolidaysAsync();
-    }
-
-    private void OnHolidayDateChanged(ChangeEventArgs e)
-    {
-        _holidayDateString = e.Value?.ToString() ?? string.Empty;
-    }
+    private async Task OnHolidayCompanyChanged() => await LoadHolidaysAsync();
+    private void OnHolidayDateChanged(ChangeEventArgs e) => _holidayDateString = e.Value?.ToString() ?? string.Empty;
 
     private async Task CreateNewAsync()
     {
@@ -571,211 +558,105 @@ else
             switch (_activeTab)
             {
                 case "deducciones":
-                    if (string.IsNullOrWhiteSpace(_deductionForm.Name))
+                    if (string.IsNullOrWhiteSpace(_deductionForm.Name) || _deductionConfiguredValue <= 0)
                     {
-                        ToastService.Warning("El nombre es obligatorio");
+                        ToastService.Warning("error, intentalo mas tarde");
                         return;
                     }
-
-                    if (TryGetPercentageFromDeductionCode(_deductionForm.Code, out var percentage) && percentage > 100m)
+                    if (_deductionValueMode == "PERCENTAGE" && _deductionConfiguredValue > 100m)
                     {
                         ToastService.Warning("El porcentaje de la deducción no puede ser mayor a 100.");
                         return;
                     }
-
                     _deductionForm.Scope ??= "EMPLOYEE";
-                    var deductionResult = await ApiService.PostApiDataAsync<DeductionTypeDTO>(
-                        "api/deduction-types/", _deductionForm);
-                    if (deductionResult.IsSuccess)
-                    {
-                        if (deductionResult.Data is not null)
-                            _deductions.Add(deductionResult.Data);
-                        ToastService.Success("Deducción creada exitosamente");
-                        CloseCreateModal();
-                    }
-                    else
-                        ToastService.Error(deductionResult.ErrorMessage ?? "Error al crear");
+                    _deductionForm.Name = _deductionForm.Name.Trim();
+                    _deductionForm.Code = BuildDeductionCode(NormalizeCodeToken(_deductionForm.Name), _deductionConfiguredValue, _deductionValueMode == "PERCENTAGE");
+                    var deductionResult = await ApiService.PostApiDataAsync<DeductionTypeDTO>("api/deduction-types/", _deductionForm);
+                    if (!deductionResult.IsSuccess) { ToastService.Error(deductionResult.ErrorMessage ?? "error, intentalo mas tarde"); return; }
+                    await LoadDeductionsAsync();
+                    CloseCreateModal();
                     break;
 
                 case "ingresos":
-                    if (string.IsNullOrWhiteSpace(_earningForm.Name) || string.IsNullOrWhiteSpace(_earningForm.Code))
+                    if (string.IsNullOrWhiteSpace(_earningForm.Name))
                     {
-                        ToastService.Warning("El nombre y código son obligatorios");
+                        ToastService.Warning("error, intentalo mas tarde");
                         return;
                     }
-                    var earningResult = await ApiService.PostApiDataAsync<EarningTypeDTO>(
-                        "api/earning-types/", _earningForm);
-                    if (earningResult.IsSuccess)
-                    {
-                        if (earningResult.Data is not null)
-                            _earnings.Add(earningResult.Data);
-                        ToastService.Success("Ingreso creado exitosamente");
-                        CloseCreateModal();
-                    }
-                    else
-                        ToastService.Error(earningResult.ErrorMessage ?? "Error al crear");
+                    _earningForm.Name = _earningForm.Name.Trim();
+                    _earningForm.Code = BuildBonusCode(NormalizeCodeToken(_earningForm.Name));
+                    var earningResult = await ApiService.PostApiDataAsync<EarningTypeDTO>("api/earning-types/", _earningForm);
+                    if (!earningResult.IsSuccess) { ToastService.Error(earningResult.ErrorMessage ?? "error, intentalo mas tarde"); return; }
+                    await LoadEarningsAsync();
+                    CloseCreateModal();
                     break;
 
                 case "departamentos":
                     _departmentForm.Name = _departmentForm.Name?.Trim() ?? string.Empty;
-                    if (string.IsNullOrWhiteSpace(_departmentForm.Name))
+                    if (string.IsNullOrWhiteSpace(_departmentForm.Name) || !IsLettersOnly(_departmentForm.Name) || !TryGetSelectedCompanyUuid(out var departmentCompanyUuid))
                     {
-                        ToastService.Warning("El nombre es obligatorio");
+                        ToastService.Warning("error, intentalo mas tarde");
                         return;
                     }
-
-                    if (!IsLettersOnly(_departmentForm.Name))
-                    {
-                        ToastService.Warning("El nombre del departamento solo debe contener letras");
-                        return;
-                    }
-                    if (!TryGetSelectedCompanyUuid(out var departmentCompanyUuid))
-                    {
-                        ToastService.Warning("No se pudo determinar la empresa activa.");
-                        return;
-                    }
-
                     _departmentForm.CompanyUuid = departmentCompanyUuid;
                     _departmentForm.Status = _departmentForm.Status?.ToUpperInvariant() == "INACTIVE" ? "INACTIVE" : "ACTIVE";
-
-                    var deptResult = await ApiService.PostApiDataAsync<DepartmentDTO>(
-                        "api/Department/", _departmentForm);
-                    if (deptResult.IsSuccess)
-                    {
-                        if (deptResult.Data is not null)
-                            _departments.Add(deptResult.Data);
-                        ToastService.Success("Departamento creado exitosamente");
-                        CloseCreateModal();
-                    }
-                    else
-                        ToastService.Error(deptResult.ErrorMessage ?? "Error al crear");
+                    var deptResult = await ApiService.PostApiDataAsync<DepartmentDTO>("api/Department/", _departmentForm);
+                    if (!deptResult.IsSuccess) { ToastService.Error(deptResult.ErrorMessage ?? "error, intentalo mas tarde"); return; }
+                    await LoadDepartmentsAsync();
+                    CloseCreateModal();
                     break;
 
                 case "puestos":
                     _jobPositionForm.Name = _jobPositionForm.Name?.Trim() ?? string.Empty;
-                    if (string.IsNullOrWhiteSpace(_jobPositionForm.Name))
+                    if (string.IsNullOrWhiteSpace(_jobPositionForm.Name) || !IsLettersOnly(_jobPositionForm.Name) || !TryGetSelectedCompanyUuid(out var jobCompanyUuid))
                     {
-                        ToastService.Warning("El nombre es obligatorio");
+                        ToastService.Warning("error, intentalo mas tarde");
                         return;
                     }
-
-                    if (!IsLettersOnly(_jobPositionForm.Name))
-                    {
-                        ToastService.Warning("El nombre del puesto solo debe contener letras");
-                        return;
-                    }
-                    if (!TryGetSelectedCompanyUuid(out var jobCompanyUuid))
-                    {
-                        ToastService.Warning("No se pudo determinar la empresa activa.");
-                        return;
-                    }
-
                     _jobPositionForm.CompanyUuid = jobCompanyUuid;
                     _jobPositionForm.Status = _jobPositionForm.Status?.ToUpperInvariant() == "INACTIVE" ? "INACTIVE" : "ACTIVE";
-
-                    var jobResult = await ApiService.PostApiDataAsync<JobPositionDTO>(
-                        "api/JobPosition/", _jobPositionForm);
-                    if (jobResult.IsSuccess)
-                    {
-                        if (jobResult.Data is not null)
-                            _jobPositions.Add(jobResult.Data);
-                        ToastService.Success("Puesto creado exitosamente");
-                        CloseCreateModal();
-                    }
-                    else
-                        ToastService.Error(jobResult.ErrorMessage ?? "Error al crear");
+                    var jobResult = await ApiService.PostApiDataAsync<JobPositionDTO>("api/JobPosition/", _jobPositionForm);
+                    if (!jobResult.IsSuccess) { ToastService.Error(jobResult.ErrorMessage ?? "error, intentalo mas tarde"); return; }
+                    await LoadJobPositionsAsync();
+                    CloseCreateModal();
                     break;
 
                 case "permisos":
                     if (string.IsNullOrWhiteSpace(_leaveTypeForm.Name) || string.IsNullOrWhiteSpace(_leaveTypeForm.Code))
                     {
-                        ToastService.Warning("El nombre y código son obligatorios");
+                        ToastService.Warning("error, intentalo mas tarde");
                         return;
                     }
-
                     _leaveTypeForm.PaidPolicy = _leaveTypeForm.PaidPolicy?.ToUpperInvariant() == "UNPAID" ? "UNPAID" : "PAID";
-
-                    var leaveResult = await ApiService.PostApiDataAsync<RHHLeaveTypeDTO>(
-                        "api/LeaveType/", _leaveTypeForm);
-                    if (leaveResult.IsSuccess)
-                    {
-                        if (leaveResult.Data is not null)
-                            _leaveTypes.Add(leaveResult.Data);
-                        ToastService.Success("Tipo de permiso creado exitosamente");
-                        CloseCreateModal();
-                    }
-                    else
-                        ToastService.Error(leaveResult.ErrorMessage ?? "Error al crear");
+                    var leaveResult = await ApiService.PostApiDataAsync<RHHLeaveTypeDTO>("api/LeaveType/", _leaveTypeForm);
+                    if (!leaveResult.IsSuccess) { ToastService.Error(leaveResult.ErrorMessage ?? "error, intentalo mas tarde"); return; }
+                    await LoadLeaveTypesAsync();
+                    CloseCreateModal();
                     break;
 
                 case "horarios":
-                    if (string.IsNullOrWhiteSpace(_workScheduleForm.Name))
+                    if (string.IsNullOrWhiteSpace(_workScheduleForm.Name) || _workScheduleForm.WeeklyHours <= 0 || !_workScheduleStart.HasValue || !_workScheduleEnd.HasValue || _selectedWorkDays.Count == 0)
                     {
-                        ToastService.Warning("El nombre es obligatorio");
+                        ToastService.Warning("error, intentalo mas tarde");
                         return;
                     }
-
-                    if (_workScheduleForm.WeeklyHours <= 0)
-                    {
-                        ToastService.Warning("Las horas semanales deben ser mayores a 0");
-                        return;
-                    }
-
-                    if (!_workScheduleStart.HasValue || !_workScheduleEnd.HasValue)
-                    {
-                        ToastService.Warning("Debes indicar hora de inicio y fin válidas");
-                        return;
-                    }
-
-                    if (_selectedWorkDays.Count == 0)
-                    {
-                        ToastService.Warning("Debes seleccionar al menos un día laborable");
-                        return;
-                    }
-
                     var start = _workScheduleStart.Value;
                     var end = _workScheduleEnd.Value;
                     var dayHours = CalculateDailyHours(start, end);
-                    if (dayHours <= 0)
+                    if (dayHours <= 0 || Math.Round(dayHours * _selectedWorkDays.Count, 2) != Math.Round(_workScheduleForm.WeeklyHours, 2))
                     {
-                        ToastService.Warning("La jornada diaria debe ser mayor a 0 horas");
+                        ToastService.Warning("error, intentalo mas tarde");
                         return;
                     }
-
-                    var expectedWeekly = dayHours * _selectedWorkDays.Count;
-                    if (Math.Round(expectedWeekly, 2) != Math.Round(_workScheduleForm.WeeklyHours, 2))
-                    {
-                        ToastService.Warning("Las horas semanales deben ser iguales a (horas por día x cantidad de días laborables)");
-                        return;
-                    }
-
-                    var workSchedulePayload = new
-                    {
-                        Name = _workScheduleForm.Name.Trim(),
-                        WeeklyHours = _workScheduleForm.WeeklyHours,
-                        DayStart = start,
-                        DayEnd = end,
-                        DaysOfWeek = NormalizeWorkDays(_selectedWorkDays),
-                        Notes = _workScheduleForm.Notes
-                    };
-
-                    var workScheduleResult = await ApiService.PostApiDataAsync<WorkScheduleDTO>("api/work-schedules/", workSchedulePayload);
-                    if (workScheduleResult.IsSuccess)
-                    {
-                        if (workScheduleResult.Data is not null)
-                            _workSchedules.Add(workScheduleResult.Data);
-                        ToastService.Success("Horario creado exitosamente");
-                        CloseCreateModal();
-                    }
-                    else
-                        ToastService.Error(workScheduleResult.ErrorMessage ?? "Error al crear");
+                    var payload = new { Name = _workScheduleForm.Name.Trim(), WeeklyHours = _workScheduleForm.WeeklyHours, DayStart = start, DayEnd = end, DaysOfWeek = NormalizeWorkDays(_selectedWorkDays), Notes = _workScheduleForm.Notes };
+                    var wsResult = await ApiService.PostApiDataAsync<WorkScheduleDTO>("api/work-schedules/", payload);
+                    if (!wsResult.IsSuccess) { ToastService.Error(wsResult.ErrorMessage ?? "error, intentalo mas tarde"); return; }
+                    await LoadWorkSchedulesAsync();
+                    CloseCreateModal();
                     break;
             }
         }
-        finally
-        {
-            _isCreating = false;
-        }
+        finally { _isCreating = false; }
     }
 
     private string GetTabTitle() => _activeTab switch
@@ -813,231 +694,176 @@ else
             await LoadCompaniesAsync();
             await LoadHolidaysAsync();
         }
-        finally
-        {
-            _isLoading = false;
-        }
+        finally { _isLoading = false; }
     }
 
     private async Task LoadCompaniesAsync()
     {
         var result = await ApiService.GetApiDataAsync<List<CompanyDTO>>("api/Company/");
         _companies.Clear();
-        if (result.IsSuccess && result.Data is not null)
-            _companies.AddRange(result.Data);
-
-        if (string.IsNullOrWhiteSpace(_selectedHolidayCompanyUuidString) && _companies.Any())
-            _selectedHolidayCompanyUuidString = _companies.First().Uuid.ToString();
+        if (result.IsSuccess && result.Data is not null) _companies.AddRange(result.Data);
+        if (string.IsNullOrWhiteSpace(_selectedHolidayCompanyUuidString) && _companies.Any()) _selectedHolidayCompanyUuidString = _companies.First().Uuid.ToString();
     }
 
     private async Task LoadHolidaysAsync()
     {
         _holidays.Clear();
-
-        if (!Guid.TryParse(_selectedHolidayCompanyUuidString, out var companyUuid))
-            return;
-
+        if (!Guid.TryParse(_selectedHolidayCompanyUuidString, out var companyUuid)) return;
         var result = await ApiService.GetApiDataAsync<List<HolidayDTO>>($"api/holidays/company/{companyUuid}");
-        if (result.IsSuccess && result.Data is not null)
-            _holidays.AddRange(result.Data);
+        if (result.IsSuccess && result.Data is not null) _holidays.AddRange(result.Data);
     }
 
     private async Task LoadDeductionsAsync()
     {
         var result = await ApiService.GetApiDataAsync<List<DeductionTypeDTO>>("api/deduction-types/");
         _deductions.Clear();
-        if (result.IsSuccess && result.Data is not null)
-            _deductions.AddRange(result.Data);
+        if (result.IsSuccess && result.Data is not null) _deductions.AddRange(result.Data);
     }
 
     private async Task LoadEarningsAsync()
     {
         var result = await ApiService.GetApiDataAsync<List<EarningTypeDTO>>("api/earning-types/");
         _earnings.Clear();
-        if (result.IsSuccess && result.Data is not null)
-            _earnings.AddRange(result.Data);
+        if (result.IsSuccess && result.Data is not null) _earnings.AddRange(result.Data);
     }
 
     private async Task LoadDepartmentsAsync()
     {
         var result = await ApiService.GetApiDataAsync<List<DepartmentDTO>>("api/Department/");
         _departments.Clear();
-        if (result.IsSuccess && result.Data is not null)
-            _departments.AddRange(result.Data);
+        if (result.IsSuccess && result.Data is not null) _departments.AddRange(result.Data);
     }
 
     private async Task LoadJobPositionsAsync()
     {
         var result = await ApiService.GetApiDataAsync<List<JobPositionDTO>>("api/JobPosition/");
         _jobPositions.Clear();
-        if (result.IsSuccess && result.Data is not null)
-            _jobPositions.AddRange(result.Data);
+        if (result.IsSuccess && result.Data is not null) _jobPositions.AddRange(result.Data);
     }
 
     private async Task LoadLeaveTypesAsync()
     {
         var result = await ApiService.GetApiDataAsync<List<RHHLeaveTypeDTO>>("api/LeaveType/");
         _leaveTypes.Clear();
-        if (result.IsSuccess && result.Data is not null)
-            _leaveTypes.AddRange(result.Data);
+        if (result.IsSuccess && result.Data is not null) _leaveTypes.AddRange(result.Data);
     }
 
     private async Task LoadWorkSchedulesAsync()
     {
         var result = await ApiService.GetApiDataAsync<List<WorkScheduleDTO>>("api/work-schedules/");
         _workSchedules.Clear();
-        if (result.IsSuccess && result.Data is not null)
-            _workSchedules.AddRange(result.Data);
+        if (result.IsSuccess && result.Data is not null) _workSchedules.AddRange(result.Data);
     }
 
     private async Task DeleteHolidayAsync(HolidayDTO item)
     {
         if (!await ConfirmAsync($"¿Eliminar feriado '{item.Name}' ({item.Date:dd/MM/yyyy})?")) return;
-
         var result = await ApiService.DeleteApiDataAsync($"api/holidays/{item.Uuid}");
-        if (result.Item1)
-        {
-            _holidays.Remove(item);
-            ToastService.Success("Feriado eliminado.");
-        }
-        else
-            ToastService.Error(result.Item2);
+        if (result.Item1) { _holidays.Remove(item); ToastService.Success("Feriado eliminado."); }
+        else ToastService.Error(result.Item2);
     }
 
     private async Task DeleteDeductionAsync(DeductionTypeDTO item)
     {
+        if (IsProtectedDeductionCode(item.Code))
+        {
+            ToastService.Warning("Esta deducción es obligatoria y no se puede eliminar.");
+            return;
+        }
+
         if (!await ConfirmAsync($"¿Eliminar deducción '{item.Name}'?")) return;
         var result = await ApiService.DeleteApiDataAsync($"api/deduction-types/{item.Uuid}");
-        if (result.Item1)
-        {
-            _deductions.Remove(item);
-            ToastService.Success("Deducción eliminada.");
-        }
-        else
-            ToastService.Error(result.Item2);
+        if (result.Item1) { _deductions.Remove(item); ToastService.Success("Deducción eliminada."); }
+        else ToastService.Error(result.Item2);
     }
 
     private async Task DeleteEarningAsync(EarningTypeDTO item)
     {
         if (!await ConfirmAsync($"¿Eliminar ingreso '{item.Name}'?")) return;
         var result = await ApiService.DeleteApiDataAsync($"api/earning-types/{item.Uuid}");
-        if (result.Item1)
-        {
-            _earnings.Remove(item);
-            ToastService.Success("Ingreso eliminado.");
-        }
-        else
-            ToastService.Error(result.Item2);
+        if (result.Item1) { _earnings.Remove(item); ToastService.Success("Ingreso eliminado."); }
+        else ToastService.Error(result.Item2);
     }
 
     private async Task DeleteDepartmentAsync(DepartmentDTO item)
     {
         if (!await ConfirmAsync($"¿Eliminar departamento '{item.Name}'?")) return;
         var result = await ApiService.DeleteApiDataAsync($"api/Department/{item.Uuid}");
-        if (result.Item1)
-        {
-            _departments.Remove(item);
-            ToastService.Success("Departamento eliminado.");
-        }
-        else
-            ToastService.Error(result.Item2);
+        if (result.Item1) { _departments.Remove(item); ToastService.Success("Departamento eliminado."); }
+        else ToastService.Error(result.Item2);
     }
 
     private async Task DeleteJobPositionAsync(JobPositionDTO item)
     {
         if (!await ConfirmAsync($"¿Eliminar puesto '{item.Name}'?")) return;
         var result = await ApiService.DeleteApiDataAsync($"api/JobPosition/{item.Uuid}");
-        if (result.Item1)
-        {
-            _jobPositions.Remove(item);
-            ToastService.Success("Puesto eliminado.");
-        }
-        else
-            ToastService.Error(result.Item2);
+        if (result.Item1) { _jobPositions.Remove(item); ToastService.Success("Puesto eliminado."); }
+        else ToastService.Error(result.Item2);
     }
 
     private async Task DeleteLeaveTypeAsync(RHHLeaveTypeDTO item)
     {
         if (!await ConfirmAsync($"¿Eliminar permiso '{item.Name}'?")) return;
         var result = await ApiService.DeleteApiDataAsync($"api/LeaveType/{item.Uuid}");
-        if (result.Item1)
-        {
-            _leaveTypes.Remove(item);
-            ToastService.Success("Permiso eliminado.");
-        }
-        else
-            ToastService.Error(result.Item2);
+        if (result.Item1) { _leaveTypes.Remove(item); ToastService.Success("Permiso eliminado."); }
+        else ToastService.Error(result.Item2);
     }
 
     private async Task DeleteWorkScheduleAsync(WorkScheduleDTO item)
     {
         if (!await ConfirmAsync($"¿Eliminar horario '{item.Name}'?")) return;
         var result = await ApiService.DeleteApiDataAsync($"api/work-schedules/{item.Uuid}");
-        if (result.Item1)
-        {
-            _workSchedules.Remove(item);
-            ToastService.Success("Horario eliminado.");
-        }
-        else
-        {
-            ToastService.Error(result.Item2);
-        }
+        if (result.Item1) { _workSchedules.Remove(item); ToastService.Success("Horario eliminado."); }
+        else ToastService.Error(result.Item2);
     }
 
-    private async Task<bool> ConfirmAsync(string message)
-    {
-        return await JSRuntime.InvokeAsync<bool>("confirm", message);
-    }
+    private async Task<bool> ConfirmAsync(string message) => await JSRuntime.InvokeAsync<bool>("confirm", message);
 
     private bool TryGetSelectedCompanyUuid(out Guid companyUuid)
     {
-        if (Guid.TryParse(_selectedHolidayCompanyUuidString, out companyUuid))
-            return true;
-
+        if (Guid.TryParse(_selectedHolidayCompanyUuidString, out companyUuid)) return true;
         companyUuid = _companies.FirstOrDefault()?.Uuid ?? Guid.Empty;
-        if (companyUuid == Guid.Empty)
-            return false;
-
+        if (companyUuid == Guid.Empty) return false;
         _selectedHolidayCompanyUuidString = companyUuid.ToString();
         return true;
     }
 
-    private static bool TryGetPercentageFromDeductionCode(string? code, out decimal percentage)
+    private static bool IsProtectedDeductionCode(string? code)
     {
-        percentage = 0;
-
-        if (string.IsNullOrWhiteSpace(code))
-            return false;
-
+        if (string.IsNullOrWhiteSpace(code)) return false;
         var normalized = code.Trim().ToUpperInvariant();
+        return normalized is "CCSS_SEM" or "CCSS_IVM" or "BANCO_POPULAR_EMP" or "CCSS_BPOP_TOTAL" or "RENTA";
+    }
 
-        if (normalized.EndsWith("%"))
-        {
-            var candidate = normalized.TrimEnd('%')
-                .Split(new[] { '_', '-', ':' }, StringSplitOptions.RemoveEmptyEntries)
-                .LastOrDefault();
+    private static string GetEarningDisplayDescription(EarningTypeDTO item) => item.Description ?? "-";
 
-            if (decimal.TryParse(candidate?.Replace(',', '.'), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var parsed))
-            {
-                percentage = parsed;
-                return parsed > 0;
-            }
-        }
+    private static string BuildBonusCode(string token)
+    {
+        const int maxLength = 30;
+        const string prefix = "BONUS_";
+        var cleanToken = NormalizeCodeToken(token);
+        var allowedTokenLength = Math.Max(1, maxLength - prefix.Length);
+        if (cleanToken.Length > allowedTokenLength) cleanToken = cleanToken[..allowedTokenLength];
+        return $"{prefix}{cleanToken}";
+    }
 
-        if (normalized.StartsWith("PCT_") || normalized.StartsWith("PERCENT_"))
-        {
-            var candidate = normalized.StartsWith("PCT_")
-                ? normalized.Replace("PCT_", string.Empty)
-                : normalized.Replace("PERCENT_", string.Empty);
+    private static string BuildDeductionCode(string token, decimal value, bool isPercentage)
+    {
+        const int maxLength = 30;
+        var suffix = isPercentage ? $"_{value:0.##}%" : $"_{value:0.##}";
+        var prefix = isPercentage ? "PCT_" : "FIX_";
+        var cleanToken = NormalizeCodeToken(token);
+        var allowedTokenLength = Math.Max(1, maxLength - prefix.Length - suffix.Length);
+        if (cleanToken.Length > allowedTokenLength) cleanToken = cleanToken[..allowedTokenLength];
+        return $"{prefix}{cleanToken}{suffix}";
+    }
 
-            if (decimal.TryParse(candidate.Replace(',', '.'), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var parsed))
-            {
-                percentage = parsed;
-                return parsed > 0;
-            }
-        }
-
-        return false;
+    private static string NormalizeCodeToken(string value)
+    {
+        var upper = value.Trim().ToUpperInvariant();
+        var cleaned = new string(upper.Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray());
+        while (cleaned.Contains("__")) cleaned = cleaned.Replace("__", "_");
+        return cleaned.Trim('_');
     }
 
     private static bool IsLettersOnly(string value)
@@ -1048,18 +874,14 @@ else
     private void ToggleWorkDay(string code, object? checkedValue)
     {
         var isChecked = checkedValue is bool b && b;
-        if (isChecked)
-            _selectedWorkDays.Add(code);
-        else
-            _selectedWorkDays.Remove(code);
+        if (isChecked) _selectedWorkDays.Add(code);
+        else _selectedWorkDays.Remove(code);
     }
 
     private static decimal CalculateDailyHours(TimeOnly start, TimeOnly end)
     {
         var duration = end.ToTimeSpan() - start.ToTimeSpan();
-        if (duration < TimeSpan.Zero)
-            duration += TimeSpan.FromHours(24);
-
+        if (duration < TimeSpan.Zero) duration += TimeSpan.FromHours(24);
         return (decimal)duration.TotalHours;
     }
 

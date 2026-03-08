@@ -54,5 +54,14 @@
     "OvertimeApprovalHoursBeforePayDate": 24,
     "LeaveRequestMinimumHoursInAdvance": 24,
     "PayrollExecutionGraceHoursAfterPeriodEnd": 24
+  },
+  "IncomeTax": {
+    "MonthlyBrackets": [
+      { "UpTo": 918000, "Rate": 0.0 },
+      { "UpTo": 1347000, "Rate": 0.10 },
+      { "UpTo": 2364000, "Rate": 0.15 },
+      { "UpTo": 4727000, "Rate": 0.20 },
+      { "UpTo": 0, "Rate": 0.25 }
+    ]
   }
 }

@@ -8,8 +8,8 @@ public class DirectorApprovalItemDTO
     public string DepartmentName { get; set; } = string.Empty;
     public string LeaveTypeName { get; set; } = string.Empty;
     public string? Reason { get; set; }
-    public DateOnly StartDate { get; set; }
-    public DateOnly EndDate { get; set; }
+    public DateTime StartDate { get; set; }    // Cambiar a DateTime
+    public DateTime EndDate { get; set; }      // Cambiar a DateTime
     public decimal TotalDays { get; set; }
     public string Status { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; }

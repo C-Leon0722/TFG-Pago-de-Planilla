@@ -1,5 +1,6 @@
 @page "/liquidacion"
 @attribute [Authorize(Roles = $"{RoleConstants.RRHH},{RoleConstants.Admin}")]
+@using FrontendTFG.Utils
 @inject ApiService ApiService
 @inject IToastService ToastService
 

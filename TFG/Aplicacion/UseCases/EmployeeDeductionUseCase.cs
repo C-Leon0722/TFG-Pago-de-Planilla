@@ -82,8 +82,20 @@ namespace Aplicacion.UseCases
             return affected == 1;
         }
 
-        public async Task<bool> Delete( Guid uuid, ClaimsPrincipal principal)
+        public async Task<bool> Delete(Guid uuid, ClaimsPrincipal principal)
         {
+            var deduction = await _db.EmployeeDeductions
+                .AsNoTracking()
+                .Include(ed => ed.DeductionTypeUu)
+                .FirstOrDefaultAsync(ed => ed.Uuid == uuid && ed.DeletedAt == null);
+
+            if (deduction is null)
+                return false;
+
+            var code = deduction.DeductionTypeUu?.Code?.Trim().ToUpperInvariant();
+            if (code is "CCSS_SEM" or "CCSS_IVM" or "BANCO_POPULAR_EMP" or "CCSS_BPOP_TOTAL" or "RENTA")
+                return false;
+
             var affected = await _db.EmployeeDeductions
                 .Where(ed =>
                     ed.Uuid == uuid &&

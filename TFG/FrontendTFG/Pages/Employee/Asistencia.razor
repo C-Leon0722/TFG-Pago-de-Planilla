@@ -38,7 +38,11 @@
                             }
                             @if (_todayRecord.IsLate)
                             {
-                                <span class="ms-2 badge bg-danger">Tardía (@_todayRecord.MinutesLate min)</span>
+                                <span class="ms-2 badge bg-danger">Tardia (@_todayRecord.MinutesLate min)</span>
+                            }
+                            else
+                            {
+                                <span class="ms-2 badge bg-warning text-dark">Incompleto</span>
                             }
                         </div>
                     }
@@ -47,9 +51,18 @@
                         <div class="alert alert-success mb-0">
                             Jornada cerrada. Entrada: @_todayRecord.CheckIn?.ToLocalTime().ToString("hh:mm tt") -
                             Salida: @_todayRecord.CheckOut?.ToLocalTime().ToString("hh:mm tt")
-                            @if (_todayRecord.IsLate)
+                            @{ var closedStatus = GetAttendanceStatus(_todayRecord); }
+                            @if (closedStatus == "Tiempo Extra")
                             {
-                                <span class="ms-2 badge bg-danger">Tardía (@_todayRecord.MinutesLate min)</span>
+                                <span class="ms-2 badge bg-info text-dark">Tiempo Extra</span>
+                            }
+                            else if (closedStatus == "Tardia")
+                            {
+                                <span class="ms-2 badge bg-danger">Tardia (@_todayRecord.MinutesLate min)</span>
+                            }
+                            else if (closedStatus == "Completo")
+                            {
+                                <span class="ms-2 badge bg-success">Completo</span>
                             }
                         </div>
                     }
@@ -104,7 +117,16 @@
                                 <td>@(item.CheckOut?.ToLocalTime().ToString("hh:mm tt") ?? "-")</td>
                                 <td>@(item.HoursWorked.HasValue ? item.HoursWorked.Value.ToString("N2") : "-")</td>
                                 <td>@(item.IsLate ? item.MinutesLate.ToString() : "-")</td>
-                                <td><span class="badge @GetStatusBadge(item.Status)">@item.Status</span></td>
+                                <td>
+                                    @if (string.IsNullOrWhiteSpace(item.Status))
+                                    {
+                                        <span>-</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge @GetStatusBadge(item.Status)">@item.Status</span>
+                                    }
+                                </td>
                             </tr>
                         }
                     </tbody>
@@ -268,27 +290,33 @@
 
     private static string GetAttendanceStatus(AttendanceDTO attendance)
     {
-        if (string.Equals(attendance.Status, "OVERTIME", StringComparison.OrdinalIgnoreCase))
-            return "Tiempo extra";
+        if (!attendance.CheckIn.HasValue)
+            return "Ausente";
 
-        if (attendance.IsLate)
-            return "Tardía";
-
-        if (attendance.CheckIn.HasValue && attendance.CheckOut.HasValue)
-            return "Completo";
-
-        if (attendance.CheckIn.HasValue && !attendance.CheckOut.HasValue)
+        if (!attendance.CheckOut.HasValue)
             return "Incompleto";
 
-        return "Ausente";
+        if (attendance.ExpectedEndTime.HasValue)
+        {
+            var checkOutLocal = attendance.CheckOut.Value.ToLocalTime();
+            var expectedEnd = attendance.WorkDate.ToDateTime(attendance.ExpectedEndTime.Value);
+            if ((checkOutLocal - expectedEnd).TotalMinutes > 30)
+                return "Tiempo Extra";
+        }
+
+        if (attendance.IsLate)
+            return "Tardia";
+
+        return "Completo";
     }
 
     private static string GetStatusBadge(string status) => status switch
     {
-        "Completo" => "bg-success",
         "Incompleto" => "bg-warning text-dark",
-        "Tardía" => "bg-danger",
-        "Tiempo extra" => "bg-info text-dark",
+        "Ausente" => "bg-secondary",
+        "Tardia" => "bg-danger",
+        "Tiempo Extra" => "bg-info text-dark",
+        "Completo" => "bg-success",
         _ => "bg-secondary"
     };
 

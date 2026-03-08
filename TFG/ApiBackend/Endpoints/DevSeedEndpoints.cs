@@ -18,16 +18,30 @@ public static class DevSeedEndpoints
 
         group.MapPost("/demo", async (DemoDataSeedUseCase demoSeed) =>
         {
-            await demoSeed.SeedDemo();
-            return Results.Ok("Demo seed ejecutado correctamente.");
+            var result = await demoSeed.SeedDemo();
+            return Results.Ok(result);
         })
         .WithName("DevSeed_Demo");
 
         group.MapDelete("/reset-demo", async (DemoDataSeedUseCase demoSeed) =>
         {
             await demoSeed.ResetDemoDataKeepingSystemSeedAsync();
-            return Results.Ok("Datos de demo eliminados. Se dejó solo system seed.");
+            return Results.Ok("Datos de demo eliminados. Se conservó system seed.");
         })
         .WithName("DevSeed_ResetDemo");
+
+        group.MapDelete("/hard-reset-demo", async (DemoDataSeedUseCase demoSeed) =>
+        {
+            await demoSeed.HardDeleteDemoDataKeepingSystemSeedAsync();
+            return Results.Ok("Hard delete de datos demo completado. System seed conservado.");
+        })
+        .WithName("DevSeed_HardResetDemo");
+
+        group.MapDelete("/nuke", async (DemoDataSeedUseCase demoSeed) =>
+        {
+            await demoSeed.NukeDatabaseHardDeleteEverything();
+            return Results.Ok("Base de datos completamente limpia. Todo eliminado (incluyendo system seed).");
+        })
+        .WithName("DevSeed_Nuke");
     }
 }

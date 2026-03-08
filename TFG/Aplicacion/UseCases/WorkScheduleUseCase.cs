@@ -138,8 +138,14 @@ namespace Aplicacion.UseCases
         /// <returns></returns>
         public async Task<WorkSchedule> GetByName(string name)
         {
-            return await _db.WorkSchedules
-                .FirstAsync(w => w.Name == name);
+            var schedule = await _db.WorkSchedules
+                .AsNoTracking()
+                .FirstOrDefaultAsync(w => w.Name == name && w.DeletedAt == null);
+
+            if (schedule is null)
+                throw new ArgumentException($"No existe un horario con el nombre '{name}'.");
+
+            return schedule;
         }
 
         /// <summary>

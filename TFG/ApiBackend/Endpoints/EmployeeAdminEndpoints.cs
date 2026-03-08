@@ -24,7 +24,11 @@ public static class EmployeeAdminEndpoints
             var data = await db.Employees
                 .AsNoTracking()
                 .Include(e => e.PersonUu)
-                .Where(e => e.DeletedAt == null && e.Status == EntitiesStatus.Active && e.CompanyUuid == companyUuid)
+                .Where(e =>
+                    e.DeletedAt == null &&
+                    e.Status == EntitiesStatus.Active &&
+                    e.CompanyUuid == companyUuid &&
+                    !db.Terminations.Any(t => t.EmployeeUuid == e.Uuid))  // Excluir empleados liquidados
                 .OrderBy(e => e.PersonUu.LastName)
                 .ThenBy(e => e.PersonUu.FirstName)
                 .Select(e => new
@@ -56,7 +60,7 @@ public static class EmployeeAdminEndpoints
                     e.JobPositionUuid,
                     e.HireDate,
                     e.Status,
-                    PersonUuid = e.PersonUu.Uuid,
+                    PersonUuid = e.PersonUu!.Uuid,
                     e.PersonUu.FirstName,
                     e.PersonUu.LastName,
                     e.PersonUu.NationalId,

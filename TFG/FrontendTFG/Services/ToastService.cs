@@ -41,7 +41,11 @@
 
         public void Error(string message, int duration = 5000)
         {
-            Show("error, intentalo mas tarde", ToastType.Error, duration);
+            // Usar el mensaje del servidor si es descriptivo, sino mostrar genérico
+            var displayMessage = !string.IsNullOrWhiteSpace(message) && message.Length > 5
+                ? message 
+                : "Error, intenta más tarde.";
+            Show(displayMessage, ToastType.Error, duration);
         }
 
         public void Warning(string message, int duration = 4000)

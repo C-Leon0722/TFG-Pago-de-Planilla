@@ -36,7 +36,7 @@ namespace Aplicacion.UseCases
                 Uuid = Guid.CreateVersion7(),
                 Name = roleDTO.Name,
                 Level = roleDTO.Level,
-                Status = roleDTO.Status,
+                Status = string.IsNullOrWhiteSpace(roleDTO.Status) ? EntitiesStatus.Active : roleDTO.Status,
                 CreatedAt = DateTime.UtcNow,
             };
 
@@ -84,6 +84,24 @@ namespace Aplicacion.UseCases
                 Uuid = Guid.CreateVersion7(),
                 Name = name,
                 Level = level,
+                Status = EntitiesStatus.Active,
+                CreatedAt = DateTime.UtcNow
+            });
+
+            await _db.SaveChangesAsync();
+        }
+
+        public async Task CreateIfNotExists(Guid uuid, string name, int level)
+        {
+            var exists = await _db.Roles.AnyAsync(e => e.Uuid == uuid || e.Name == name);
+            if (exists) return;
+
+            _db.Roles.Add(new Role
+            {
+                Uuid = uuid,
+                Name = name,
+                Level = level,
+                Status = EntitiesStatus.Active,
                 CreatedAt = DateTime.UtcNow
             });
 

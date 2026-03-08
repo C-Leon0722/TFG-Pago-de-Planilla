@@ -2,6 +2,8 @@
 @attribute [Authorize(Roles = $"{RoleConstants.RRHH},{RoleConstants.Admin}")]
 @using FrontendTFG.Components.Reports
 @using FrontendTFG.DTOs.Reports
+@using FrontendTFG.DTOs.RRHH
+@using FrontendTFG.Utils
 @inject ApiService ApiService
 @inject IToastService ToastService
 
@@ -28,7 +30,38 @@ else
     @switch (_activeTab)
     {
         case "asistencia":
-            <AttendanceReportPanel Data="_attendanceData" LateData="_lateAttendanceData" OnExport="ExportAttendanceAsync" OnRefresh="LoadAttendanceAsync" IsLoading="_isLoading" />
+            <div class="card mb-3">
+                <div class="card-body">
+                    <div class="row g-2 align-items-end">
+                        <div class="col-12 col-md-5">
+                            <label class="form-label">Colaborador</label>
+                            <select class="form-select" @bind="_selectedAttendanceEmployeeUuid">
+                                <option value="">Todos</option>
+                                @foreach (var employee in _attendanceEmployees)
+                                {
+                                    <option value="@employee.Uuid.ToString()">@employee.FullName</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label class="form-label">Mes</label>
+                            <input class="form-control" type="month" value="@_attendanceMonth" @onchange="OnAttendanceMonthChanged" />
+                        </div>
+                        <div class="col-12 col-md-3">
+                            <button class="btn btn-primary w-100" @onclick="ApplyAttendanceFiltersAsync">Aplicar filtros</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <AttendanceReportPanel
+                Data="_attendanceData"
+                LateData="_lateAttendanceData"
+                OnExport="ExportAttendanceAsync"
+                OnRefresh="LoadAttendanceAsync"
+                IsLoading="_isLoading"
+                SelectedEmployeeName="@GetSelectedAttendanceEmployeeName()"
+                SelectedMonthText="@GetSelectedAttendanceMonthText()" />
             break;
         case "solicitudes":
             <LeaveRequestReportPanel Data="_leaveRequestData" OnExport="ExportLeaveRequestsAsync" OnRefresh="LoadLeaveRequestsAsync" IsLoading="_isLoading" />
@@ -48,6 +81,7 @@ else
     private readonly List<LeaveRequestReportItemDTO> _leaveRequestData = new();
     private readonly List<PayrollReportItemDTO> _payrollData = new();
     private readonly List<PayrollPayslipReportItemDTO> _payrollPayslipData = new();
+    private readonly List<EmployeeSummaryDTO> _attendanceEmployees = new();
 
     private DateOnly _fromDate = DateOnly.FromDateTime(DateTime.Now.AddYears(-1));
     private DateOnly _toDate = DateOnly.FromDateTime(DateTime.Now);
@@ -56,8 +90,12 @@ else
     private bool _leaveLoaded;
     private bool _payrollLoaded;
 
+    private string _selectedAttendanceEmployeeUuid = string.Empty;
+    private string _attendanceMonth = DateTime.Now.ToString("yyyy-MM");
+
     protected override async Task OnInitializedAsync()
     {
+        await LoadAttendanceEmployeesAsync();
         await LoadActiveTabAsync(forceReload: true);
     }
 
@@ -95,19 +133,46 @@ else
         }
     }
 
+    private async Task LoadAttendanceEmployeesAsync()
+    {
+        var result = await ApiService.GetApiDataAsync<List<EmployeeSummaryDTO>>("api/employee-admin/active-summary");
+        _attendanceEmployees.Clear();
+
+        if (result.IsSuccess && result.Data is not null)
+        {
+            _attendanceEmployees.AddRange(result.Data.OrderBy(x => x.FullName));
+        }
+    }
+
+    private async Task ApplyAttendanceFiltersAsync()
+    {
+        await LoadAttendanceAsync();
+    }
+
     private async Task LoadAttendanceAsync()
     {
         _isLoading = true;
         try
         {
-            var from = _fromDate.ToString("yyyy-MM-dd");
-            var to = _toDate.ToString("yyyy-MM-dd");
+            if (!DateOnly.TryParse($"{_attendanceMonth}-01", out var monthStart))
+            {
+                ToastService.Error("Mes inválido.");
+                return;
+            }
+
+            var monthEnd = monthStart.AddMonths(1).AddDays(-1);
+            var from = monthStart.ToString("yyyy-MM-dd");
+            var to = monthEnd.ToString("yyyy-MM-dd");
+
+            var employeeQuery = Guid.TryParse(_selectedAttendanceEmployeeUuid, out var selectedEmployee)
+                ? $"&employeeUuid={selectedEmployee}"
+                : string.Empty;
 
             var generalResult = await ApiService.GetApiDataAsync<List<AttendanceReportItemDTO>>(
-                $"api/reports/attendance?fromDate={from}&toDate={to}");
+                $"api/reports/attendance?fromDate={from}&toDate={to}{employeeQuery}");
 
             var lateResult = await ApiService.GetApiDataAsync<List<LateEntriesByEmployeeReportDTO>>(
-                $"api/reports/attendance-late?fromDate={from}&toDate={to}");
+                $"api/reports/attendance-late?fromDate={from}&toDate={to}{employeeQuery}");
 
             _attendanceData.Clear();
             _lateAttendanceData.Clear();
@@ -126,6 +191,23 @@ else
         {
             _isLoading = false;
         }
+    }
+
+    private string GetSelectedAttendanceEmployeeName()
+    {
+        if (!Guid.TryParse(_selectedAttendanceEmployeeUuid, out var employeeUuid))
+            return "Todos los colaboradores";
+
+        return _attendanceEmployees.FirstOrDefault(x => x.Uuid == employeeUuid)?.FullName
+            ?? "Colaborador seleccionado";
+    }
+
+    private string GetSelectedAttendanceMonthText()
+    {
+        if (!DateOnly.TryParse($"{_attendanceMonth}-01", out var monthStart))
+            return "Mes no definido";
+
+        return monthStart.ToString("MMMM yyyy", new System.Globalization.CultureInfo("es-CR"));
     }
 
     private async Task LoadLeaveRequestsAsync()
@@ -259,6 +341,11 @@ else
         var bytes = System.Text.Encoding.UTF8.GetBytes(content);
         var base64 = Convert.ToBase64String(bytes);
         await JSRuntime.InvokeVoidAsync("downloadFileFromBytes", filename, "text/csv", base64);
+    }
+
+    private void OnAttendanceMonthChanged(ChangeEventArgs e)
+    {
+        _attendanceMonth = e.Value?.ToString() ?? DateTime.Now.ToString("yyyy-MM");
     }
 
     [Inject]

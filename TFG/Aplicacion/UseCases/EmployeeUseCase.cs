@@ -16,7 +16,8 @@ namespace Aplicacion.UseCases
         {
             "CCSS_SEM",
             "CCSS_IVM",
-            "BANCO_POPULAR_EMP"
+            "BANCO_POPULAR_EMP",
+            "RENTA"
         };
 
         public EmployeeUseCase(TFGContext db)
@@ -37,6 +38,11 @@ namespace Aplicacion.UseCases
 
         public async Task<Employee> CreateEmployee(UpsertEmployeeDTO employeeDTO) 
         {
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            if (employeeDTO.HireDate > today)
+            {
+                throw new ArgumentException("La fecha de ingreso no puede ser una fecha futura.");
+            }
 
             var newEmployee = new Employee
             {
@@ -60,6 +66,12 @@ namespace Aplicacion.UseCases
 
         public async Task<bool> UpdateEmployee(Guid uuid, UpsertEmployeeDTO employeeDTO)
         {
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            if (employeeDTO.HireDate > today)
+            {
+                throw new ArgumentException("La fecha de ingreso no puede ser una fecha futura.");
+            }
+
             var affected = await _db.Employees
                 .Where(model => model.Uuid == uuid)
                 .ExecuteUpdateAsync(setters => setters

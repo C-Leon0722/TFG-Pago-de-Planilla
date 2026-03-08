@@ -51,7 +51,7 @@ public class ReportUseCase
             .AsNoTracking()
             .Include(lr => lr.LeaveTypeUu)
             .Where(lr => employeeIds.Contains(lr.EmployeeUuid) && lr.DeletedAt == null && lr.Status == "APPROVED")
-            .Where(lr => lr.StartDate <= toDate && lr.EndDate >= fromDate)
+            .Where(lr => lr.StartDate >= fromDate.ToDateTime(TimeOnly.MinValue) && lr.EndDate <= toDate.ToDateTime(TimeOnly.MaxValue))
             .Select(lr => new
             {
                 lr.EmployeeUuid,
@@ -80,10 +80,10 @@ public class ReportUseCase
         {
             for (var d = leave.StartDate; d <= leave.EndDate; d = d.AddDays(1))
             {
-                if (d < fromDate || d > toDate)
+                if (DateOnly.FromDateTime(d) < fromDate || DateOnly.FromDateTime(d) > toDate)
                     continue;
 
-                leaveByEmployeeDate[(leave.EmployeeUuid, d)] = leave.LeaveLabel;
+                leaveByEmployeeDate[(leave.EmployeeUuid, DateOnly.FromDateTime(d))] = leave.LeaveLabel;
             }
         }
 
@@ -91,19 +91,32 @@ public class ReportUseCase
 
         foreach (var employee in employees.OrderBy(e => e.PersonUu.LastName).ThenBy(e => e.PersonUu.FirstName))
         {
-            var datesWithAttendance = attendances
-                .Where(a => a.EmployeeUuid == employee.Uuid)
-                .Select(a => a.WorkDate);
+            List<DateOnly> relevantDates;
 
-            var datesWithLeave = leaveByEmployeeDate
-                .Where(k => k.Key.EmployeeUuid == employee.Uuid)
-                .Select(k => k.Key.Date);
+            if (employeeUuid.HasValue && employeeUuid.Value != Guid.Empty)
+            {
+                var totalDays = toDate.DayNumber - fromDate.DayNumber + 1;
+                relevantDates = Enumerable.Range(0, totalDays)
+                    .Select(i => fromDate.AddDays(i))
+                    .Where(d => d.DayOfWeek is not DayOfWeek.Saturday and not DayOfWeek.Sunday)
+                    .ToList();
+            }
+            else
+            {
+                var datesWithAttendance = attendances
+                    .Where(a => a.EmployeeUuid == employee.Uuid)
+                    .Select(a => a.WorkDate);
 
-            var relevantDates = datesWithAttendance
-                .Concat(datesWithLeave)
-                .Distinct()
-                .OrderBy(d => d)
-                .ToList();
+                var datesWithLeave = leaveByEmployeeDate
+                    .Where(k => k.Key.EmployeeUuid == employee.Uuid)
+                    .Select(k => k.Key.Date);
+
+                relevantDates = datesWithAttendance
+                    .Concat(datesWithLeave)
+                    .Distinct()
+                    .OrderBy(d => d)
+                    .ToList();
+            }
 
             foreach (var date in relevantDates)
             {
@@ -119,7 +132,7 @@ public class ReportUseCase
 
                 var (isLate, minutesLate) = CalculateLate(attendance?.CheckIn, expectedStart);
                 var status = attendance is null
-                    ? leaveLabel ?? "Sin marca"
+                    ? leaveLabel ?? (employeeUuid.HasValue && employeeUuid.Value != Guid.Empty ? "Ausente" : "Sin marca")
                     : isLate
                         ? "Tardía"
                         : attendance.CheckOut.HasValue
@@ -193,7 +206,7 @@ public class ReportUseCase
                 .ThenInclude(e => e.PersonUu)
             .Include(lr => lr.LeaveTypeUu)
             .Where(lr => lr.EmployeeUu.CompanyUuid == companyUuid && lr.DeletedAt == null)
-            .Where(lr => lr.StartDate >= fromDate && lr.EndDate <= toDate);
+            .Where(lr => DateOnly.FromDateTime(lr.StartDate) >= fromDate && DateOnly.FromDateTime(lr.EndDate) <= toDate);
 
         if (!string.IsNullOrWhiteSpace(statusFilter))
             query = query.Where(lr => lr.Status == statusFilter);
@@ -206,8 +219,8 @@ public class ReportUseCase
                 EmployeeUuid = lr.EmployeeUuid,
                 EmployeeName = $"{lr.EmployeeUu.PersonUu.FirstName} {lr.EmployeeUu.PersonUu.LastName}",
                 LeaveType = lr.LeaveTypeUu.Name,
-                StartDate = lr.StartDate,
-                EndDate = lr.EndDate,
+                StartDate = DateOnly.FromDateTime(lr.StartDate),
+                EndDate = DateOnly.FromDateTime(lr.EndDate),
                 Status = lr.Status,
                 CreatedAt = lr.CreatedAt
             })

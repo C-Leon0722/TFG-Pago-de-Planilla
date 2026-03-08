@@ -58,16 +58,17 @@ namespace Aplicacion.Pruebas
 
         private async Task SeedRoles()
         {
-            await _role.CreateIfNotExists("Admin", 1);
-            await _role.CreateIfNotExists("RRHH", 2);
-            await _role.CreateIfNotExists("Director", 3);
-            await _role.CreateIfNotExists("Colaborador", 4);
+            await _role.CreateIfNotExists(Guid.Parse("019B6CCB-71F7-7CD3-9FF7-8A77B68682E7"), "Admin", 0);
+            await _role.CreateIfNotExists(Guid.Parse("019B6CD2-D134-765F-BE73-0102B05D4686"), "RRHH", 1);
+            await _role.CreateIfNotExists(Guid.Parse("019B6CCB-2AE4-79FE-AFBF-7EDD58A906CD"), "Director de Departamento", 2);
+            await _role.CreateIfNotExists(Guid.Parse("019B6CD4-8D9B-7909-8343-E435B624624C"), "Colaborador", 3);
         }
 
         private async Task SeedEarningTypes()
         {
             await _earningType.CreateIfNotExists("BASE", "Salario base");
             await _earningType.CreateIfNotExists("OT", "Horas extra");
+            await _earningType.CreateIfNotExists("HOLIDAY", "Trabajo en feriado");
             await _earningType.CreateIfNotExists("BONUS", "Bono manual");
         }
 
@@ -87,6 +88,11 @@ namespace Aplicacion.Pruebas
             await _deductionType.CreateIfNotExists(
                 code: "BANCO_POPULAR_EMP",
                 name: "Banco Popular (Empleado)",
+                scope: "EMPLOYEE");
+
+            await _deductionType.CreateIfNotExists(
+                code: "CCSS_BPOP_TOTAL",
+                name: "CCSS + Banco Popular (Trabajador)",
                 scope: "EMPLOYEE");
 
             await _deductionType.CreateIfNotExists(
@@ -142,8 +148,6 @@ namespace Aplicacion.Pruebas
         {
             await _leaveType.CreateIfNotExists("VAC", "Vacaciones", true, "PAID");
             await _leaveType.CreateIfNotExists("INC", "Incapacidad", true, "PAID");
-            await _leaveType.CreateIfNotExists("MAT", "Licencia por maternidad", true, "PAID");
-            await _leaveType.CreateIfNotExists("PAT", "Licencia por paternidad", true, "PAID");
             await _leaveType.CreateIfNotExists("PPAG", "Permiso con goce de salario", true, "PAID");
             await _leaveType.CreateIfNotExists("PNPAG", "Permiso sin goce de salario", false, "UNPAID");
             await _leaveType.CreateIfNotExists("SUSP", "Suspensión disciplinaria", false, "UNPAID");

@@ -1,4 +1,4 @@
-﻿using Blazored.SessionStorage;
+﻿using Blazored.LocalStorage;
 using FrontendTFG.DTOs.Auth;
 using FrontendTFG.DTOs.User;
 using Microsoft.AspNetCore.Components;
@@ -13,16 +13,16 @@ namespace FrontendTFG.Services
         private readonly HttpClient _httpClient;
         private readonly IAccessTokenService _accessTokenService;
         private readonly NavigationManager _navigationManager;
-        private readonly ISessionStorageService _sessionStorage;
+        private readonly ILocalStorageService _localStorage;
 
         private static readonly SemaphoreSlim _refreshLock = new(1, 1);
 
-        public ApiService(HttpClient httpClient, IAccessTokenService accessTokenService, NavigationManager navigationManager, ISessionStorageService sessionStorage)
+        public ApiService(HttpClient httpClient, IAccessTokenService accessTokenService, NavigationManager navigationManager, ILocalStorageService localStorage)
         {
             _httpClient = httpClient;
             _accessTokenService = accessTokenService;
             _navigationManager = navigationManager;
-            _sessionStorage = sessionStorage;
+            _localStorage = localStorage;
         }
 
         #region CRUD Genérico con Retry Automático
@@ -340,7 +340,7 @@ namespace FrontendTFG.Services
         {
             await _accessTokenService.RemoveAccessTokenAsync();
             await _accessTokenService.RemoveRefreshTokenAsync();
-            await _sessionStorage.RemoveItemAsync("UserInfo");
+            await _localStorage.RemoveItemAsync("UserInfo");
             _navigationManager.NavigateTo("/login", forceLoad: true);
         }
 

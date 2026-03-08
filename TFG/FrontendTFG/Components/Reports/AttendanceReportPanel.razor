@@ -2,37 +2,87 @@
 
 <div class="card mb-3">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <span>Reporte de Asistencia General</span>
+        <div>
+            <div class="fw-semibold">Control de asistencia mensual</div>
+            <small class="text-muted">@SelectedEmployeeName · @SelectedMonthText</small>
+        </div>
         <div class="btn-group" role="group">
             <button class="btn btn-sm btn-outline-primary" @onclick="OnRefresh">Refrescar</button>
             <button class="btn btn-sm btn-success" @onclick="OnExport">Descargar CSV</button>
         </div>
     </div>
+    <div class="card-body">
+        <div class="row g-2">
+            <div class="col-6 col-md-2">
+                <div class="border rounded p-2 text-center">
+                    <div class="small text-muted">Registros</div>
+                    <div class="fw-bold">@Data.Count</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-2">
+                <div class="border rounded p-2 text-center">
+                    <div class="small text-muted">Completos</div>
+                    <div class="fw-bold text-success">@Data.Count(x => x.Status == "Completo")</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-2">
+                <div class="border rounded p-2 text-center">
+                    <div class="small text-muted">Incompletos</div>
+                    <div class="fw-bold text-warning">@Data.Count(x => x.Status == "Incompleto")</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-2">
+                <div class="border rounded p-2 text-center">
+                    <div class="small text-muted">Tardías</div>
+                    <div class="fw-bold text-danger">@Data.Count(x => x.Status == "Tardía")</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-2">
+                <div class="border rounded p-2 text-center">
+                    <div class="small text-muted">Ausencias</div>
+                    <div class="fw-bold text-secondary">@Data.Count(x => x.Status == "Ausente")</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-2">
+                <div class="border rounded p-2 text-center">
+                    <div class="small text-muted">Tiempo extra</div>
+                    <div class="fw-bold text-info">@Data.Count(x => x.Status == "Tiempo Extra")</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card mb-3">
     <div class="table-responsive">
         <table class="table table-striped mb-0">
             <thead>
                 <tr>
                     <th>Colaborador</th>
                     <th>Fecha</th>
+                    <th>Horario</th>
                     <th>Entrada</th>
                     <th>Salida</th>
+                    <th>Horas</th>
                     <th>Estado</th>
                 </tr>
             </thead>
             <tbody>
                 @if (!Data.Any())
                 {
-                    <tr><td colspan="5" class="text-center text-muted">Sin datos</td></tr>
+                    <tr><td colspan="7" class="text-center text-muted">Sin datos para los filtros seleccionados.</td></tr>
                 }
                 else
                 {
-                    @foreach (var item in Data)
+                    @foreach (var item in Data.OrderBy(x => x.WorkDate))
                     {
                         <tr>
                             <td>@item.EmployeeName</td>
                             <td>@item.WorkDate.ToString("dd/MM/yyyy")</td>
+                            <td>@(item.ExpectedStartTime?.ToString("HH:mm") ?? "-")</td>
                             <td>@(item.CheckIn?.ToLocalTime().ToString("HH:mm") ?? "-")</td>
                             <td>@(item.CheckOut?.ToLocalTime().ToString("HH:mm") ?? "-")</td>
+                            <td>@(item.HoursWorked?.ToString("N2") ?? "-")</td>
                             <td>@item.Status</td>
                         </tr>
                     }
@@ -43,7 +93,7 @@
 </div>
 
 <div class="card">
-    <div class="card-header">Reporte de Entradas Tardías por Colaborador</div>
+    <div class="card-header">Resumen de tardías por colaborador</div>
     <div class="table-responsive">
         <table class="table table-striped mb-0">
             <thead>
@@ -75,18 +125,11 @@
 </div>
 
 @code {
-    [Parameter]
-    public List<AttendanceReportItemDTO> Data { get; set; } = new();
-
-    [Parameter]
-    public List<LateEntriesByEmployeeReportDTO> LateData { get; set; } = new();
-
-    [Parameter]
-    public EventCallback OnExport { get; set; }
-
-    [Parameter]
-    public EventCallback OnRefresh { get; set; }
-
-    [Parameter]
-    public bool IsLoading { get; set; }
+    [Parameter] public List<AttendanceReportItemDTO> Data { get; set; } = new();
+    [Parameter] public List<LateEntriesByEmployeeReportDTO> LateData { get; set; } = new();
+    [Parameter] public EventCallback OnExport { get; set; }
+    [Parameter] public EventCallback OnRefresh { get; set; }
+    [Parameter] public bool IsLoading { get; set; }
+    [Parameter] public string SelectedEmployeeName { get; set; } = "Todos";
+    [Parameter] public string SelectedMonthText { get; set; } = string.Empty;
 }

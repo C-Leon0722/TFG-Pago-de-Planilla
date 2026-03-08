@@ -23,27 +23,59 @@ namespace Aplicacion.UseCases
 
         public async Task<bool> RequestOvertime(Guid employeeUuid, DateOnly workDate, decimal hoursRequested, string rateType)
         {
+            // Validar rango de horas
             if (hoursRequested <= 0 || hoursRequested > 4)
-                return false;
+                throw new ArgumentException(UserFriendlyErrorMessages.InvalidOvertimeHours);
 
             if (!IsValidRateType(rateType))
-                return false;
+                throw new ArgumentException(UserFriendlyErrorMessages.InvalidRateType);
 
             var today = DateOnly.FromDateTime(DateTime.Today);
-            if (workDate < today)
-                return false;
+            
+            // Permitir solicitudes desde hace 7 días hasta hoy
+            var oneWeekAgo = today.AddDays(-7);
+            if (workDate < oneWeekAgo || workDate > today)
+                throw new ArgumentException(UserFriendlyErrorMessages.OvertimeDateInvalid);
 
-            if (workDate > today.AddDays(28))
-                return false;
+            // Validar que el empleado sea válido y activo
+            var employee = await _db.Employees
+                .AsNoTracking()
+                .FirstOrDefaultAsync(e =>
+                    e.Uuid == employeeUuid &&
+                    e.Status == EntitiesStatus.Active &&
+                    e.DeletedAt == null);
 
-            var employeeValid = await _db.Employees.AnyAsync(e =>
-                e.Uuid == employeeUuid &&
-                e.Status == EntitiesStatus.Active &&
-                e.DeletedAt == null);
+            if (employee is null)
+                throw new ArgumentException(UserFriendlyErrorMessages.EmployeeNotFound);
 
-            if (!employeeValid)
-                return false;
+            // Validar que el día haya asistencia (trabajó ese día con check-in y check-out)
+            var attendance = await _db.Attendances
+                .AsNoTracking()
+                .FirstOrDefaultAsync(a =>
+                    a.EmployeeUuid == employeeUuid &&
+                    a.WorkDate == workDate &&
+                    a.DeletedAt == null);
 
+            if (attendance is null)
+                throw new ArgumentException(UserFriendlyErrorMessages.NoAttendanceForOvertimeDay);
+
+            // Validar que haya registro completo (check-in y check-out)
+            if (attendance.CheckIn is null || attendance.CheckOut is null)
+                throw new ArgumentException("No tiene check-out registrado para ese día. No puedes solicitar horas extra sin completar la asistencia.");
+
+            // Validar que haya trabajado (horas trabajadas registradas)
+            if (!attendance.HoursWorked.HasValue || attendance.HoursWorked <= 0)
+                throw new ArgumentException("No hay horas de trabajo registradas para ese día.");
+
+            // Validar tope diario total (ordinaria + extra)
+            var settings = await _runtimeSettingsService.GetAsync();
+            var maxTotalPerDay = settings.WorktimeRules.Overtime.MaxTotalHoursPerDayIncludingOvertime;
+            var projectedTotal = (attendance.HoursWorked ?? 0m) + hoursRequested;
+
+            if (projectedTotal > maxTotalPerDay)
+                throw new ArgumentException($"Las horas totales del día no pueden superar {maxTotalPerDay} horas.");
+
+            // Validar que no exista una solicitud pendiente o aprobada para ese día
             var hasRequestSameDay = await _db.OvertimeRequests
                 .AnyAsync(o =>
                     o.EmployeeUuid == employeeUuid &&
@@ -52,7 +84,7 @@ namespace Aplicacion.UseCases
                     (o.Status == EntitiesStatus.Pending || o.Status == EntitiesStatus.Approved));
 
             if (hasRequestSameDay)
-                return false;
+                throw new ArgumentException(UserFriendlyErrorMessages.OvertimeAlreadyRequested);
 
             var request = new OvertimeRequest
             {
@@ -113,6 +145,23 @@ namespace Aplicacion.UseCases
             if (request is null)
                 return false;
 
+            var attendance = await _db.Attendances
+                .AsNoTracking()
+                .FirstOrDefaultAsync(a =>
+                    a.EmployeeUuid == request.EmployeeUuid &&
+                    a.WorkDate == request.RequestDate &&
+                    a.DeletedAt == null);
+
+            if (attendance is null || !attendance.HoursWorked.HasValue)
+                return false;
+
+            var settings = await _runtimeSettingsService.GetAsync();
+            var maxTotalPerDay = settings.WorktimeRules.Overtime.MaxTotalHoursPerDayIncludingOvertime;
+            var projectedTotal = attendance.HoursWorked.Value + hoursApproved;
+
+            if (projectedTotal > maxTotalPerDay)
+                return false;
+
             request.Status = EntitiesStatus.Approved;
             request.UpdatedAt = DateTime.UtcNow;
 
@@ -122,6 +171,7 @@ namespace Aplicacion.UseCases
                 OvertimeRequestUuid = request.Uuid,
                 WorkDate = request.RequestDate,
                 HoursApproved = hoursApproved,
+                RateType = OvertimeRateType.Extra15
             };
 
             _db.OvertimeEntries.Add(entry);

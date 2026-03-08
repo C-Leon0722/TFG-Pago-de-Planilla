@@ -1,8 +1,9 @@
 @page "/mis-solicitudes"
-@attribute [Authorize(Roles = $"{RoleConstants.Colaborador},{RoleConstants.Admin}")]
+@attribute [Authorize(Roles = $"{RoleConstants.Colaborador},{RoleConstants.Director},{RoleConstants.RRHH},{RoleConstants.Admin}")]
 @using FrontendTFG.DTOs.LeaveRequests
 @using FrontendTFG.Components
 @using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Components
 @inject ApiService ApiService
 @inject IToastService ToastService
 @inject IJSRuntime JSRuntime
@@ -81,7 +82,7 @@
                         <tr>
                             <th>Tipo</th>
                             <th>Desde</th>
-                            <th>Hasta</th>
+                            <th>Duración</th>
                             <th>Motivo</th>
                             <th>Estado</th>
                             <th>Creada</th>
@@ -94,14 +95,23 @@
                             <tr>
                                 <td>@GetLeaveTypeName(request.LeaveTypeUuid)</td>
                                 <td>@request.StartDate.ToString("dd/MM/yyyy")</td>
-                                <td>@request.EndDate.ToString("dd/MM/yyyy")</td>
+                                <td>
+                                    @if (request.TotalDays < 1)
+                                    {
+                                        @($"{request.TotalDays * 8:N1} h")
+                                    }
+                                    else
+                                    {
+                                        @request.EndDate.ToString("dd/MM/yyyy")
+                                    }
+                                </td>
                                 <td>@request.Reason</td>
                                 <td>
                                     <span class="badge @GetStatusBadge(request.Status)">
                                         @GetStatusText(request.Status)
                                     </span>
                                 </td>
-                                <td>@request.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                                <td>@DateTime.SpecifyKind(request.CreatedAt, DateTimeKind.Utc).ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
                                 <td>
                                     @if (IsPending(request.Status))
                                     {
@@ -140,11 +150,28 @@
                     <div class="row g-3">
                         <div class="col-12 col-md-6">
                             <label class="form-label">Tipo de solicitud</label>
-                            <select class="form-select @(IsInvalid("LeaveType") ? "is-invalid" : "")" @bind="_createModel.LeaveTypeUuid">
-                                <option value="@Guid.Empty">Selecciona un tipo</option>
+                            <select class="form-select @(IsInvalid("LeaveType") ? "is-invalid" : "")" 
+                                    @onchange="HandleLeaveTypeChange" value="@_createModel.LeaveTypeUuid.ToString()">
+                                <option value="">Selecciona un tipo</option>
                                 @foreach (var leaveType in _leaveTypes)
                                 {
-                                    <option value="@leaveType.Uuid">@leaveType.Name</option>
+                                    <option value="@leaveType.Uuid.ToString()">@leaveType.Name</option>
+                                }
+                            </select>
+                        </div>
+                        @{
+                            var selectedLeaveType = _leaveTypes.FirstOrDefault(x => x.Uuid == _createModel.LeaveTypeUuid);
+                            // Permitir horas solo para permisos (PERMISO_GS o PERMISO_SG)
+                            var canRequestByHours = selectedLeaveType != null && 
+                                (selectedLeaveType.Code == "PPAG" || selectedLeaveType.Code == "PNPAG");
+                        }
+                        <div class="col-12 col-md-6">
+                            <label class="form-label">Duración</label>
+                            <select class="form-select @(IsInvalid("Duration") ? "is-invalid" : "")" @bind="_createModel.DurationType" disabled="@(selectedLeaveType == null)">
+                                <option value="DAYS">Por días</option>
+                                @if (canRequestByHours)
+                                {
+                                    <option value="HOURS">Por horas</option>
                                 }
                             </select>
                         </div>
@@ -152,10 +179,20 @@
                             <label class="form-label">Fecha inicio</label>
                             <InputDate class='@($"form-control {(IsInvalid("StartDate") ? "is-invalid" : string.Empty)}")' @bind-Value="_createModel.StartDate" />
                         </div>
-                        <div class="col-12 col-md-3">
-                            <label class="form-label">Fecha fin</label>
-                            <InputDate class='@($"form-control {(IsInvalid("EndDate") ? "is-invalid" : string.Empty)}")' @bind-Value="_createModel.EndDate" />
-                        </div>
+                        @if (_createModel.DurationType == "DAYS")
+                        {
+                            <div class="col-12 col-md-3">
+                                <label class="form-label">Fecha fin</label>
+                                <InputDate class='@($"form-control {(IsInvalid("EndDate") ? "is-invalid" : string.Empty)}")' @bind-Value="_createModel.EndDate" />
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="col-12 col-md-3">
+                                <label class="form-label">Horas solicitadas</label>
+                                <InputNumber class='@($"form-control {(IsInvalid("Hours") ? "is-invalid" : string.Empty)}")' @bind-Value="_createModel.HoursRequested" min="0.5" step="0.5" />
+                            </div>
+                        }
                         <div class="col-12">
                             <label class="form-label">Motivo</label>
                             <InputTextArea class='@($"form-control {(IsInvalid("Reason") ? "is-invalid" : string.Empty)}")' rows="3" @bind-Value="_createModel.Reason" />
@@ -257,16 +294,10 @@
                 query = query.Where(r => r.LeaveTypeUuid == leaveTypeUuid);
 
             if (_startDateFilter.HasValue)
-            {
-                var start = DateOnly.FromDateTime(_startDateFilter.Value);
-                query = query.Where(r => r.StartDate >= start);
-            }
+                query = query.Where(r => r.StartDate.Date >= _startDateFilter.Value.Date);
 
             if (_endDateFilter.HasValue)
-            {
-                var end = DateOnly.FromDateTime(_endDateFilter.Value);
-                query = query.Where(r => r.EndDate <= end);
-            }
+                query = query.Where(r => r.EndDate.Date <= _endDateFilter.Value.Date);
 
             return query.OrderByDescending(r => r.CreatedAt).ToList();
         }
@@ -312,6 +343,25 @@
         _showCreateModal = true;
     }
 
+    private void HandleLeaveTypeChange(ChangeEventArgs e)
+    {
+        if (e.Value is string guidString && Guid.TryParse(guidString, out var guid))
+        {
+            _createModel.LeaveTypeUuid = guid;
+            var selectedType = _leaveTypes.FirstOrDefault(x => x.Uuid == guid);
+            
+            // Si el tipo no permite solicitud por horas, resetear a DAYS
+            var canRequestByHours = selectedType != null && 
+                (selectedType.Code == "PPAG" || selectedType.Code == "PNPAG");
+            
+            if (!canRequestByHours && _createModel.DurationType == "HOURS")
+            {
+                _createModel.DurationType = "DAYS";
+                _createModel.HoursRequested = null;
+            }
+        }
+    }
+
     private void CloseCreateModal()
     {
         _invalidFields.Clear();
@@ -328,28 +378,67 @@
             return;
         }
 
-        if (!_createModel.StartDate.HasValue || !_createModel.EndDate.HasValue)
+        if (!_createModel.StartDate.HasValue)
         {
-            if (!_createModel.StartDate.HasValue) _invalidFields.Add("StartDate");
-            if (!_createModel.EndDate.HasValue) _invalidFields.Add("EndDate");
-            ToastService.Warning("Selecciona las fechas");
-            return;
-        }
-
-        if (_createModel.EndDate.Value < _createModel.StartDate.Value)
-        {
-            _invalidFields.Add("EndDate");
-            ToastService.Warning("La fecha fin no puede ser menor que la fecha inicio");
+            _invalidFields.Add("StartDate");
+            ToastService.Warning("Selecciona la fecha de inicio");
             return;
         }
 
         var today = DateOnly.FromDateTime(DateTime.Today);
-        if (_createModel.StartDate.Value < today || _createModel.EndDate.Value < today)
+        if (_createModel.StartDate.Value < today)
         {
             _invalidFields.Add("StartDate");
-            _invalidFields.Add("EndDate");
             ToastService.Warning("No se permiten solicitudes con fechas anteriores a hoy");
             return;
+        }
+
+        if (_createModel.DurationType == "DAYS")
+        {
+            if (!_createModel.EndDate.HasValue)
+            {
+                _invalidFields.Add("EndDate");
+                ToastService.Warning("Selecciona la fecha fin");
+                return;
+            }
+
+            if (_createModel.EndDate.Value < _createModel.StartDate.Value)
+            {
+                _invalidFields.Add("EndDate");
+                ToastService.Warning("La fecha fin no puede ser menor que la fecha inicio");
+                return;
+            }
+
+            if (_createModel.EndDate.Value < today)
+            {
+                _invalidFields.Add("EndDate");
+                ToastService.Warning("No se permiten solicitudes con fechas anteriores a hoy");
+                return;
+            }
+        }
+        else // HOURS
+        {
+            if (!_createModel.HoursRequested.HasValue || _createModel.HoursRequested <= 0)
+            {
+                _invalidFields.Add("Hours");
+                ToastService.Warning("Ingresa la cantidad de horas (mínimo 0.5 horas)");
+                return;
+            }
+
+            if (_createModel.HoursRequested > 8)
+            {
+                _invalidFields.Add("Hours");
+                ToastService.Warning("Las horas de permiso no pueden ser mayores a 8 horas");
+                return;
+            }
+
+            // Validar que sean múltiplos de 0.5
+            if (_createModel.HoursRequested % 0.5m != 0)
+            {
+                _invalidFields.Add("Hours");
+                ToastService.Warning("Las horas deben ser múltiplos de 0.5 (0.5, 1.0, 1.5, 2.0, etc.)");
+                return;
+            }
         }
 
         if (string.IsNullOrWhiteSpace(_createModel.Reason))
@@ -360,12 +449,17 @@
         }
 
         var selectedType = _leaveTypes.FirstOrDefault(x => x.Uuid == _createModel.LeaveTypeUuid);
-        var requestedDays = (_createModel.EndDate.Value.DayNumber - _createModel.StartDate.Value.DayNumber) + 1;
-
-        if (selectedType is not null && selectedType.Code == "VAC" && requestedDays > _vacationBalanceAvailable)
+        
+        if (_createModel.DurationType == "DAYS" && selectedType is not null && selectedType.Code == "VAC")
         {
-            ToastService.Warning($"No tienes suficientes días de vacaciones. Disponibles: {_vacationBalanceAvailable:N2}");
-            return;
+            var startDate = _createModel.StartDate.Value.ToDateTime(TimeOnly.MinValue);
+            var endDate = _createModel.EndDate.Value.ToDateTime(TimeOnly.MinValue);
+            var requestedDays = (endDate - startDate).Days + 1;
+            if (requestedDays > _vacationBalanceAvailable)
+            {
+                ToastService.Warning($"No tienes suficientes días de vacaciones. Disponibles: {_vacationBalanceAvailable:N2}");
+                return;
+            }
         }
 
         _isSaving = true;
@@ -382,8 +476,8 @@
                 var incapacityPayload = new CreateLeaveRequestIncapacityDTO
                 {
                     LeaveTypeUuid = _createModel.LeaveTypeUuid,
-                    StartDate = _createModel.StartDate.Value,
-                    EndDate = _createModel.EndDate.Value,
+                    StartDate = _createModel.StartDate.HasValue ? _createModel.StartDate.Value.ToDateTime(TimeOnly.MinValue) : DateTime.Today,
+                    EndDate = _createModel.EndDate.HasValue ? _createModel.EndDate.Value.ToDateTime(TimeOnly.MinValue) : DateTime.Today,
                     Reason = _createModel.Reason,
                     Attachments = _createModel.Attachments
                 };
@@ -400,8 +494,11 @@
                 var payload = new CreateLeaveRequestDTO
                 {
                     LeaveTypeUuid = _createModel.LeaveTypeUuid,
-                    StartDate = _createModel.StartDate.Value,
-                    EndDate = _createModel.EndDate.Value,
+                    StartDate = _createModel.StartDate.HasValue ? _createModel.StartDate.Value.ToDateTime(TimeOnly.MinValue) : DateTime.Today,
+                    EndDate = _createModel.DurationType == "DAYS" && _createModel.EndDate.HasValue 
+                        ? _createModel.EndDate.Value.ToDateTime(TimeOnly.MinValue) 
+                        : _createModel.StartDate.Value.ToDateTime(TimeOnly.MinValue),
+                    HoursRequested = _createModel.DurationType == "HOURS" ? _createModel.HoursRequested : null,
                     Reason = _createModel.Reason
                 };
 
@@ -516,6 +613,8 @@
         public Guid LeaveTypeUuid { get; set; }
         public DateOnly? StartDate { get; set; }
         public DateOnly? EndDate { get; set; }
+        public string DurationType { get; set; } = "DAYS";  // DAYS o HOURS
+        public decimal? HoursRequested { get; set; }  // Solo se usa si DurationType == HOURS
         public string Reason { get; set; } = string.Empty;
         public List<CreateLeaveAttachmentDTO> Attachments { get; set; } = new();
     }

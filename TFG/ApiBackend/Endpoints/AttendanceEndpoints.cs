@@ -16,23 +16,51 @@ public static class AttendanceEndpoints
 
         group.MapPost("/check-in", async (ClaimsPrincipal principal, AttendanceUseCase app) =>
         {
-            var employeeUuid = principal.GetEmployeeUuid();
-            var success = await app.CheckIn(employeeUuid);
+            try
+            {
+                var employeeUuid = principal.GetEmployeeUuid();
+                
+                // Validar que el EmployeeUuid no sea Guid.Empty
+                if (employeeUuid == Guid.Empty)
+                {
+                    return Results.BadRequest(new { success = false, message = "El usuario no tiene un empleado asociado. Contacta al administrador." });
+                }
 
-            return success
-                ? Results.Ok()
-                : Results.BadRequest("No se pudo realizar el check-in");
+                var success = await app.CheckIn(employeeUuid);
+
+                return success
+                    ? Results.Ok(new { success = true, message = "Check-in realizado correctamente" })
+                    : Results.BadRequest(new { success = false, message = "No se pudo realizar el check-in. Verifica que tu cuenta esté activa o ya hayas hecho check-in hoy." });
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Results.BadRequest(new { success = false, message = ex.Message });
+            }
         })
         .WithName("AttendanceCheckIn");
 
         group.MapPost("/check-out", async (ClaimsPrincipal principal, AttendanceUseCase app) =>
         {
-            var employeeUuid = principal.GetEmployeeUuid();
-            var success = await app.CheckOut(employeeUuid);
+            try
+            {
+                var employeeUuid = principal.GetEmployeeUuid();
+                
+                // Validar que el EmployeeUuid no sea Guid.Empty
+                if (employeeUuid == Guid.Empty)
+                {
+                    return Results.BadRequest(new { success = false, message = "El usuario no tiene un empleado asociado. Contacta al administrador." });
+                }
 
-            return success
-                ? Results.Ok()
-                : Results.BadRequest("No se pudo realizar el check-out");
+                var success = await app.CheckOut(employeeUuid);
+
+                return success
+                    ? Results.Ok(new { success = true, message = "Check-out realizado correctamente" })
+                    : Results.BadRequest(new { success = false, message = "No se pudo realizar el check-out. Verifica que hayas hecho check-in hoy." });
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Results.BadRequest(new { success = false, message = ex.Message });
+            }
         })
         .WithName("AttendanceCheckOut");
 

@@ -39,6 +39,27 @@ namespace Aplicacion.UseCases
             if (todayAttendanceExists)
                 return true;
 
+            var activeContract = await _db.EmploymentContracts
+                .AsNoTracking()
+                .Include(c => c.WorkScheduleUu)
+                .Where(c =>
+                    c.EmployeeUuid == employeeUuid &&
+                    c.DeletedAt == null &&
+                    c.StartDate <= today &&
+                    (c.EndDate == null || c.EndDate >= today))
+                .OrderByDescending(c => c.StartDate)
+                .FirstOrDefaultAsync();
+
+            var expectedStart = activeContract?.WorkScheduleUu?.DayStart;
+            if (expectedStart.HasValue)
+            {
+                var nowLocal = ToBusinessLocalTime(DateTime.UtcNow);
+                var earliestAllowed = nowLocal.Date + expectedStart.Value.ToTimeSpan() - TimeSpan.FromMinutes(15);
+
+                if (nowLocal < earliestAllowed)
+                    return false;
+            }
+
             var attendance = new Attendance
             {
                 Uuid = Guid.CreateVersion7(),
@@ -236,17 +257,19 @@ namespace Aplicacion.UseCases
             return attendances
                 .Select(a =>
                 {
-                    var expectedStart = contracts
+                    var matchingContract = contracts
                         .Where(c => c.StartDate <= a.WorkDate && (c.EndDate == null || c.EndDate >= a.WorkDate))
                         .OrderByDescending(c => c.StartDate)
-                        .Select(c => c.WorkScheduleUu.DayStart)
                         .FirstOrDefault();
 
-                    var hasSchedule = contracts.Any(c => c.StartDate <= a.WorkDate && (c.EndDate == null || c.EndDate >= a.WorkDate));
-                    var expected = hasSchedule ? expectedStart : (TimeOnly?)null;
+                    var expected = matchingContract?.WorkScheduleUu != null ? (TimeOnly?)matchingContract.WorkScheduleUu.DayStart : null;
+                    var expectedEnd = matchingContract?.WorkScheduleUu != null ? (TimeOnly?)matchingContract.WorkScheduleUu.DayEnd : null;
 
                     var normalizedCheckIn = a.CheckIn.HasValue ? NormalizeAsUtc(a.CheckIn.Value) : (DateTime?)null;
                     var normalizedCheckOut = a.CheckOut.HasValue ? NormalizeAsUtc(a.CheckOut.Value) : (DateTime?)null;
+
+
+
 
                     var (isLate, minutesLate) = CalculateLate(normalizedCheckIn, expected);
 
@@ -260,6 +283,7 @@ namespace Aplicacion.UseCases
                         HoursWorked = a.HoursWorked,
                         Status = a.Status,
                         ExpectedStartTime = expected,
+                        ExpectedEndTime = expectedEnd,
                         IsLate = isLate,
                         MinutesLate = minutesLate
                     };

@@ -79,6 +79,16 @@ namespace Aplicacion.UseCases
 
         public async Task<bool> Delete(Guid uuid, ClaimsPrincipal principal)
         {
+            var deduction = await _db.DeductionTypes
+                .AsNoTracking()
+                .FirstOrDefaultAsync(d => d.Uuid == uuid && d.DeletedAt == null);
+
+            if (deduction is null)
+                return false;
+
+            if (IsProtectedDeductionCode(deduction.Code))
+                return false;
+
             var inUse = await _db.PayslipDeductions
                 .AnyAsync(pd => pd.DeductionTypeUuid == uuid);
 
@@ -133,6 +143,15 @@ namespace Aplicacion.UseCases
 
             if (dto.Scope != "EMPLOYEE" && dto.Scope != "EMPLOYER")
                 throw new ArgumentException("El scope debe ser EMPLOYEE o EMPLOYER");
+        }
+
+        private static bool IsProtectedDeductionCode(string? code)
+        {
+            if (string.IsNullOrWhiteSpace(code))
+                return false;
+
+            var normalized = code.Trim().ToUpperInvariant();
+            return normalized is "CCSS_SEM" or "CCSS_IVM" or "BANCO_POPULAR_EMP" or "CCSS_BPOP_TOTAL" or "RENTA";
         }
     }
 }

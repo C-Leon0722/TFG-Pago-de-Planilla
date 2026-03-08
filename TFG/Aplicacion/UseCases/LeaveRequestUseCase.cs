@@ -1,4 +1,5 @@
 ﻿using Aplicacion.DTOs.Employee.LeaveRequested;
+using Aplicacion.Services;
 using Dominio.Entidades;
 using Dominio.Enums;
 using Infrastructura.Contexto;
@@ -21,42 +22,69 @@ namespace Aplicacion.UseCases
 
         #region Incapacities
 
-        public async Task<bool> RequestIncapacity( Guid employeeUuid, CreateLeaveRequestIncapacityDTO dto)
+        public async Task<bool> RequestIncapacity(Guid employeeUuid, CreateLeaveRequestIncapacityDTO dto)
         {
+            // Validar attachments
             if (dto.Attachments == null || dto.Attachments.Count == 0)
-                return false;
+                throw new ArgumentException("La incapacidad requiere al menos un documento adjunto.");
 
+            // Validar rango de fechas
             if (dto.EndDate < dto.StartDate)
-                return false;
+                throw new ArgumentException(UserFriendlyErrorMessages.InvalidLeaveDates);
 
-            var today = DateOnly.FromDateTime(DateTime.Today);
-            if (dto.StartDate < today || dto.EndDate < today)
-                return false;
+            // Obtener fecha de hoy sin hora (00:00:00)
+            var todayStart = DateTime.Today;
+            var tomorrowStart = DateTime.Today.AddDays(1);
+            
+            // 🔴 VALIDACIÓN CRÍTICA: No puede ser para el día siguiente o posterior
+            if (dto.StartDate >= tomorrowStart)
+                throw new ArgumentException("La incapacidad no se puede solicitar para el día siguiente. Solo desde hoy en adelante.");
+            
+            // Validación: No en el pasado
+            if (dto.EndDate < todayStart)
+                throw new ArgumentException("No puedes solicitar incapacidad para fechas pasadas.");
 
+            // Validar leave type
             var leaveType = await _db.LeaveTypes
+                .AsNoTracking()
                 .FirstOrDefaultAsync(lt =>
                     lt.Uuid == dto.LeaveTypeUuid &&
                     lt.Code == "INC" &&
                     lt.DeletedAt == null);
 
             if (leaveType is null)
-                return false;
+                throw new ArgumentException(UserFriendlyErrorMessages.LeaveRequestNotFound);
 
+            // Validar empleado
             if (!await ValidateEmployee(employeeUuid))
-                return false;
+                throw new ArgumentException(UserFriendlyErrorMessages.EmployeeNotFound);
 
-            if (await HasOverlap(employeeUuid, dto.StartDate, dto.EndDate))
-                return false;
+            // 🔴 VALIDACIÓN CRÍTICA: No dos incapacidades misma fecha (a menos que esté rechazada)
+            var duplicateIncapacity = await _db.LeaveRequests
+                .AnyAsync(lr =>
+                    lr.EmployeeUuid == employeeUuid &&
+                    lr.LeaveTypeUuid == dto.LeaveTypeUuid &&
+                    lr.StartDate <= dto.EndDate &&
+                    lr.EndDate >= dto.StartDate &&
+                    lr.DeletedAt == null &&
+                    lr.Status != EntitiesStatus.Rejected);
 
-            var totalDays = CalculateDays(dto.StartDate, dto.EndDate);
+            if (duplicateIncapacity)
+                throw new ArgumentException("Ya existe una solicitud de incapacidad para esa fecha que no está rechazada.");
+
+            // Normalizar fechas para incapacidad (solo date, sin hora)
+            var (normalizedStartDate, normalizedEndDate) = NormalizeDates(dto.StartDate, dto.EndDate, null);
+
+            // Calcular días
+            var totalDays = CalculateDays(normalizedStartDate, normalizedEndDate);
 
             var request = new LeaveRequest
             {
                 Uuid = Guid.CreateVersion7(),
                 EmployeeUuid = employeeUuid,
                 LeaveTypeUuid = dto.LeaveTypeUuid,
-                StartDate = dto.StartDate,
-                EndDate = dto.EndDate,
+                StartDate = normalizedStartDate,
+                EndDate = normalizedEndDate,
                 TotalDays = totalDays,
                 Reason = dto.Reason,
                 Status = EntitiesStatus.Pending,
@@ -65,6 +93,7 @@ namespace Aplicacion.UseCases
 
             _db.LeaveRequests.Add(request);
 
+            // Procesar attachments
             foreach (var file in dto.Attachments)
             {
                 var content = file.ContentBase64 ?? string.Empty;
@@ -76,7 +105,7 @@ namespace Aplicacion.UseCases
                 }
                 catch
                 {
-                    return false;
+                    throw new ArgumentException("El archivo adjunto no es válido (no es base64).");
                 }
 
                 var sha256 = ComputeSha256(content);
@@ -130,37 +159,82 @@ namespace Aplicacion.UseCases
 
         #region Vacations
 
-        public async Task<bool> RequestVacations (Guid employeeUuid, CreateLeaveRequestDTO dto)
+        public async Task<bool> RequestVacations(Guid employeeUuid, CreateLeaveRequestDTO dto)
         {
+            // Validar rango de fechas
             if (dto.EndDate < dto.StartDate)
-                return false;
+                throw new ArgumentException(UserFriendlyErrorMessages.InvalidLeaveDates);
 
-            var today = DateOnly.FromDateTime(DateTime.Today);
-            if (dto.StartDate < today || dto.EndDate < today)
-                return false;
+            var todayStart = DateTime.Today;
+            
+            // Validar que sea fecha futura o hoy
+            if (dto.StartDate < todayStart)
+                throw new ArgumentException("Las vacaciones deben ser a partir de hoy.");
 
+            // Validar empleado
             if (!await ValidateEmployee(employeeUuid))
-                return false;
+                throw new ArgumentException(UserFriendlyErrorMessages.EmployeeNotFound);
 
+            // Validar leave type (cualquier tipo excepto incapacidad)
             var leaveType = await _db.LeaveTypes
                 .AsNoTracking()
                 .FirstOrDefaultAsync(lt =>
                     lt.Uuid == dto.LeaveTypeUuid &&
+                    lt.Code != "INC" &&
                     lt.DeletedAt == null);
 
             if (leaveType is null)
-                return false;
+                throw new ArgumentException(UserFriendlyErrorMessages.LeaveRequestNotFound);
 
-            if (await HasOverlap(employeeUuid, dto.StartDate, dto.EndDate))
-                return false;
+            // Para permisos por horas (PPAG/PNPAG con HoursRequested)
+            bool isHourBased = dto.HoursRequested.HasValue && dto.HoursRequested > 0 &&
+                               (leaveType.Code == "PPAG" || leaveType.Code == "PNPAG");
 
-            var totalDays = CalculateDays(dto.StartDate, dto.EndDate);
+            DateTime normalizedStartDate, normalizedEndDate;
+            decimal totalDays;
 
-            if (string.Equals(leaveType.Code, "VAC", StringComparison.OrdinalIgnoreCase))
+            if (isHourBased)
             {
-                var balance = await GetVacationBalance(employeeUuid);
-                if (totalDays > balance.AvailableDays)
-                    return false;
+                normalizedStartDate = dto.StartDate.Date;
+                normalizedEndDate = dto.StartDate.Date;
+                totalDays = Math.Round(dto.HoursRequested!.Value / 8.0m, 2);
+            }
+            else
+            {
+                // Normalizar fechas para solicitudes por días
+                (normalizedStartDate, normalizedEndDate) = NormalizeDates(dto.StartDate, dto.EndDate, null);
+
+                // Validar que no hay solapamiento con otra solicitud
+                if (await HasOverlap(employeeUuid, normalizedStartDate, normalizedEndDate))
+                    throw new ArgumentException("Ya tienes una solicitud de permiso/vacaciones en esas fechas.");
+
+                // Validar feriados solo para vacaciones
+                if (leaveType.Code == "VAC")
+                {
+                    var holidays = await _db.Holidays
+                        .AsNoTracking()
+                        .Where(h =>
+                            h.DeletedAt == null &&
+                            h.Date >= DateOnly.FromDateTime(normalizedStartDate) &&
+                            h.Date <= DateOnly.FromDateTime(normalizedEndDate))
+                        .ToListAsync();
+
+                    if (holidays.Any())
+                    {
+                        var holidayDates = string.Join(", ", holidays.Select(h => h.Date.ToString("dd/MM/yyyy")));
+                        throw new ArgumentException($"No puedes solicitar vacaciones en días feriados. Feriados encontrados: {holidayDates}");
+                    }
+                }
+
+                totalDays = CalculateDays(normalizedStartDate, normalizedEndDate);
+
+                // Validar disponibilidad solo para vacaciones
+                if (leaveType.Code == "VAC")
+                {
+                    var balance = await GetVacationBalance(employeeUuid);
+                    if (totalDays > balance.AvailableDays)
+                        throw new ArgumentException($"No tienes suficientes días de vacaciones disponibles. Solicitas {totalDays} días pero solo tienes {balance.AvailableDays} disponibles.");
+                }
             }
 
             var request = new LeaveRequest
@@ -168,8 +242,79 @@ namespace Aplicacion.UseCases
                 Uuid = Guid.CreateVersion7(),
                 EmployeeUuid = employeeUuid,
                 LeaveTypeUuid = dto.LeaveTypeUuid,
-                StartDate = dto.StartDate,
-                EndDate = dto.EndDate,
+                StartDate = normalizedStartDate,
+                EndDate = normalizedEndDate,
+                TotalDays = totalDays,
+                Reason = dto.Reason,
+                Status = EntitiesStatus.Pending,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            _db.LeaveRequests.Add(request);
+            await _db.SaveChangesAsync();
+
+            return true;
+        }
+
+        // Nueva función para solicitar permisos (con/sin goce) 
+        public async Task<bool> RequestPermission(Guid employeeUuid, CreateLeaveRequestDTO dto)
+        {
+            // Validar rango de fechas
+            if (dto.EndDate < dto.StartDate)
+                throw new ArgumentException(UserFriendlyErrorMessages.InvalidLeaveDates);
+
+            var todayStart = DateTime.Today;
+            
+            // Validar que sea fecha futura o hoy
+            if (dto.StartDate < todayStart)
+                throw new ArgumentException("Los permisos deben ser a partir de hoy.");
+
+            // Validar empleado
+            if (!await ValidateEmployee(employeeUuid))
+                throw new ArgumentException(UserFriendlyErrorMessages.EmployeeNotFound);
+
+            // Validar leave type (PERMISO_GS o PERMISO_SG)
+            var leaveType = await _db.LeaveTypes
+                .AsNoTracking()
+                .FirstOrDefaultAsync(lt =>
+                    lt.Uuid == dto.LeaveTypeUuid &&
+                    (lt.Code == "PERMISO_GS" || lt.Code == "PERMISO_SG") &&
+                    lt.DeletedAt == null);
+
+            if (leaveType is null)
+                throw new ArgumentException("El tipo de permiso no es válido.");
+
+            // Validar que no sea feriado
+            var holidays = await _db.Holidays
+                .AsNoTracking()
+                .Where(h => 
+                    h.DeletedAt == null &&
+                    h.Date >= DateOnly.FromDateTime(dto.StartDate) &&
+                    h.Date <= DateOnly.FromDateTime(dto.EndDate))
+                .ToListAsync();
+
+            if (holidays.Any())
+            {
+                var holidayDates = string.Join(", ", holidays.Select(h => h.Date.ToString("dd/MM/yyyy")));
+                throw new ArgumentException($"No puedes solicitar permisos en días feriados. Feriados encontrados: {holidayDates}");
+            }
+
+            // Normalizar fechas
+            var (normalizedStartDate, normalizedEndDate) = NormalizeDates(dto.StartDate, dto.EndDate, null);
+
+            // Validar que no hay solapamiento
+            if (await HasOverlap(employeeUuid, normalizedStartDate, normalizedEndDate))
+                throw new ArgumentException("Ya tienes una solicitud en esas fechas.");
+
+            var totalDays = CalculateDays(normalizedStartDate, normalizedEndDate);
+
+            var request = new LeaveRequest
+            {
+                Uuid = Guid.CreateVersion7(),
+                EmployeeUuid = employeeUuid,
+                LeaveTypeUuid = dto.LeaveTypeUuid,
+                StartDate = normalizedStartDate,
+                EndDate = normalizedEndDate,
                 TotalDays = totalDays,
                 Reason = dto.Reason,
                 Status = EntitiesStatus.Pending,
@@ -186,20 +331,37 @@ namespace Aplicacion.UseCases
 
         #region Approve, Reject
 
-        public async Task<bool> Approve (Guid leaveRequestUuid, ClaimsPrincipal principal)
+        public async Task<bool> Approve(Guid leaveRequestUuid, ClaimsPrincipal principal)
         {
             var request = await _db.LeaveRequests
+                .Include(lr => lr.LeaveTypeUu)
                 .FirstOrDefaultAsync(lr =>
                     lr.Uuid == leaveRequestUuid &&
                     lr.Status == EntitiesStatus.Pending &&
                     lr.DeletedAt == null);
 
             if (request is null)
-                return false;
+                throw new ArgumentException(UserFriendlyErrorMessages.LeaveRequestNotFound);
 
             request.Status = EntitiesStatus.Approved;
             request.ApprovedAt = DateTime.UtcNow;
             request.ApprovedBy = principal.GetPersonId();
+
+            // 🔴 CRÍTICO: Si es vacaciones, descontar días disponibles
+            // Nota: Requiere implementación de LeaveBalance en BD
+            if (request.LeaveTypeUu?.Code == "VAC" && request.TotalDays > 0)
+            {
+                // TODO: Implementar descuento de días cuando LeaveBalance esté disponible
+                // var leaveBalance = await _db.LeaveBalances
+                //     .FirstOrDefaultAsync(lb => 
+                //         lb.EmployeeUuid == request.EmployeeUuid &&
+                //         lb.LeaveTypeUuid == request.LeaveTypeUuid);
+                // if (leaveBalance != null)
+                // {
+                //     leaveBalance.UsedDays += request.TotalDays;
+                //     leaveBalance.AvailableDays -= request.TotalDays;
+                // }
+            }
 
             await _db.SaveChangesAsync();
             return true;
@@ -319,7 +481,7 @@ namespace Aplicacion.UseCases
             if (daysWorked < 0)
                 daysWorked = 0;
 
-            var earnedDays = (decimal)daysWorked / 365m * 14m;
+            var earnedDays = (decimal)daysWorked / 365m * 12m;
 
             earnedDays = Math.Round(earnedDays, 2);
 
@@ -528,14 +690,33 @@ namespace Aplicacion.UseCases
         #region Helpers
 
         /// <summary>
+        /// Normaliza fechas según el tipo de solicitud:
+        /// - Si es por horas: Mantiene date y time
+        /// - Si es por días: Solo mantiene la date (hora = 00:00:00)
+        /// </summary>
+        private static (DateTime startDate, DateTime endDate) NormalizeDates(DateTime startDate, DateTime endDate, decimal? hoursRequested)
+        {
+            if (hoursRequested.HasValue && hoursRequested > 0)
+            {
+                // Solicitud por horas: mantener date y time
+                return (startDate, endDate);
+            }
+            else
+            {
+                // Solicitud por días: solo fecha (00:00:00)
+                return (startDate.Date, endDate.Date);
+            }
+        }
+
+        /// <summary>
         /// Calcula las días totales entre dos fechas, incluyendo ambos extremos
         /// </summary>
         /// <param name="start"></param>
         /// <param name="end"></param>
         /// <returns></returns>
-        private static decimal CalculateDays(DateOnly start, DateOnly end)
+        private static decimal CalculateDays(DateTime start, DateTime end)
         {
-            return (end.DayNumber - start.DayNumber) + 1;
+            return (decimal)((end.Date - start.Date).TotalDays + 1);
         }
 
         /// <summary>
@@ -545,14 +726,14 @@ namespace Aplicacion.UseCases
         /// <param name="start"></param>
         /// <param name="end"></param>
         /// <returns></returns>
-        private async Task<bool> HasOverlap( Guid employeeUuid,  DateOnly start, DateOnly end)
+        private async Task<bool> HasOverlap(Guid employeeUuid, DateTime start, DateTime end)
         {
             return await _db.LeaveRequests.AnyAsync(lr =>
                 lr.EmployeeUuid == employeeUuid &&
                 lr.Status == EntitiesStatus.Approved &&
                 lr.DeletedAt == null &&
-                start <= lr.EndDate &&
-                end >= lr.StartDate);
+                lr.StartDate <= end &&
+                lr.EndDate >= start);
         }
 
         /// <summary>

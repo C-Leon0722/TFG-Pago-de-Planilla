@@ -10,6 +10,7 @@ public class AttendanceDTO
     public decimal? HoursWorked { get; set; }
     public string? Status { get; set; }
     public TimeOnly? ExpectedStartTime { get; set; }
+    public TimeOnly? ExpectedEndTime { get; set; }
     public bool IsLate { get; set; }
     public int MinutesLate { get; set; }
 }

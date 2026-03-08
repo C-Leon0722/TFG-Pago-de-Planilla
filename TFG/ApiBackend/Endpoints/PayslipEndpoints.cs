@@ -153,7 +153,13 @@ namespace ApiBackend.Endpoints
 
                                 foreach (var deduction in detail.Deductions)
                                 {
-                                    table.Cell().BorderBottom(1).BorderColor(Colors.Grey.Lighten2).Padding(4).Text(deduction.TypeName);
+                                    var conceptText = deduction.TypeName;
+                                    if (deduction.PercentageRate.HasValue)
+                                    {
+                                        conceptText = $"{deduction.TypeName} ({deduction.PercentageRate:0.##}%)";
+                                    }
+                                    
+                                    table.Cell().BorderBottom(1).BorderColor(Colors.Grey.Lighten2).Padding(4).Text(conceptText);
                                     table.Cell().BorderBottom(1).BorderColor(Colors.Grey.Lighten2).Padding(4).AlignRight().Text(Money(deduction.Amount, culture));
                                 }
                             });
@@ -169,7 +175,7 @@ namespace ApiBackend.Endpoints
 
                         page.Footer().Row(row =>
                         {
-                            row.RelativeItem().Text("Documento generado automáticamente por FrontendTFG / ApiBackend").FontSize(8).FontColor(Colors.Grey.Darken1);
+                            row.RelativeItem().Text("Documento generado automáticamente por Kai Construcciones S.A").FontSize(8).FontColor(Colors.Grey.Darken1);
                             row.ConstantItem(80).AlignRight().Text(text =>
                             {
                                 text.Span("Página ").FontSize(8).FontColor(Colors.Grey.Darken1);
@@ -218,6 +224,20 @@ namespace ApiBackend.Endpoints
                 var result = await app.Download(uuid);
                 return result is not null ? Results.Ok(result) : Results.NotFound();
             });
+
+            group.MapGet("/admin/all", async (Guid? employeeUuidFilter, int? periodNoFilter, PayslipUseCase app) =>
+            {
+                var data = await app.GetAllForAdmin(employeeUuidFilter, periodNoFilter);
+                return Results.Ok(data);
+            })
+            .RequireAuthorization(policy => policy.RequireRole("RRHH", "Admin"));
+
+            group.MapGet("/admin/{uuid:guid}/detail", async (Guid uuid, PayslipUseCase app) =>
+            {
+                var detail = await app.GetDetailForAdmin(uuid);
+                return detail is null ? Results.NotFound() : Results.Ok(detail);
+            })
+            .RequireAuthorization(policy => policy.RequireRole("RRHH", "Admin"));
         }
 
         private static async Task<Guid?> ResolveEmployeeUuidAsync(ClaimsPrincipal principal, Infrastructura.Contexto.TFGContext db)

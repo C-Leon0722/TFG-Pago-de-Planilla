@@ -8,6 +8,7 @@ public class PayrollCROptions
     public WorktimeRulesOptions WorktimeRules { get; set; } = new();
     public HolidayRulesOptions HolidayRules { get; set; } = new();
     public CutoffOptions Cutoffs { get; set; } = new();
+    public IncomeTaxOptions IncomeTax { get; set; } = new();
 }
 
 public class RoundingOptions
@@ -91,4 +92,22 @@ public class CutoffOptions
     public int OvertimeApprovalHoursBeforePayDate { get; set; } = 24;
     public int LeaveRequestMinimumHoursInAdvance { get; set; } = 24;
     public int PayrollExecutionGraceHoursAfterPeriodEnd { get; set; } = 24;
+}
+
+public class IncomeTaxOptions
+{
+    public List<IncomeTaxBracketOptions> MonthlyBrackets { get; set; } =
+    [
+        new() { UpTo = 918000m, Rate = 0m },
+        new() { UpTo = 1347000m, Rate = 0.10m },
+        new() { UpTo = 2364000m, Rate = 0.15m },
+        new() { UpTo = 4727000m, Rate = 0.20m },
+        new() { UpTo = 0m, Rate = 0.25m }
+    ];
+}
+
+public class IncomeTaxBracketOptions
+{
+    public decimal UpTo { get; set; }
+    public decimal Rate { get; set; }
 }

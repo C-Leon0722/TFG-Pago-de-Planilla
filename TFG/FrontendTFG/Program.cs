@@ -1,4 +1,4 @@
-using Blazored.SessionStorage;
+using Blazored.LocalStorage;
 using FrontendTFG;
 using FrontendTFG.Providers;
 using FrontendTFG.Services;
@@ -14,9 +14,7 @@ builder.RootComponents.Add<HeadOutlet>("head::after");
 
 var connectionApi = builder.Configuration["ConnectionApi"] ?? "https://localhost:7000";
 
-builder.Services.AddBlazoredSessionStorage();
-
-
+builder.Services.AddBlazoredLocalStorage();
 
 builder.Services.AddAuthorizationCore(options =>
 {

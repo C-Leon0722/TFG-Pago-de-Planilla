@@ -6,6 +6,9 @@ using Infrastructura.Contexto;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 
 namespace Aplicacion.UseCases
 {
@@ -50,6 +53,8 @@ namespace Aplicacion.UseCases
 
             _db.PayrollRuns.Add(run);
 
+            await SaveRuntimeSettingsSnapshotAsync(run.Uuid, period.Uuid);
+
             var employees = await _db.Employees
                 .Where(e =>
                     e.Status == EntitiesStatus.Active &&
@@ -85,6 +90,7 @@ namespace Aplicacion.UseCases
             _db.Payslips.Add(payslip);
 
             var contract = await _db.EmploymentContracts
+                .Include(c => c.WorkScheduleUu)
                 .Where(c =>
                     c.EmployeeUuid == employee.Uuid &&
                     c.DeletedAt == null &&
@@ -93,9 +99,14 @@ namespace Aplicacion.UseCases
                 .OrderByDescending(c => c.StartDate)
                 .FirstOrDefaultAsync();
 
+            decimal hourlyRate = 0m;
+
             if (contract != null)
             {
+                hourlyRate = CalculateHourlyRate(contract.BaseSalary, contract.WorkScheduleUu);
+
                 var baseSalaryForPeriod = await CalculateBaseSalaryByAttendance(employee.Uuid, period, contract.BaseSalary, contract.WorkScheduleUu);
+                var totalHoursWorkedInPeriod = await GetTotalHoursWorkedInPeriod(employee.Uuid, period);
                 gross += baseSalaryForPeriod;
 
                 var incapacityAdjustment = await CalculateIncapacityAdjustment(employee.Uuid, period, baseSalaryForPeriod);
@@ -108,7 +119,7 @@ namespace Aplicacion.UseCases
                     Uuid = Guid.CreateVersion7(),
                     PayslipUuid = payslip.Uuid,
                     EarningTypeUuid = await GetBaseSalaryEarningType(),
-                    Units = 1,
+                    Units = totalHoursWorkedInPeriod,
                     Rate = baseSalaryForPeriod,
                     Amount = gross
                 });
@@ -142,9 +153,43 @@ namespace Aplicacion.UseCases
 
             if (contract is not null)
             {
+                var overtimeHoursByDate = overtimeEntries
+                    .GroupBy(o => o.WorkDate)
+                    .ToDictionary(g => g.Key, g => g.Sum(x => x.HoursApproved));
+
+                var holidayAttendances = await _db.Attendances
+                    .AsNoTracking()
+                    .Where(a => a.EmployeeUuid == employee.Uuid && a.DeletedAt == null)
+                    .Where(a => holidaySet.Contains(a.WorkDate) && a.HoursWorked.HasValue && a.HoursWorked.Value > 0)
+                    .ToListAsync();
+
+                var scheduleDailyHours = GetScheduleDailyHours(contract.WorkScheduleUu.DayStart, contract.WorkScheduleUu.DayEnd);
+
+                foreach (var attendance in holidayAttendances)
+                {
+                    var workedHoursOnHoliday = Math.Min(attendance.HoursWorked ?? 0m, scheduleDailyHours);
+                    overtimeHoursByDate.TryGetValue(attendance.WorkDate, out var overtimeHolidayHours);
+
+                    var holidayRegularHours = workedHoursOnHoliday - overtimeHolidayHours;
+                    if (holidayRegularHours <= 0)
+                        continue;
+
+                    var holidayAmount = holidayRegularHours * hourlyRate * _options.HolidayRules.MandatoryPaidHolidayWorked.BaseMultiplier;
+                    gross += holidayAmount;
+
+                    _db.PayslipEarnings.Add(new PayslipEarning
+                    {
+                        Uuid = Guid.CreateVersion7(),
+                        PayslipUuid = payslip.Uuid,
+                        EarningTypeUuid = await GetOrCreateHolidayEarningType(),
+                        Units = holidayRegularHours,
+                        Rate = hourlyRate * _options.HolidayRules.MandatoryPaidHolidayWorked.BaseMultiplier,
+                        Amount = holidayAmount
+                    });
+                }
+
                 foreach (var overtime in overtimeEntries)
                 {
-                    var hourlyRate = contract.BaseSalary / 240m;
                     var isMandatoryHoliday = holidaySet.Contains(overtime.WorkDate);
                     var multiplier = GetOvertimeMultiplier(overtime.RateType, isMandatoryHoliday);
                     var amount = overtime.HoursApproved * hourlyRate * multiplier;
@@ -163,9 +208,14 @@ namespace Aplicacion.UseCases
                 }
             }
 
+            var monthlySalaryBase = contract?.BaseSalary ?? gross;
+
             deductions += await ApplyStatutoryDeductions(
                 payslip.Uuid,
-                gross
+                employee.Uuid,
+                period,
+                gross,
+                monthlySalaryBase
             );
 
             deductions += await ApplyEmployeeDeductions(
@@ -193,14 +243,14 @@ namespace Aplicacion.UseCases
                 .AsNoTracking()
                 .Where(lr => lr.EmployeeUuid == employeeUuid && lr.LeaveTypeUuid == incapacityTypeUuid.Value)
                 .Where(lr => lr.Status == EntitiesStatus.Approved && lr.DeletedAt == null)
-                .Where(lr => lr.StartDate <= period.EndDate && lr.EndDate >= period.StartDate)
+                .Where(lr => DateOnly.FromDateTime(lr.StartDate) <= period.EndDate && DateOnly.FromDateTime(lr.EndDate) >= period.StartDate)
                 .ToListAsync();
 
             var incapacityDays = 0;
             foreach (var leave in incapacityRequests)
             {
-                var start = leave.StartDate < period.StartDate ? period.StartDate : leave.StartDate;
-                var end = leave.EndDate > period.EndDate ? period.EndDate : leave.EndDate;
+                var start = DateOnly.FromDateTime(leave.StartDate) < period.StartDate ? period.StartDate : DateOnly.FromDateTime(leave.StartDate);
+                var end = DateOnly.FromDateTime(leave.EndDate) > period.EndDate ? period.EndDate : DateOnly.FromDateTime(leave.EndDate);
                 if (end >= start)
                     incapacityDays += (end.DayNumber - start.DayNumber) + 1;
             }
@@ -218,8 +268,11 @@ namespace Aplicacion.UseCases
             return halfPayReduction + noPayReduction;
         }
 
-        private async Task<decimal> CalculateBaseSalaryByAttendance(Guid employeeUuid, PayrollPeriod period, decimal contractBaseSalary, WorkSchedule schedule)
+        private async Task<decimal> CalculateBaseSalaryByAttendance(Guid employeeUuid, PayrollPeriod period, decimal contractBaseSalary, WorkSchedule? schedule)
         {
+            if (schedule is null)
+                return 0m;
+                
             var attendanceRows = await _db.Attendances
                 .AsNoTracking()
                 .Where(a => a.EmployeeUuid == employeeUuid && a.DeletedAt == null)
@@ -227,11 +280,21 @@ namespace Aplicacion.UseCases
                 .ToListAsync();
 
             if (!attendanceRows.Any())
-                return contractBaseSalary;
+                return 0m;
 
             var actualHoursWorked = attendanceRows.Sum(a => a.HoursWorked ?? 0m);
 
             var scheduleDailyHours = GetScheduleDailyHours(schedule.DayStart, schedule.DayEnd);
+
+            var unpaidLeaveHours = await _db.LeaveRequests
+                .AsNoTracking()
+                .Include(lr => lr.LeaveTypeUu)
+                .Where(lr => lr.EmployeeUuid == employeeUuid)
+                .Where(lr => lr.Status == EntitiesStatus.Approved && lr.DeletedAt == null)
+                .Where(lr => DateOnly.FromDateTime(lr.StartDate) <= period.EndDate && DateOnly.FromDateTime(lr.EndDate) >= period.StartDate)
+                .Where(lr => lr.LeaveTypeUu.PaidPolicy == "UNPAID")
+                .SumAsync(lr => lr.TotalDays * scheduleDailyHours);
+
             var workDays = 0;
             for (var day = period.StartDate; day <= period.EndDate; day = day.AddDays(1))
             {
@@ -242,108 +305,177 @@ namespace Aplicacion.UseCases
             }
 
             var expectedHours = scheduleDailyHours * workDays;
-            if (expectedHours <= 0)
-                return contractBaseSalary;
+            if (expectedHours <= 0 || scheduleDailyHours <= 0)
+                return 0m;
 
-            var ratio = actualHoursWorked / expectedHours;
-            if (ratio < 0m)
-                ratio = 0m;
-            if (ratio > 1m)
-                ratio = 1m;
+            var ordinaryHoursWorked = Math.Min(actualHoursWorked, expectedHours);
+            var paidOrdinaryHours = ordinaryHoursWorked - unpaidLeaveHours;
 
-            return contractBaseSalary * ratio;
+            if (paidOrdinaryHours < 0m)
+                paidOrdinaryHours = 0m;
+
+            var hourlyRate = CalculateHourlyRate(contractBaseSalary, schedule);
+            var ordinaryPay = paidOrdinaryHours * hourlyRate;
+
+            var maxOrdinaryPayForPeriod = expectedHours * hourlyRate;
+            if (ordinaryPay > maxOrdinaryPayForPeriod)
+                ordinaryPay = maxOrdinaryPayForPeriod;
+
+            return RoundMoney(ordinaryPay);
         }
 
         private Dictionary<string, decimal> GetStatutoryRates()
         {
             return new Dictionary<string, decimal>
             {
-                { "CCSS_SEM", 0.0550m },
-                { "CCSS_IVM", 0.0433m },
-                { "BANCO_POPULAR_EMP", 0.0100m }
+                { "CCSS_SEM", _options.SocialSecurity.EmployeeDeductionsRates.CcssSem },
+                { "CCSS_IVM", _options.SocialSecurity.EmployeeDeductionsRates.CcssIvm },
+                { "BANCO_POPULAR_EMP", _options.SocialSecurity.EmployeeDeductionsRates.BancoPopularEmployee }
             };
         }
 
-        private async Task<decimal> ApplyStatutoryDeductions(Guid payslipUuid, decimal gross)
+        private async Task<decimal> ApplyStatutoryDeductions(Guid payslipUuid, Guid employeeUuid, PayrollPeriod period, decimal gross, decimal monthlySalaryBase)
         {
             decimal total = 0;
             var statutoryRates = GetStatutoryRates();
 
-            var deductionTypes = await _db.DeductionTypes
-                .Where(d =>
-                    d.Scope == "EMPLOYEE" &&
-                    d.DeletedAt == null)
-                .ToListAsync();
+            var semBaseMonthly = await GetContributoryBase("CCSS_SEM", monthlySalaryBase, employeeUuid, period);
+            var ivmBaseMonthly = await GetContributoryBase("CCSS_IVM", monthlySalaryBase, employeeUuid, period);
 
-            foreach (var type in deductionTypes)
+            var ccssBpopMonthlyTotal =
+                RoundMoney(semBaseMonthly * statutoryRates["CCSS_SEM"]) +
+                RoundMoney(ivmBaseMonthly * statutoryRates["CCSS_IVM"]) +
+                RoundMoney(monthlySalaryBase * statutoryRates["BANCO_POPULAR_EMP"]);
+
+            var ccssBpopAssignedForPeriod = await AssignMonthlyDeductionForPeriod(employeeUuid, period, "CCSS_BPOP_TOTAL", ccssBpopMonthlyTotal);
+
+            if (ccssBpopAssignedForPeriod > 0)
             {
-                if (!statutoryRates.TryGetValue(type.Code, out var rate))
-                    continue;
-
-                var contributoryBase = GetContributoryBase(type.Code, gross);
-                var amount = RoundMoney(contributoryBase * rate);
-                total += amount;
+                total += ccssBpopAssignedForPeriod;
 
                 _db.PayslipDeductions.Add(new PayslipDeduction
                 {
                     Uuid = Guid.CreateVersion7(),
                     PayslipUuid = payslipUuid,
-                    DeductionTypeUuid = type.Uuid,
-                    Amount = amount
+                    DeductionTypeUuid = await GetOrCreateDeductionType("CCSS_BPOP_TOTAL", "CCSS + Banco Popular (Trabajador)", "EMPLOYEE"),
+                    Amount = ccssBpopAssignedForPeriod
                 });
             }
 
-            var rentaType = deductionTypes.FirstOrDefault(d => d.Code == "RENTA");
-            if (rentaType is not null)
+            var rentaAmount = await CalculateAssignedIncomeTaxForPeriod(employeeUuid, period, gross);
+            if (rentaAmount > 0)
             {
-                var rentaAmount = RoundMoney(CalculateIncomeTax(gross));
-                if (rentaAmount > 0)
+                total += rentaAmount;
+
+                _db.PayslipDeductions.Add(new PayslipDeduction
                 {
-                    total += rentaAmount;
-                    _db.PayslipDeductions.Add(new PayslipDeduction
-                    {
-                        Uuid = Guid.CreateVersion7(),
-                        PayslipUuid = payslipUuid,
-                        DeductionTypeUuid = rentaType.Uuid,
-                        Amount = rentaAmount
-                    });
-                }
+                    Uuid = Guid.CreateVersion7(),
+                    PayslipUuid = payslipUuid,
+                    DeductionTypeUuid = await GetOrCreateDeductionType("RENTA", "Impuesto sobre la Renta", "EMPLOYEE"),
+                    Amount = rentaAmount
+                });
             }
 
             return total;
         }
 
-        private static decimal CalculateIncomeTax(decimal gross)
+        private async Task<decimal> CalculateAssignedIncomeTaxForPeriod(Guid employeeUuid, PayrollPeriod period, decimal currentGross)
         {
-            if (gross <= 922000m) return 0m;
+            var monthStart = new DateOnly(period.StartDate.Year, period.StartDate.Month, 1);
+            var monthEnd = monthStart.AddMonths(1).AddDays(-1);
 
-            var taxable = gross;
+            var monthPeriods = await _db.PayrollPeriods
+                .AsNoTracking()
+                .Where(p =>
+                    p.CalendarUuid == period.CalendarUuid &&
+                    p.DeletedAt == null &&
+                    p.StartDate <= monthEnd &&
+                    p.EndDate >= monthStart)
+                .OrderBy(p => p.StartDate)
+                .ToListAsync();
+
+            if (!monthPeriods.Any())
+                return 0m;
+
+            var currentIndex = monthPeriods.FindIndex(p => p.Uuid == period.Uuid);
+            if (currentIndex < 0)
+                currentIndex = 0;
+
+            var previousPeriodUuids = monthPeriods
+                .Take(currentIndex)
+                .Select(p => p.Uuid)
+                .ToList();
+
+            var previousGross = previousPeriodUuids.Count == 0
+                ? 0m
+                : await _db.Payslips
+                    .AsNoTracking()
+                    .Where(ps => ps.EmployeeUuid == employeeUuid && previousPeriodUuids.Contains(ps.PayrollRunUu.PeriodUuid))
+                    .SumAsync(ps => ps.GrossEarnings);
+
+            var remainingPeriodsCount = monthPeriods.Count - currentIndex;
+            if (remainingPeriodsCount <= 0)
+                remainingPeriodsCount = 1;
+
+            var estimatedMonthlyGross = previousGross + (currentGross * remainingPeriodsCount);
+            var monthlyTax = CalculateMonthlyIncomeTax(estimatedMonthlyGross);
+
+            var rentaTypeUuid = await _db.DeductionTypes
+                .AsNoTracking()
+                .Where(d => d.Code == "RENTA" && d.Scope == "EMPLOYEE" && d.DeletedAt == null)
+                .Select(d => (Guid?)d.Uuid)
+                .FirstOrDefaultAsync();
+
+            var assignedTaxBeforeCurrent = 0m;
+
+            if (rentaTypeUuid.HasValue && previousPeriodUuids.Count > 0)
+            {
+                assignedTaxBeforeCurrent = await _db.PayslipDeductions
+                    .AsNoTracking()
+                    .Where(pd => pd.DeductionTypeUuid == rentaTypeUuid.Value)
+                    .Where(pd => pd.PayslipUu.EmployeeUuid == employeeUuid)
+                    .Where(pd => previousPeriodUuids.Contains(pd.PayslipUu.PayrollRunUu.PeriodUuid))
+                    .SumAsync(pd => pd.Amount);
+            }
+
+            var pendingTax = monthlyTax - assignedTaxBeforeCurrent;
+            if (pendingTax < 0)
+                pendingTax = 0m;
+
+            var assignedNow = RoundMoney(pendingTax / remainingPeriodsCount);
+            if (assignedNow < 0)
+                assignedNow = 0m;
+
+            return assignedNow;
+        }
+
+        private decimal CalculateMonthlyIncomeTax(decimal monthlyGross)
+        {
+            if (monthlyGross <= 0)
+                return 0m;
+
+            var orderedBrackets = _options.IncomeTax.MonthlyBrackets
+                .OrderBy(b => b.UpTo == 0m ? decimal.MaxValue : b.UpTo)
+                .ToList();
+
             decimal tax = 0m;
+            decimal lowerLimit = 0m;
 
-            if (taxable > 4745000m)
+            foreach (var bracket in orderedBrackets)
             {
-                tax += (taxable - 4745000m) * 0.25m;
-                taxable = 4745000m;
+                var upperLimit = bracket.UpTo == 0m ? decimal.MaxValue : bracket.UpTo;
+
+                if (monthlyGross <= lowerLimit)
+                    break;
+
+                var taxableInBracket = Math.Min(monthlyGross, upperLimit) - lowerLimit;
+                if (taxableInBracket > 0)
+                    tax += taxableInBracket * bracket.Rate;
+
+                lowerLimit = upperLimit;
             }
 
-            if (taxable > 2373000m)
-            {
-                tax += (taxable - 2373000m) * 0.20m;
-                taxable = 2373000m;
-            }
-
-            if (taxable > 1352000m)
-            {
-                tax += (taxable - 1352000m) * 0.15m;
-                taxable = 1352000m;
-            }
-
-            if (taxable > 922000m)
-            {
-                tax += (taxable - 922000m) * 0.10m;
-            }
-
-            return tax;
+            return RoundMoney(Math.Max(tax, 0m));
         }
 
         private async Task<decimal> ApplyEmployeeDeductions(Guid payslipUuid, Guid employeeUuid, PayrollPeriod period, decimal gross)
@@ -404,12 +536,13 @@ namespace Aplicacion.UseCases
             return (decimal)duration.TotalHours;
         }
 
-        private decimal GetContributoryBase(string deductionCode, decimal gross)
+        private async Task<decimal> GetContributoryBase(string deductionCode, decimal gross, Guid employeeUuid, PayrollPeriod period)
         {
             if (!_options.SocialSecurity.ApplyMinimumContributoryBase)
                 return gross;
 
-            if (_options.SocialSecurity.ActiveMinimumContributoryBaseExceptions.Any())
+            var hasException = await HasMinimumContributoryBaseException(employeeUuid, period);
+            if (hasException)
                 return gross;
 
             return deductionCode switch
@@ -418,6 +551,53 @@ namespace Aplicacion.UseCases
                 "CCSS_IVM" => Math.Max(gross, _options.SocialSecurity.MinimumContributoryBaseCrc.Ivm),
                 _ => gross
             };
+        }
+
+        private async Task<bool> HasMinimumContributoryBaseException(Guid employeeUuid, PayrollPeriod period)
+        {
+            var exceptionRules = _options.SocialSecurity.ActiveMinimumContributoryBaseExceptions;
+            if (exceptionRules is null || exceptionRules.Count == 0)
+                return false;
+
+            var normalized = exceptionRules
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Select(x => x.Trim().ToUpperInvariant())
+                .ToHashSet();
+
+            var monthStart = new DateOnly(period.StartDate.Year, period.StartDate.Month, 1);
+            var monthEnd = monthStart.AddMonths(1).AddDays(-1);
+
+            if (normalized.Contains("HIRED_OR_TERMINATED_WITHIN_MONTH") ||
+                normalized.Contains("PARTIAL_MONTH_ENTRY_EXIT"))
+            {
+                var hiredInMonth = await _db.Employees
+                    .AsNoTracking()
+                    .AnyAsync(e => e.Uuid == employeeUuid && e.HireDate >= monthStart && e.HireDate <= monthEnd);
+
+                var terminatedInMonth = await _db.Terminations
+                    .AsNoTracking()
+                    .AnyAsync(t => t.EmployeeUuid == employeeUuid && t.TerminationDate >= monthStart && t.TerminationDate <= monthEnd);
+
+                if (hiredInMonth || terminatedInMonth)
+                    return true;
+            }
+
+            if (normalized.Contains("MORE_THAN_15_DAYS_UNPAID_OR_INCAPACITY"))
+            {
+                var affectedLeaveDays = await _db.LeaveRequests
+                    .AsNoTracking()
+                    .Include(lr => lr.LeaveTypeUu)
+                    .Where(lr => lr.EmployeeUuid == employeeUuid)
+                    .Where(lr => lr.Status == EntitiesStatus.Approved && lr.DeletedAt == null)
+                    .Where(lr => DateOnly.FromDateTime(lr.StartDate) <= monthEnd && DateOnly.FromDateTime(lr.EndDate) >= monthStart)
+                    .Where(lr => lr.LeaveTypeUu.PaidPolicy == "UNPAID" || lr.LeaveTypeUu.Code == "INC")
+                    .SumAsync(lr => lr.TotalDays);
+
+                if (affectedLeaveDays > 15m)
+                    return true;
+            }
+
+            return false;
         }
 
         private decimal GetOvertimeMultiplier(string rateType, bool isMandatoryHoliday)
@@ -454,6 +634,66 @@ namespace Aplicacion.UseCases
                 .Where(e => e.Code == "OT")
                 .Select(e => e.Uuid)
                 .FirstAsync();
+
+        private async Task<Guid> GetOrCreateHolidayEarningType()
+        {
+            var existing = await _db.EarningTypes
+                .Where(e => e.Code == "HOLIDAY" && e.DeletedAt == null)
+                .Select(e => (Guid?)e.Uuid)
+                .FirstOrDefaultAsync();
+
+            if (existing.HasValue)
+                return existing.Value;
+
+            var type = new EarningType
+            {
+                Uuid = Guid.CreateVersion7(),
+                Code = "HOLIDAY",
+                Name = "Trabajo en feriado",
+                CreatedAt = DateTime.UtcNow
+            };
+
+            _db.EarningTypes.Add(type);
+            await _db.SaveChangesAsync();
+            return type.Uuid;
+        }
+
+        private decimal CalculateHourlyRate(decimal monthlySalary, WorkSchedule? schedule)
+        {
+            if (schedule is null)
+                return 0m;
+                
+            var dailyHours = GetScheduleDailyHours(schedule.DayStart, schedule.DayEnd);
+            if (dailyHours <= 0)
+                return 0m;
+
+            var dailySalary = monthlySalary / 30m;
+            return dailySalary / dailyHours;
+        }
+
+        private async Task<Guid> GetOrCreateDeductionType(string code, string name, string scope)
+        {
+            var existing = await _db.DeductionTypes
+                .Where(d => d.Code == code && d.Scope == scope && d.DeletedAt == null)
+                .Select(d => (Guid?)d.Uuid)
+                .FirstOrDefaultAsync();
+
+            if (existing.HasValue)
+                return existing.Value;
+
+            var type = new DeductionType
+            {
+                Uuid = Guid.CreateVersion7(),
+                Code = code,
+                Name = name,
+                Scope = scope,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            _db.DeductionTypes.Add(type);
+            await _db.SaveChangesAsync();
+            return type.Uuid;
+        }
 
         private static bool TryGetPercentageRateFromCode(string? deductionCode, out decimal percentage)
         {
@@ -517,6 +757,109 @@ namespace Aplicacion.UseCases
             return GetPeriodCutoff(previousPeriod);
         }
 
+        private async Task SaveRuntimeSettingsSnapshotAsync(Guid payrollRunUuid, Guid payrollPeriodUuid)
+        {
+            var snapshotsDirectory = Path.Combine(Directory.GetCurrentDirectory(), "Data", "payroll-runtime-snapshots");
+            if (!Directory.Exists(snapshotsDirectory))
+                Directory.CreateDirectory(snapshotsDirectory);
+
+            var settingsJson = JsonSerializer.Serialize(_options, new JsonSerializerOptions { WriteIndented = true });
+            var hash = ComputeSha256(settingsJson);
+
+            var payload = new
+            {
+                PayrollRunUuid = payrollRunUuid,
+                PayrollPeriodUuid = payrollPeriodUuid,
+                CapturedAtUtc = DateTime.UtcNow,
+                SettingsHash = hash,
+                Settings = _options
+            };
+
+            var filePath = Path.Combine(snapshotsDirectory, $"payroll-settings-{payrollRunUuid}.json");
+            var payloadJson = JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true });
+            await File.WriteAllTextAsync(filePath, payloadJson);
+        }
+
+        private static string ComputeSha256(string content)
+        {
+            var bytes = Encoding.UTF8.GetBytes(content);
+            var hash = SHA256.HashData(bytes);
+            return Convert.ToHexString(hash);
+        }
+
+        private async Task<decimal> AssignMonthlyDeductionForPeriod(Guid employeeUuid, PayrollPeriod period, string deductionCode, decimal monthlyAmount)
+        {
+            if (monthlyAmount <= 0)
+                return 0m;
+
+            var monthStart = new DateOnly(period.StartDate.Year, period.StartDate.Month, 1);
+            var monthEnd = monthStart.AddMonths(1).AddDays(-1);
+
+            var monthPeriods = await _db.PayrollPeriods
+                .AsNoTracking()
+                .Where(p =>
+                    p.CalendarUuid == period.CalendarUuid &&
+                    p.DeletedAt == null &&
+                    p.StartDate <= monthEnd &&
+                    p.EndDate >= monthStart)
+                .OrderBy(p => p.StartDate)
+                .ToListAsync();
+
+            if (!monthPeriods.Any())
+                return 0m;
+
+            var currentIndex = monthPeriods.FindIndex(p => p.Uuid == period.Uuid);
+            if (currentIndex < 0)
+                currentIndex = 0;
+
+            var previousPeriodUuids = monthPeriods
+                .Take(currentIndex)
+                .Select(p => p.Uuid)
+                .ToList();
+
+            var deductionTypeUuid = await _db.DeductionTypes
+                .AsNoTracking()
+                .Where(d => d.Code == deductionCode && d.Scope == "EMPLOYEE" && d.DeletedAt == null)
+                .Select(d => (Guid?)d.Uuid)
+                .FirstOrDefaultAsync();
+
+            var assignedBeforeCurrent = 0m;
+
+            if (deductionTypeUuid.HasValue && previousPeriodUuids.Count > 0)
+            {
+                assignedBeforeCurrent = await _db.PayslipDeductions
+                    .AsNoTracking()
+                    .Where(pd => pd.DeductionTypeUuid == deductionTypeUuid.Value)
+                    .Where(pd => pd.PayslipUu.EmployeeUuid == employeeUuid)
+                    .Where(pd => previousPeriodUuids.Contains(pd.PayslipUu.PayrollRunUu.PeriodUuid))
+                    .SumAsync(pd => pd.Amount);
+            }
+
+            var pendingAmount = monthlyAmount - assignedBeforeCurrent;
+            if (pendingAmount < 0)
+                pendingAmount = 0m;
+
+            var remainingPeriodsCount = monthPeriods.Count - currentIndex;
+            if (remainingPeriodsCount <= 0)
+                remainingPeriodsCount = 1;
+
+            var assignedNow = RoundMoney(pendingAmount / remainingPeriodsCount);
+            if (assignedNow < 0)
+                assignedNow = 0m;
+
+            return assignedNow;
+        }
         #endregion
+
+        private async Task<decimal> GetTotalHoursWorkedInPeriod(Guid employeeUuid, PayrollPeriod period)
+        {
+            var totalHours = await _db.Attendances
+                .AsNoTracking()
+                .Where(a => a.EmployeeUuid == employeeUuid && a.DeletedAt == null)
+                .Where(a => a.WorkDate >= period.StartDate && a.WorkDate <= period.EndDate)
+                .SumAsync(a => a.HoursWorked ?? 0m);
+
+            return Math.Max(totalHours, 0m);
+        }
     }
 }

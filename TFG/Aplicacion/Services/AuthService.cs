@@ -164,7 +164,8 @@ namespace Aplicacion.Services
                 return;
 
             token.RevokedAt = DateTime.UtcNow;
-            token.TokenVersion++;
+            // NO incrementar TokenVersion aquí - solo marcar como revocado
+            // token.TokenVersion++; // <-- ELIMINADO
 
             await _db.SaveChangesAsync();
         }
