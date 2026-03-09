@@ -25,14 +25,15 @@ public sealed class BonusUseCase
 
         var employeesQuery = _db.Employees
             .AsNoTracking()
-            .Where(e => e.CompanyUuid == req.CompanyUuid && e.DeletedAt == null);
+            .Include(e => e.PersonUu)
+            .Where(e => e.CompanyUuid == req.CompanyUuid && 
+                       e.DeletedAt == null &&
+                       e.PersonUu.Email != "admin@kaiconstrucciones.cr");
 
         if (req.OnlyActiveEmployees)
             employeesQuery = employeesQuery.Where(e => e.Status == "ACTIVE");
 
         var employees = await employeesQuery
-            .AsNoTracking()
-            .Include(e => e.PersonUu)
             .Select(e => new
             {
                 e.Uuid,

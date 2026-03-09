@@ -78,13 +78,13 @@ namespace Aplicacion.Pruebas
         {
             await _systemSeed.SeedAll();
 
-            // Usar la empresa existente "Kai Construcciones S.A"
-            var companyUuid = Guid.Parse("019cc6fc-ad07-7747-9787-e5fe172388b3");
-            var company = await _db.Companies.FirstOrDefaultAsync(c => c.Uuid == companyUuid && c.DeletedAt == null);
+            // Usar la empresa creada por SystemSeed ("KAI Construcciones")
+            var company = await _db.Companies
+                .FirstOrDefaultAsync(c => c.LegalId == "KAI-LEGAL-001" && c.DeletedAt == null);
 
             if (company == null)
             {
-                throw new Exception($"La empresa 'Kai Construcciones S.A' con UUID {companyUuid} no existe en la base de datos.");
+                throw new Exception("La empresa 'KAI Construcciones' no existe. Ejecuta SystemSeed primero.");
             }
 
             // Departamentos
@@ -140,19 +140,19 @@ namespace Aplicacion.Pruebas
 
             // Horarios
             var diurna = await _workSchedule.CreateIfNotExists(
-                "Jornada Diurna",
+                "Jornada Diurna (48h)",
                 48,
                 new TimeOnly(8, 0),
                 new TimeOnly(17, 0),
-                "Horario diurno estándar según Código de Trabajo CR",
-                "L,Ma,Mi,J,V");
+                "Horario diurno estándar 48h semanales - lunes a sábado",
+                "L,Ma,Mi,J,V,S");
 
             var mixta = await _workSchedule.CreateIfNotExists(
-                "Jornada Mixta",
+                "Jornada Mixta (42h)",
                 42,
                 new TimeOnly(13, 0),
-                new TimeOnly(21, 0),
-                "Horario mixto según Código de Trabajo CR",
+                new TimeOnly(20, 0),
+                "Horario mixto 42h semanales según Código de Trabajo CR",
                 "L,Ma,Mi,J,V,S");
 
             var roleDirector = await _db.Roles.AsNoTracking().FirstAsync(r => r.Name == "Director de Departamento" && r.DeletedAt == null);
@@ -161,81 +161,86 @@ namespace Aplicacion.Pruebas
 
             var demoUsers = new List<DemoSeedUserAccessDTO>();
 
-            // Empleado 1: Director con 3 años de antigüedad
+            // Empleado 1: Director - TRAMO 3 (₡2.500.000 > ₡2.364.000)
+            // Caerá en tramo del 20% - RENTA alta
             var emp1 = await CreateEmployeeWithContract(
                 company.Uuid,
                 operationsDepartment.Uuid,
                 supervisorPosition.Uuid,
-                "Juan",
-                "Pérez",
-                $"juan.director@kai.cr",
+                "Andres",
+                "Segura",
+                $"andres.segura@kai.cr",
                 "101230456",
                 36,
-                2500000m,
+                2500000m,  // TRAMO 3: Pagará 15% sobre ₡1.017.000 + 20% sobre ₡136.000
                 diurna.Uuid,
                 roleDirector.Uuid,
                 "Demo123!");
             demoUsers.Add(emp1.Access);
 
-            // Empleado 2: RRHH con 2.5 años de antigüedad
+            // Empleado 2: RRHH - TRAMO 2 (₡1.750.000 entre ₡1.347.000 y ₡2.364.000)
+            // Caerá en tramo del 15% - RENTA media-alta
             var emp2 = await CreateEmployeeWithContract(
                 company.Uuid,
                 hrDepartment.Uuid,
                 coordinatorPosition.Uuid,
-                "María",
-                "González",
-                $"maria.rrhh@kai.cr",
+                "Carlos",
+                "Fonseca",
+                $"carlos.rrhh@kai.cr",
                 "202340567",
                 30,
-                1750000m,
+                1750000m,  // TRAMO 2: Pagará 10% sobre ₡429.000 + 15% sobre ₡403.000
                 diurna.Uuid,
                 roleRRHH.Uuid,
                 "Demo123!");
             demoUsers.Add(emp2.Access);
 
-            // Empleado 3: Colaborador con 2 años de antigüedad
+            // Empleado 3: Colaborador - TRAMO 2 (₡980.000 entre ₡918.000 y ₡1.347.000)
+            // Caerá en tramo del 10% - RENTA baja
             var emp3 = await CreateEmployeeWithContract(
                 company.Uuid,
                 operationsDepartment.Uuid,
                 analystPosition.Uuid,
-                "Carlos",
-                "Rojas",
-                $"carlos.colab@kai.cr",
+                "Mario",
+                "Fanseca",
+                $"mario.colab@kai.cr",
                 "303450678",
                 24,
-                980000m,
+                980000m,  // TRAMO 1: Pagará 10% sobre ₡62.000 = ₡6.200
                 mixta.Uuid,
                 roleColaborador.Uuid,
                 "Demo123!");
             demoUsers.Add(emp3.Access);
 
-            // Empleado 4: Colaborador reciente (6 meses)
+            // Empleado 4: Colaborador reciente - TRAMO 0 (₡380.000 < ₡918.000)
+            // NO paga RENTA - salario bajo
             var emp4 = await CreateEmployeeWithContract(
                 company.Uuid,
                 financeDepartment.Uuid,
                 assistantPosition.Uuid,
-                "Ana",
-                "Martínez",
-                $"ana.nueva@kai.cr",
+                "Wilberth",
+                "Segura",
+                $"will.nuevo@kai.cr",
                 "404560789",
                 6,
-                380000m,
+                650000m,  // TRAMO 0: Exento de RENTA (antes 380000)
                 diurna.Uuid,
                 roleColaborador.Uuid,
                 "Demo123!");
             demoUsers.Add(emp4.Access);
 
-            // Empleado 5: Colaborador antiguo (3 años)
+            // Empleado 5: Colaborador con horas extra frecuentes - TRAMO 2 
+            // Con horas extra entrará al siguiente tramo
             var emp5 = await CreateEmployeeWithContract(
                 company.Uuid,
                 financeDepartment.Uuid,
                 analystPosition.Uuid,
                 "Luis",
-                "Hernández",
+                "Sanchez",
                 $"luis.senior@kai.cr",
                 "505670890",
                 36,
-                1200000m,
+                1250000m,  // TRAMO 1 base, pero con horas extra puede pasar a TRAMO 2
                 diurna.Uuid,
                 roleColaborador.Uuid,
                 "Demo123!");
@@ -246,19 +251,31 @@ namespace Aplicacion.Pruebas
             await SeedAttendance(emp2.Employee.Uuid, diurna.DayStart, missingEvery: 40, incompleteEvery: 25, lateEvery: 20, daysBack: 900); // pocos retrasos
             await SeedAttendance(emp3.Employee.Uuid, mixta.DayStart, missingEvery: 18, incompleteEvery: 15, lateEvery: 10, daysBack: 730); // variable
             await SeedAttendance(emp4.Employee.Uuid, diurna.DayStart, missingEvery: 9999, incompleteEvery: 9999, lateEvery: 9999, daysBack: 180); // al pie de la letra
-            await SeedAttendance(emp5.Employee.Uuid, diurna.DayStart, missingEvery: 25, incompleteEvery: 18, lateEvery: 12, daysBack: 1095); // algunos retrasos
+            await SeedAttendance(emp5.Employee.Uuid, diurna.DayStart, missingEvery: 9999, incompleteEvery: 9999, lateEvery: 9999, daysBack: 1095); // puntual pero hace muchas horas extra
 
-            // Horas extra: solo algunos colaboradores
-            await SeedOvertime(emp2.Employee.Uuid);
-            await SeedOvertime(emp3.Employee.Uuid);
-            await SeedOvertime(emp5.Employee.Uuid);
+            // Asistencia PERFECTA para período actual (para todos los empleados)
+            await SeedPerfectAttendanceForCurrentPeriod(emp1.Employee.Uuid, diurna.DayStart);
+            await SeedPerfectAttendanceForCurrentPeriod(emp2.Employee.Uuid, diurna.DayStart);
+            await SeedPerfectAttendanceForCurrentPeriod(emp3.Employee.Uuid, mixta.DayStart);
+            await SeedPerfectAttendanceForCurrentPeriod(emp4.Employee.Uuid, diurna.DayStart);
+            await SeedPerfectAttendanceForCurrentPeriod(emp5.Employee.Uuid, diurna.DayStart);
+
+            // Horas extra mejoradas: más datos en períodos históricos
+            await SeedOvertimeHistorical(emp2.Employee.Uuid, periodCount: 10, avgHoursPerPeriod: 6); // RRHH hace horas extra ocasionales
+            await SeedOvertimeHistorical(emp3.Employee.Uuid, periodCount: 8, avgHoursPerPeriod: 4);  // Colaborador mixto hace algunas horas extra
+            await SeedOvertimeHistorical(emp5.Employee.Uuid, periodCount: 15, avgHoursPerPeriod: 10); // Luis hace MUCHAS horas extra (impacta RENTA)
+
+            // Horas extra PENDIENTES del período actual para simular aprobaciones
+            await SeedOvertimeCurrentPeriodPending(emp1.Employee.Uuid); // Andrea tiene 2 solicitudes pendientes
+            await SeedOvertimeCurrentPeriodPending(emp3.Employee.Uuid); // Maria tiene 3 solicitudes pendientes
+            await SeedOvertimeCurrentPeriodPending(emp5.Employee.Uuid); // Luis tiene 4 solicitudes pendientes (hace muchas)
 
             // Deducciones voluntarias con variabilidad
             await SeedEmployeeDeductions(emp1.Employee.Uuid, salaryReference: 2500000m, includeAsoc: true, includeAhorro: true, includeToolLoss: false);
             await SeedEmployeeDeductions(emp2.Employee.Uuid, salaryReference: 1750000m, includeAsoc: false, includeAhorro: true, includeToolLoss: true);
             await SeedEmployeeDeductions(emp3.Employee.Uuid, salaryReference: 980000m, includeAsoc: true, includeAhorro: false, includeToolLoss: true);
-            await SeedEmployeeDeductions(emp4.Employee.Uuid, salaryReference: 380000m, includeAsoc: false, includeAhorro: false, includeToolLoss: false);
-            await SeedEmployeeDeductions(emp5.Employee.Uuid, salaryReference: 1200000m, includeAsoc: true, includeAhorro: true, includeToolLoss: true);
+            await SeedEmployeeDeductions(emp4.Employee.Uuid, salaryReference: 650000m, includeAsoc: false, includeAhorro: false, includeToolLoss: false);
+            await SeedEmployeeDeductions(emp5.Employee.Uuid, salaryReference: 1250000m, includeAsoc: true, includeAhorro: true, includeToolLoss: true);
 
             // Solicitudes de permisos/vacaciones
             await SeedLeaveRequests(emp1.Employee.Uuid);
@@ -270,10 +287,10 @@ namespace Aplicacion.Pruebas
             // Feriados
             await SeedHolidays(company.Uuid);
 
-            // Calendario de nómina y períodos históricos (últimos 3 años)
+            // Calendario de nómina y períodos históricos (últimos 2 años)
             await SeedPayrollData(company.Uuid);
 
-            // Ejecutar planillas históricas (últimos 6 períodos)
+            // Ejecutar TODAS las planillas históricas para tener datos completos
             await ExecuteHistoricalPayrolls(company.Uuid);
 
             // Bonos por rendimiento y ajustes puntuales de deducción para datos demo completos
@@ -385,16 +402,20 @@ namespace Aplicacion.Pruebas
                 await _db.People.ExecuteDeleteAsync();
             }
 
-            // 8. Eliminar puestos y departamentos de Kai Construcciones (son demo)
-            var kaiCompanyUuid = Guid.Parse("019B68D3-D359-79F9-8B9B-78BF4685A07A");
+            // 8. Eliminar puestos y departamentos de la empresa demo
+            var company = await _db.Companies
+                .FirstOrDefaultAsync(c => c.LegalId == "KAI-LEGAL-001" && c.DeletedAt == null);
             
-            await _db.JobPositions
-                .Where(jp => jp.CompanyUuid == kaiCompanyUuid && jp.DeletedAt == null)
-                .ExecuteDeleteAsync();
-            
-            await _db.Departments
-                .Where(d => d.CompanyUuid == kaiCompanyUuid && d.DeletedAt == null)
-                .ExecuteDeleteAsync();
+            if (company != null)
+            {
+                await _db.JobPositions
+                    .Where(jp => jp.CompanyUuid == company.Uuid && jp.DeletedAt == null)
+                    .ExecuteDeleteAsync();
+                
+                await _db.Departments
+                    .Where(d => d.CompanyUuid == company.Uuid && d.DeletedAt == null)
+                    .ExecuteDeleteAsync();
+            }
 
             // 9. Eliminar tipos de deducciones DEMO (no estatutarias)
             // Las estatutarias del sistema tienen códigos específicos
@@ -553,12 +574,35 @@ namespace Aplicacion.Pruebas
         {
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
+            var employee = await _db.Employees
+                .AsNoTracking()
+                .FirstOrDefaultAsync(e => e.Uuid == employeeUuid);
+
+            if (employee == null)
+                return;
+
+            var contract = await _db.EmploymentContracts
+                .Include(c => c.WorkScheduleUu)
+                .Where(c => c.EmployeeUuid == employeeUuid && c.DeletedAt == null)
+                .OrderByDescending(c => c.StartDate)
+                .FirstOrDefaultAsync();
+
+            var workDays = new HashSet<DayOfWeek> { DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday };
+            
+            if (contract?.WorkScheduleUu != null && !string.IsNullOrWhiteSpace(contract.WorkScheduleUu.DaysOfWeek))
+            {
+                workDays = ParseWorkDays(contract.WorkScheduleUu.DaysOfWeek);
+            }
+
             for (var i = 1; i <= daysBack; i++)
             {
                 var date = today.AddDays(-i);
                 var dayOfWeek = date.DayOfWeek;
 
-                if (dayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+                if (date < employee.HireDate)
+                    break;
+
+                if (!workDays.Contains(dayOfWeek))
                     continue;
 
                 if (i % missingEvery == 0)
@@ -593,6 +637,105 @@ namespace Aplicacion.Pruebas
             await _db.SaveChangesAsync();
         }
 
+        private static HashSet<DayOfWeek> ParseWorkDays(string? daysOfWeek)
+        {
+            var result = new HashSet<DayOfWeek>();
+            
+            if (string.IsNullOrWhiteSpace(daysOfWeek))
+                return result;
+
+            var days = daysOfWeek.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            
+            foreach (var day in days)
+            {
+                var normalized = day.ToUpperInvariant();
+                var dayOfWeek = normalized switch
+                {
+                    "L" or "LU" or "LUN" or "LUNES" => DayOfWeek.Monday,
+                    "MA" or "MAR" or "MARTES" => DayOfWeek.Tuesday,
+                    "MI" or "MIE" or "MIÉRCOLES" or "MIERCOLES" => DayOfWeek.Wednesday,
+                    "J" or "JU" or "JUE" or "JUEVES" => DayOfWeek.Thursday,
+                    "V" or "VI" or "VIE" or "VIERNES" => DayOfWeek.Friday,
+                    "S" or "SA" or "SÁB" or "SAB" or "SÁBADO" or "SABADO" => DayOfWeek.Saturday,
+                    "D" or "DO" or "DOM" or "DOMINGO" => DayOfWeek.Sunday,
+                    _ => (DayOfWeek?)null
+                };
+
+                if (dayOfWeek.HasValue)
+                    result.Add(dayOfWeek.Value);
+            }
+
+            return result;
+        }
+
+        private async Task SeedPerfectAttendanceForCurrentPeriod(Guid employeeUuid, TimeOnly dayStart)
+        {
+            var currentPeriod = await _db.PayrollPeriods
+                .AsNoTracking()
+                .Where(p => p.DeletedAt == null)
+                .OrderByDescending(p => p.StartDate)
+                .FirstOrDefaultAsync();
+
+            if (currentPeriod == null)
+                return;
+
+            var contract = await _db.EmploymentContracts
+                .Include(c => c.WorkScheduleUu)
+                .Where(c => c.EmployeeUuid == employeeUuid && c.DeletedAt == null)
+                .OrderByDescending(c => c.StartDate)
+                .FirstOrDefaultAsync();
+
+            var workDays = new HashSet<DayOfWeek> { DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday };
+            
+            if (contract?.WorkScheduleUu != null && !string.IsNullOrWhiteSpace(contract.WorkScheduleUu.DaysOfWeek))
+            {
+                workDays = ParseWorkDays(contract.WorkScheduleUu.DaysOfWeek);
+            }
+
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var periodStart = currentPeriod.StartDate;
+            var periodEnd = currentPeriod.EndDate > today ? today : currentPeriod.EndDate;
+
+            for (var date = periodStart; date <= periodEnd; date = date.AddDays(1))
+            {
+                if (!workDays.Contains(date.DayOfWeek))
+                    continue;
+
+                var exists = await _db.Attendances.AnyAsync(a => a.EmployeeUuid == employeeUuid && a.WorkDate == date && a.DeletedAt == null);
+                if (exists)
+                {
+                    var existing = await _db.Attendances.FirstOrDefaultAsync(a => a.EmployeeUuid == employeeUuid && a.WorkDate == date && a.DeletedAt == null);
+                    if (existing != null)
+                    {
+                        var checkInLocal = date.ToDateTime(dayStart).AddMinutes(-5);
+                        var checkOutLocal = checkInLocal.AddHours(8);
+                        existing.CheckIn = DateTime.SpecifyKind(checkInLocal, DateTimeKind.Utc);
+                        existing.CheckOut = DateTime.SpecifyKind(checkOutLocal, DateTimeKind.Utc);
+                        existing.HoursWorked = 8.0m;
+                        existing.Status = "PERFECT";
+                    }
+                    continue;
+                }
+
+                var newCheckInLocal = date.ToDateTime(dayStart).AddMinutes(-5);
+                var newCheckOutLocal = newCheckInLocal.AddHours(8);
+
+                _db.Attendances.Add(new Attendance
+                {
+                    Uuid = Guid.CreateVersion7(),
+                    EmployeeUuid = employeeUuid,
+                    WorkDate = date,
+                    CheckIn = DateTime.SpecifyKind(newCheckInLocal, DateTimeKind.Utc),
+                    CheckOut = DateTime.SpecifyKind(newCheckOutLocal, DateTimeKind.Utc),
+                    HoursWorked = 8.0m,
+                    Status = "PERFECT",
+                    CreatedAt = DateTime.UtcNow
+                });
+            }
+
+            await _db.SaveChangesAsync();
+        }
+
         private async Task SeedOvertime(Guid employeeUuid)
         {
             var attendanceDates = await _db.Attendances
@@ -619,6 +762,138 @@ namespace Aplicacion.Pruebas
 
             if (pending.Count > 1)
                 await _overtime.Reject(pending[1].Uuid);
+        }
+
+        private async Task SeedOvertimeHistorical(Guid employeeUuid, int periodCount = 10, int avgHoursPerPeriod = 6)
+        {
+            var attendanceDates = await _db.Attendances
+                .AsNoTracking()
+                .Where(a => a.EmployeeUuid == employeeUuid && a.DeletedAt == null && a.CheckIn != null && a.CheckOut != null)
+                .OrderByDescending(a => a.WorkDate)
+                .Select(a => a.WorkDate)
+                .Take(periodCount * 3)
+                .ToListAsync();
+
+            if (!attendanceDates.Any())
+                return;
+
+            var random = new Random(employeeUuid.GetHashCode());
+            var createdCount = 0;
+            var approvedCount = 0;
+            var rejectedCount = 0;
+
+            for (int i = 0; i < Math.Min(periodCount, attendanceDates.Count); i++)
+            {
+                var date = attendanceDates[i];
+                
+                var hoursVariation = random.Next(-2, 3);
+                var hours = Math.Max(2, avgHoursPerPeriod + hoursVariation);
+                
+                var rateType = random.Next(100) < 70 ? OvertimeRateType.Extra15 : OvertimeRateType.Double;
+
+                try
+                {
+                    await _overtime.RequestOvertime(employeeUuid, date, hours, rateType);
+                    createdCount++;
+                }
+                catch
+                {
+                    continue;
+                }
+            }
+
+            var allPending = await _db.OvertimeRequests
+                .Where(o => o.EmployeeUuid == employeeUuid && o.Status == EntitiesStatus.Pending && o.DeletedAt == null)
+                .OrderByDescending(o => o.CreatedAt)
+                .ToListAsync();
+
+            // Aprobar 65%, rechazar 20%, dejar 15% pendientes
+            var toApprove = (int)(allPending.Count * 0.65);
+            var toReject = (int)(allPending.Count * 0.20);
+            var pendingCount = 0;
+            
+            for (int i = 0; i < allPending.Count; i++)
+            {
+                try
+                {
+                    if (i < toApprove)
+                    {
+                        var approveHours = Math.Max(2, allPending[i].HoursRequested - random.Next(0, 2));
+                        await _overtime.Approve(allPending[i].Uuid, approveHours);
+                        approvedCount++;
+                    }
+                    else if (i < toApprove + toReject)
+                    {
+                        await _overtime.Reject(allPending[i].Uuid);
+                        rejectedCount++;
+                    }
+                    else
+                    {
+                        // Dejar pendientes las restantes
+                        pendingCount++;
+                    }
+                }
+                catch
+                {
+                    continue;
+                }
+            }
+
+            Console.WriteLine($"Horas extra seed para empleado: {createdCount} creadas, {approvedCount} aprobadas, {rejectedCount} rechazadas, {pendingCount} pendientes");
+        }
+
+        private async Task SeedOvertimeCurrentPeriodPending(Guid employeeUuid)
+        {
+            // Obtener el período actual
+            var currentPeriod = await _db.PayrollPeriods
+                .AsNoTracking()
+                .Where(p => p.DeletedAt == null)
+                .OrderByDescending(p => p.StartDate)
+                .FirstOrDefaultAsync();
+
+            if (currentPeriod == null)
+                return;
+
+            // Obtener fechas de asistencia del período actual
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var endDate = currentPeriod.EndDate < today ? currentPeriod.EndDate : today;
+            
+            var attendanceDates = await _db.Attendances
+                .AsNoTracking()
+                .Where(a => a.EmployeeUuid == employeeUuid 
+                    && a.DeletedAt == null 
+                    && a.CheckIn != null 
+                    && a.CheckOut != null
+                    && a.WorkDate >= currentPeriod.StartDate 
+                    && a.WorkDate <= endDate)
+                .OrderByDescending(a => a.WorkDate)
+                .Select(a => a.WorkDate)
+                .Take(5)
+                .ToListAsync();
+
+            if (!attendanceDates.Any())
+                return;
+
+            var random = new Random(employeeUuid.GetHashCode());
+            var requestCount = Math.Min(random.Next(2, 5), attendanceDates.Count);
+
+            for (int i = 0; i < requestCount; i++)
+            {
+                var date = attendanceDates[i];
+                var hours = random.Next(2, 5); // Entre 2 y 4 horas
+                var rateType = random.Next(100) < 60 ? OvertimeRateType.Extra15 : OvertimeRateType.Double;
+
+                try
+                {
+                    await _overtime.RequestOvertime(employeeUuid, date, hours, rateType);
+                    Console.WriteLine($"Hora extra PENDIENTE creada para empleado: {date:dd/MM/yyyy}, {hours} hrs, {rateType}");
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Error creando hora extra pendiente: {ex.Message}");
+                    continue;
+                }
+            }
         }
 
         private async Task SeedEmployeeDeductions(Guid employeeUuid, decimal salaryReference, bool includeAsoc = true, bool includeAhorro = true, bool includeToolLoss = true)
@@ -840,27 +1115,52 @@ namespace Aplicacion.Pruebas
                 BonusEndDay = 30
             });
 
-            var start = DateOnly.FromDateTime(DateTime.UtcNow.AddYears(-3));
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
-            var futureEnd = today.AddMonths(2);
+            var startYear = today.Year - 2;
+            var endDate = today.AddMonths(2);
             var periodNo = 1;
 
-            var periodStart = start;
-            while (periodStart <= futureEnd)
+            var currentDate = new DateOnly(startYear, 1, 1);
+            
+            while (currentDate <= endDate)
             {
-                var periodEnd = periodStart.AddDays(14);
-                var payDate = periodEnd.AddDays(1);
+                var year = currentDate.Year;
+                var month = currentDate.Month;
+                
+                var period1Start = new DateOnly(year, month, 1);
+                var period1End = new DateOnly(year, month, 14);
+                var period1Pay = new DateOnly(year, month, 15);
 
-                await _payrollPeriod.Create(new CreatePayrollPeriodDTO
+                if (period1End <= endDate)
                 {
-                    CalendarUuid = calendar.Uuid,
-                    PeriodNo = periodNo++,
-                    StartDate = periodStart,
-                    EndDate = periodEnd,
-                    PayDate = payDate
-                });
+                    await _payrollPeriod.Create(new CreatePayrollPeriodDTO
+                    {
+                        CalendarUuid = calendar.Uuid,
+                        PeriodNo = periodNo++,
+                        StartDate = period1Start,
+                        EndDate = period1End,
+                        PayDate = period1Pay
+                    });
+                }
 
-                periodStart = periodStart.AddDays(15);
+                var daysInMonth = DateTime.DaysInMonth(year, month);
+                var period2Start = new DateOnly(year, month, 15);
+                var period2End = new DateOnly(year, month, Math.Min(28, daysInMonth));
+                var period2Pay = period2End.AddDays(1);
+
+                if (period2End <= endDate)
+                {
+                    await _payrollPeriod.Create(new CreatePayrollPeriodDTO
+                    {
+                        CalendarUuid = calendar.Uuid,
+                        PeriodNo = periodNo++,
+                        StartDate = period2Start,
+                        EndDate = period2End,
+                        PayDate = period2Pay
+                    });
+                }
+
+                currentDate = currentDate.AddMonths(1);
             }
         }
 
@@ -868,7 +1168,6 @@ namespace Aplicacion.Pruebas
         {
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
-            // Obtener períodos históricos (EndDate < hoy) que NO han sido ejecutados
             var historicalPeriods = await _db.PayrollPeriods
                 .Include(pp => pp.CalendarUu)
                 .Where(pp => pp.CalendarUu.CompanyUuid == companyUuid && 
@@ -877,12 +1176,11 @@ namespace Aplicacion.Pruebas
                 .OrderBy(pp => pp.StartDate)
                 .ToListAsync();
 
-            // Ejecutar los últimos 6 períodos históricos para tener planillas de muestra
-            var periodsToExecute = historicalPeriods.TakeLast(6).ToList();
+            var executedCount = 0;
+            var failedCount = 0;
 
-            foreach (var period in periodsToExecute)
+            foreach (var period in historicalPeriods)
             {
-                // Verificar si ya se ejecutó este período
                 var alreadyExecuted = await _db.PayrollRuns.AnyAsync(pr => 
                     pr.PeriodUuid == period.Uuid && 
                     pr.DeletedAt == null);
@@ -891,15 +1189,72 @@ namespace Aplicacion.Pruebas
                 {
                     try
                     {
-                        await _payroll.ExecutePayroll(period.Uuid);
+                        var success = await ExecuteHistoricalPayrollWithRealisticDate(period);
+                        if (success)
+                            executedCount++;
+                        else
+                            failedCount++;
                     }
-                    catch
+                    catch (Exception ex)
                     {
-                        // Si falla, continuar con el siguiente
+                        failedCount++;
+                        Console.WriteLine($"Error ejecutando período {period.PeriodNo} ({period.StartDate}-{period.EndDate}): {ex.Message}");
                         continue;
                     }
                 }
             }
+
+            Console.WriteLine($"Períodos históricos ejecutados: {executedCount}, Fallidos: {failedCount}, Total procesados: {historicalPeriods.Count}");
+        }
+
+        private async Task<bool> ExecuteHistoricalPayrollWithRealisticDate(PayrollPeriod period)
+        {
+            var employees = await _db.Employees
+                .Include(e => e.PersonUu)
+                .Where(e =>
+                    e.Status == EntitiesStatus.Active &&
+                    e.DeletedAt == null &&
+                    e.HireDate <= period.EndDate &&
+                    e.PersonUu.Email != "admin@kaiconstrucciones.cr")
+                .ToListAsync();
+
+            if (!employees.Any())
+                return false;
+
+            var success = await _payroll.ExecutePayroll(period.Uuid, enforceCurrentPeriodOnly: false);
+            
+            if (!success)
+                return false;
+
+            var executionDate = period.PayDate.ToDateTime(new TimeOnly(9, 0));
+
+            var run = await _db.PayrollRuns
+                .FirstOrDefaultAsync(r => r.PeriodUuid == period.Uuid && r.DeletedAt == null);
+
+            if (run != null)
+            {
+                run.ExecutedAt = executionDate;
+                run.CreatedAt = executionDate;
+                
+                var payslips = await _db.Payslips
+                    .Where(p => p.PayrollRunUuid == run.Uuid)
+                    .ToListAsync();
+
+                foreach (var payslip in payslips)
+                {
+                    payslip.CreatedAt = executionDate;
+                }
+
+                var period2 = await _db.PayrollPeriods.FindAsync(period.Uuid);
+                if (period2 != null)
+                {
+                    period2.UpdatedAt = executionDate;
+                }
+
+                await _db.SaveChangesAsync();
+            }
+
+            return true;
         }
 
         private async Task SeedCollaboratorBonuses(IEnumerable<Guid> employeeUuids)
@@ -916,10 +1271,8 @@ namespace Aplicacion.Pruebas
                 if (!recentPayslips.Any())
                     continue;
 
-                // Bono por rendimiento en el período más reciente
                 await _payslip.AddManualBonusAsync(recentPayslips[0].Uuid, 35000m, 1);
 
-                // Bono adicional en el período anterior para tener variación histórica
                 if (recentPayslips.Count > 1)
                     await _payslip.AddManualBonusAsync(recentPayslips[1].Uuid, 20000m, 1);
             }

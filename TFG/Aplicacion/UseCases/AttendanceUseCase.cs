@@ -355,7 +355,7 @@ namespace Aplicacion.UseCases
             var expectedDateTime = localCheckIn.Date + expectedStart.Value.ToTimeSpan();
             var delay = localCheckIn - expectedDateTime;
 
-            if (delay <= TimeSpan.Zero)
+            if (delay < TimeSpan.FromMinutes(5))
                 return (false, 0);
 
             return (true, (int)Math.Round(delay.TotalMinutes));

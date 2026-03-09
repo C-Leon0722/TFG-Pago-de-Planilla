@@ -96,7 +96,15 @@ namespace Aplicacion.UseCases
             };
 
             _db.LeaveTypes.Add(entity);
-            await _db.SaveChangesAsync();
+
+            try
+            {
+                await _db.SaveChangesAsync();
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is Microsoft.Data.SqlClient.SqlException sqlEx && sqlEx.Number == 2627)
+            {
+                _db.Entry(entity).State = EntityState.Detached;
+            }
         }
     }
 }

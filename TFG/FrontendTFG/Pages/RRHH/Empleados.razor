@@ -786,7 +786,23 @@ else
 
         _employeeDeductions.Clear();
         if (employeeDeductionsTask.Result.IsSuccess && employeeDeductionsTask.Result.Data is not null)
-            _employeeDeductions.AddRange(employeeDeductionsTask.Result.Data.OrderByDescending(x => x.StartDate));
+        {
+            var allDeductions = employeeDeductionsTask.Result.Data.OrderByDescending(x => x.StartDate).ToList();
+            
+            Console.WriteLine($"?? Total deducciones cargadas: {allDeductions.Count}");
+            foreach (var d in allDeductions)
+            {
+                var deductionType = _deductionTypesEmployee.FirstOrDefault(x => x.Uuid == d.DeductionTypeUuid);
+                var isProtected = IsProtectedDeductionType(d.DeductionTypeUuid);
+                var isPercentage = IsDeductionTypePercentage(d.DeductionTypeUuid);
+                Console.WriteLine($"  - {deductionType?.Name ?? "Unknown"} | Amount: {d.Amount} | Protected: {isProtected} | Percentage: {isPercentage} | Code: {deductionType?.Code}");
+            }
+            
+            _employeeDeductions.AddRange(allDeductions);
+            
+            var visibleDeductions = GetVisibleEmployeeDeductions().ToList();
+            Console.WriteLine($"? Deducciones visibles después del filtro: {visibleDeductions.Count}");
+        }
 
         _employeePayslips.Clear();
         if (payslipsTask.Result.IsSuccess && payslipsTask.Result.Data is not null)
@@ -1071,7 +1087,7 @@ else
 
     private IEnumerable<EmployeeDeductionItemDTO> GetVisibleEmployeeDeductions()
     {
-        return _employeeDeductions.Where(d => d.Amount != 1m);
+        return _employeeDeductions;
     }
 
     private sealed class BonusPeriodOption

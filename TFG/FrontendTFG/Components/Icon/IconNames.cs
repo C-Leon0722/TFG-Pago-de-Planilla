@@ -26,6 +26,7 @@
         public const string Checkbox = "checkbox";
         public const string RadioButton = "radio-button";
         public const string Download = "download";
+        public const string ArrowClockwise = "arrow-clockwise";
 
         // Validación / Estados UI
         public const string ExclamationCircle = "exclamation-circle";

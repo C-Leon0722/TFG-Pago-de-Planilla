@@ -2,6 +2,8 @@
 @attribute [Authorize(Roles = $"{RoleConstants.RRHH},{RoleConstants.Admin}")]
 @using FrontendTFG.Utils
 @using FrontendTFG.DTOs.Payslips
+@using FrontendTFG.DTOs.Payrolls
+@using FrontendTFG.Components.Icon
 @inject ApiService ApiService
 @inject IToastService ToastService
 
@@ -19,7 +21,7 @@
     <li class="nav-item" role="presentation">
         <button class="nav-link @(_activeTab == "colillas" ? "active" : "")" 
                 type="button" 
-                @onclick='() => _activeTab = "colillas"'>
+                @onclick="OnColillasTabClickedAsync">
             Colillas Generadas
         </button>
     </li>
@@ -50,6 +52,13 @@
                     </div>
                     <div class="col-md-5 d-flex gap-2 justify-content-md-end">
                         <button class="btn btn-outline-secondary" @onclick="RefreshAllAsync" disabled="@_isLoading">Refrescar</button>
+                        <button class="btn btn-outline-info" @onclick="PreviewPayrollAsync" disabled="@(!_canExecute || _isExecuting)">
+                            @if (_isExecuting)
+                            {
+                                <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                            }
+                            Vista Previa
+                        </button>
                         <button class="btn btn-primary" @onclick="ExecutePayrollAsync" disabled="@(!_canExecute || _isExecuting)">
                             @if (_isExecuting)
                             {
@@ -68,13 +77,46 @@
         }
         else
         {
-            @if (_selectedPeriod is not null)
+            @if (!_periods.Any())
             {
-                <div class="alert alert-light border">
+                <div class="alert alert-info border">
+                    <h5 class="alert-heading">
+                        <Icon Name="@IconNames.InfoCircle" /> No hay períodos de nómina
+                    </h5>
+                    <p class="mb-0">
+                        Aún no se han creado períodos de nómina para tu empresa. 
+                        Los períodos se crearán automáticamente cuando accedas por primera vez.
+                        Si acabas de regenerar datos demo, <strong>cierra sesión y vuelve a iniciar</strong> para refrescar tu sesión.
+                    </p>
+                    <button class="btn btn-primary mt-3" @onclick="RefreshAllAsync">
+                        <Icon Name="@IconNames.ArrowClockwise" /> Refrescar datos
+                    </button>
+                </div>
+            }
+            else if (_selectedPeriod is not null)
+            {
+                var today = DateOnly.FromDateTime(DateTime.Today);
+                var isCurrentPeriod = today >= _selectedPeriod.StartDate && today <= _selectedPeriod.EndDate;
+                var isFuturePeriod = today < _selectedPeriod.StartDate;
+
+                <div class="alert @(isCurrentPeriod ? "alert-light border" : isFuturePeriod ? "alert-warning" : "alert-secondary")">
                     <div><strong>Período:</strong> #@_selectedPeriod.PeriodNo</div>
                     <div><strong>Rango:</strong> @_selectedPeriod.StartDate.ToString("dd/MM/yyyy") - @_selectedPeriod.EndDate.ToString("dd/MM/yyyy")</div>
                     <div><strong>Pago:</strong> @_selectedPeriod.PayDate.ToString("dd/MM/yyyy")</div>
                     <div><strong>Estado:</strong> @_selectedPeriod.Status</div>
+                    @if (!isCurrentPeriod)
+                    {
+                        <div class="mt-2">
+                            @if (isFuturePeriod)
+                            {
+                                <text><Icon Name="@IconNames.ExclamationTriangle" /> <strong>Período futuro</strong> - No se puede calcular ni ejecutar.</text>
+                            }
+                            else
+                            {
+                                <text><Icon Name="@IconNames.InfoCircle" /> <strong>Período histórico</strong> - Ya finalizado.</text>
+                            }
+                        </div>
+                    }
                 </div>
             }
 
@@ -176,6 +218,7 @@
             <div class="card">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <span>Colillas Generadas (@_colillas.Count)</span>
+                    <small class="text-muted">Incluye todos los empleados (Admin KAI puede ver todos)</small>
                 </div>
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
@@ -329,7 +372,7 @@
                                             </tr>
                                         </thead>
                                         <tbody>
-                                            @foreach (var item in _selectedColillaDetail.Deductions)
+                                            @foreach (var item in _selectedColillaDetail.Deductions.Where(d => d.Amount > 1))
                                             {
                                                 <tr>
                                                     <td>
@@ -380,6 +423,232 @@
     </div>
 }
 
+@if (_showPreviewModal && _previewData is not null)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0, 0, 0, 0.5);">
+        <div class="modal-dialog modal-fullscreen modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header bg-info text-white">
+                    <h5 class="modal-title">Vista Previa Planilla - Período #@_previewData.PeriodNo (@_previewData.StartDate.ToString("dd/MM/yyyy") - @_previewData.EndDate.ToString("dd/MM/yyyy"))</h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="ClosePreviewModal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-info mb-3">
+                        <Icon Name="@IconNames.InfoCircle" /> <strong>Vista Previa</strong> - Este cálculo NO se guarda en la base de datos. Para confirmar la planilla, cierra esta ventana y presiona "Ejecutar planilla".
+                        @if (_previewData.Payslips.Any(p => p.EmployeeEmail == "admin@kaiconstrucciones.cr"))
+                        {
+                            <br/>
+                            <small class="text-muted">Nota: El usuario Admin KAI puede ver todos los datos pero no está incluido en los cálculos de planilla.</small>
+                        }
+                    </div>
+
+                    <!-- Resumen Ejecutivo Mejorado -->
+                    <div class="card mb-3 border-primary">
+                        <div class="card-header bg-primary text-white">
+                            <h6 class="mb-0"><Icon Name="@IconNames.InfoCircle" /> Resumen Ejecutivo de Nómina</h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="row g-3">
+                                <!-- Totales Generales -->
+                                <div class="col-md-12">
+                                    <h6 class="text-primary mb-3">Totales Generales</h6>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="card border-success">
+                                        <div class="card-body text-center">
+                                            <small class="text-muted d-block">Total Ingresos</small>
+                                            <h4 class="text-success mb-0">@CurrencyFormatter.Format(_previewData.TotalGrossEarnings)</h4>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="card border-danger">
+                                        <div class="card-body text-center">
+                                            <small class="text-muted d-block">Total Deducciones</small>
+                                            <h4 class="text-danger mb-0">@CurrencyFormatter.Format(_previewData.TotalDeductions)</h4>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="card border-primary">
+                                        <div class="card-body text-center">
+                                            <small class="text-muted d-block">Total Neto a Pagar</small>
+                                            <h4 class="text-primary fw-bold mb-0">@CurrencyFormatter.Format(_previewData.TotalNetPay)</h4>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="card border-info">
+                                        <div class="card-body text-center">
+                                            <small class="text-muted d-block">Empleados Calculados</small>
+                                            <h4 class="text-info mb-0">@_previewData.Payslips.Count</h4>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Desglose de Deducciones -->
+                                <div class="col-md-12 mt-4">
+                                    <h6 class="text-primary mb-3">Desglose de Deducciones Totales</h6>
+                                </div>
+                                @{
+                                    var deductionsSummary = _previewData.Payslips
+                                        .SelectMany(p => p.Deductions.Where(d => d.Amount > 1))
+                                        .GroupBy(d => d.TypeName)
+                                        .Select(g => new { 
+                                            TypeName = g.Key, 
+                                            Total = g.Sum(d => d.Amount),
+                                            Count = g.Count()
+                                        })
+                                        .OrderByDescending(x => x.Total)
+                                        .ToList();
+                                }
+                                @foreach (var dedSummary in deductionsSummary)
+                                {
+                                    <div class="col-md-4">
+                                        <div class="card">
+                                            <div class="card-body">
+                                                <div class="d-flex justify-content-between align-items-center">
+                                                    <div>
+                                                        <strong>@dedSummary.TypeName</strong>
+                                                        <br/>
+                                                        <small class="text-muted">@dedSummary.Count empleado(s)</small>
+                                                    </div>
+                                                    <div class="text-end">
+                                                        <h5 class="mb-0 text-danger">@CurrencyFormatter.Format(dedSummary.Total)</h5>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
+
+                                <!-- Desglose de Ingresos -->
+                                <div class="col-md-12 mt-4">
+                                    <h6 class="text-primary mb-3">Desglose de Ingresos Totales</h6>
+                                </div>
+                                @{
+                                    var earningsSummary = _previewData.Payslips
+                                        .SelectMany(p => p.Earnings)
+                                        .GroupBy(e => e.TypeName)
+                                        .Select(g => new { 
+                                            TypeName = g.Key, 
+                                            Total = g.Sum(e => e.Amount),
+                                            TotalUnits = g.Sum(e => e.Units),
+                                            Count = g.Count()
+                                        })
+                                        .OrderByDescending(x => x.Total)
+                                        .ToList();
+                                }
+                                @foreach (var earnSummary in earningsSummary)
+                                {
+                                    <div class="col-md-4">
+                                        <div class="card">
+                                            <div class="card-body">
+                                                <div class="d-flex justify-content-between align-items-center">
+                                                    <div>
+                                                        <strong>@earnSummary.TypeName</strong>
+                                                        <br/>
+                                                        @if (earnSummary.TypeName.Contains("Salario Base") || earnSummary.TypeName.Contains("BASE"))
+                                                        {
+                                                            <small class="text-muted">@earnSummary.TotalUnits.ToString("N2") hrs totales</small>
+                                                        }
+                                                        else if (earnSummary.TypeName.Contains("Horas Extra") || earnSummary.TypeName.Contains("Overtime"))
+                                                        {
+                                                            <small class="text-muted">@earnSummary.TotalUnits.ToString("N2") hrs extra</small>
+                                                        }
+                                                        else
+                                                        {
+                                                            <small class="text-muted">@earnSummary.Count empleado(s)</small>
+                                                        }
+                                                    </div>
+                                                    <div class="text-end">
+                                                        <h5 class="mb-0 text-success">@CurrencyFormatter.Format(earnSummary.Total)</h5>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <h6 class="mb-0">Detalle por Empleado (@_previewData.Payslips.Count colillas)</h6>
+                            <small class="text-muted">Click en "Detalle" para ver desglose completo</small>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Empleado</th>
+                                        <th>Departamento</th>
+                                        <th class="text-end">Ingresos</th>
+                                        <th class="text-end">Deducciones</th>
+                                        <th class="text-end">Neto</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var payslip in _previewData.Payslips)
+                                    {
+                                        <tr>
+                                            <td>@payslip.EmployeeName</td>
+                                            <td>@payslip.DepartmentName</td>
+                                            <td class="text-end">@CurrencyFormatter.Format(payslip.GrossEarnings)</td>
+                                            <td class="text-end">@CurrencyFormatter.Format(payslip.TotalDeductions)</td>
+                                            <td class="text-end fw-semibold">@CurrencyFormatter.Format(payslip.NetPay)</td>
+                                            <td><button class="btn btn-sm btn-outline-secondary" @onclick="() => ExpandPayslipPreview(payslip.EmployeeUuid)">Detalle</button></td>
+                                        </tr>
+                                        @if (_expandedPreviewEmployee == payslip.EmployeeUuid)
+                                        {
+                                            <tr class="bg-light">
+                                                <td colspan="6">
+                                                    <div class="row p-3">
+                                                        <div class="col-md-6">
+                                                            <strong>Ingresos</strong>
+                                                            <table class="table table-sm mt-2">
+                                                                <thead><tr><th>Concepto</th><th class="text-end">Unidades</th><th class="text-end">Tarifa</th><th class="text-end">Monto</th></tr></thead>
+                                                                <tbody>
+                                                                    @foreach (var earning in payslip.Earnings)
+                                                                    {
+                                                                        <tr><td>@earning.TypeName</td><td class="text-end">@earning.Units.ToString("N2")</td><td class="text-end">@CurrencyFormatter.Format(earning.Rate)</td><td class="text-end">@CurrencyFormatter.Format(earning.Amount)</td></tr>
+                                                                    }
+                                                                </tbody>
+                                                            </table>
+                                                        </div>
+                                                        <div class="col-md-6">
+                                                            <strong>Deducciones</strong>
+                                                            <table class="table table-sm mt-2">
+                                                                <thead><tr><th>Concepto</th><th class="text-end">Monto</th></tr></thead>
+                                                                <tbody>
+                                                                    @foreach (var deduction in payslip.Deductions.Where(d => d.Amount > 1))
+                                                                    {
+                                                                        <tr><td>@deduction.TypeName</td><td class="text-end">@CurrencyFormatter.Format(deduction.Amount)</td></tr>
+                                                                    }
+                                                                </tbody>
+                                                            </table>
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        }
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" @onclick="ClosePreviewModal">Cerrar</button>
+                    <button class="btn btn-primary" @onclick="ExecutePayrollFromPreview">Ejecutar Planilla</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
 @code {
     private bool _isLoading;
     private bool _isLoadingColillas;
@@ -394,7 +663,17 @@
     private readonly List<PayslipListItemDTO> _colillas = new();
 
     private PayrollPeriodDTO? _selectedPeriod;
-    private bool _canExecute => _selectedPeriod is not null;
+    private bool _canExecute
+    {
+        get
+        {
+            if (_selectedPeriod is null)
+                return false;
+
+            var today = DateOnly.FromDateTime(DateTime.Today);
+            return today >= _selectedPeriod.StartDate && today <= _selectedPeriod.EndDate;
+        }
+    }
 
     private string _colillasEmployeeFilter = "";
     private string _colillasPeriodFilter = "";
@@ -403,6 +682,10 @@
 
     private bool _showColillaDetailModal;
     private PayslipDetailDTO? _selectedColillaDetail;
+
+    private bool _showPreviewModal;
+    private PayrollPreviewDTO? _previewData;
+    private Guid? _expandedPreviewEmployee;
 
     protected override async Task OnInitializedAsync()
     {
@@ -419,19 +702,39 @@
             _periods.Clear();
             _allRuns.Clear();
 
-            var periods = await ApiService.GetApiDataAsync<List<PayrollPeriodDTO>>("api/payroll-periods/mine");
-            var calendars = await ApiService.GetApiDataAsync<List<PayrollCalendarDTO>>("api/payroll-calendars/");
-            var runs = await ApiService.GetApiDataAsync<List<PayrollRunDTO>>("api/payroll-runs/");
+            var periodsResult = await ApiService.GetApiDataAsync<List<PayrollPeriodDTO>>("api/payroll-periods/mine");
+            var calendarsResult = await ApiService.GetApiDataAsync<List<PayrollCalendarDTO>>("api/payroll-calendars/");
+            var runsResult = await ApiService.GetApiDataAsync<List<PayrollRunDTO>>("api/payroll-runs/");
 
-            if (calendars.IsSuccess && calendars.Data is not null) _calendars.AddRange(calendars.Data);
-            if (periods.IsSuccess && periods.Data is not null)
+            if (!calendarsResult.IsSuccess)
+            {
+                ToastService.Warning($"No se pudieron cargar calendarios: {calendarsResult.ErrorMessage ?? "Error desconocido"}");
+            }
+            else if (calendarsResult.Data is not null)
+            {
+                _calendars.AddRange(calendarsResult.Data);
+            }
+
+            if (!periodsResult.IsSuccess)
+            {
+                ToastService.Warning($"No se pudieron cargar períodos: {periodsResult.ErrorMessage ?? "Error desconocido"}");
+            }
+            else if (periodsResult.Data is not null)
             {
                 var today = DateOnly.FromDateTime(DateTime.Today);
-                _periods.AddRange(periods.Data
-                    .OrderBy(p => Math.Abs((p.StartDate.DayNumber - today.DayNumber)))
+                _periods.AddRange(periodsResult.Data
+                    .OrderByDescending(p => p.EndDate)
                     .ThenByDescending(p => p.StartDate));
             }
-            if (runs.IsSuccess && runs.Data is not null) _allRuns.AddRange(runs.Data.OrderByDescending(x => x.CreatedAt));
+
+            if (!runsResult.IsSuccess)
+            {
+                ToastService.Warning($"No se pudieron cargar ejecuciones: {runsResult.ErrorMessage ?? "Error desconocido"}");
+            }
+            else if (runsResult.Data is not null)
+            {
+                _allRuns.AddRange(runsResult.Data.OrderByDescending(x => x.CreatedAt));
+            }
 
             if (!_periods.Any() && _calendars.Any())
             {
@@ -447,7 +750,7 @@
                 var distinctPeriods = _periods
                     .GroupBy(x => x.Uuid)
                     .Select(g => g.First())
-                    .OrderBy(x => Math.Abs((x.StartDate.DayNumber - DateOnly.FromDateTime(DateTime.Today).DayNumber)))
+                    .OrderByDescending(x => x.EndDate)
                     .ThenByDescending(x => x.StartDate)
                     .ToList();
 
@@ -455,15 +758,42 @@
                 _periods.AddRange(distinctPeriods);
             }
 
-            if (Guid.TryParse(_selectedPeriodUuidString, out var selected) && _periods.Any(p => p.Uuid == selected))
+            if (_periods.Any())
             {
-                await LoadPeriodRunsAsync(selected);
+                _selectedPeriod = _periods.First();
+                _selectedPeriodUuidString = _selectedPeriod.Uuid.ToString();
+                await LoadPeriodRunsAsync(_selectedPeriod.Uuid.ToString());
             }
             else
             {
-                _selectedPeriod = null;
-                _periodRuns.Clear();
+                ToastService.Info("No hay períodos de nómina disponibles. Si acabas de regenerar datos, cierra sesión y vuelve a iniciar.");
             }
+        }
+        catch (Exception ex)
+        {
+            ToastService.Error($"Error al cargar datos: {ex.Message}");
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task LoadPeriodRunsAsync(string periodUuid)
+    {
+        _isLoading = true;
+        try
+        {
+            _periodRuns.Clear();
+            var runs = await ApiService.GetApiDataAsync<List<PayrollRunDTO>>($"api/payroll-runs/period/{periodUuid}");
+            if (runs.IsSuccess && runs.Data is not null)
+            {
+                _periodRuns.AddRange(runs.Data.OrderByDescending(x => x.CreatedAt));
+            }
+        }
+        catch (Exception ex)
+        {
+            ToastService.Error($"Error al cargar corridas del período: {ex.Message}");
         }
         finally
         {
@@ -473,42 +803,131 @@
 
     private async Task LoadEmployeesForFilterAsync()
     {
-        var employees = await ApiService.GetApiDataAsync<List<EmployeeSummaryDTO>>("api/employees/");
-        if (employees.IsSuccess && employees.Data is not null)
+        try
         {
-            _employeesForFilter.Clear();
-            _employeesForFilter.AddRange(employees.Data);
+            var employees = await ApiService.GetApiDataAsync<List<EmployeeSummaryDTO>>("api/employees/");
+            if (employees.IsSuccess && employees.Data is not null)
+            {
+                _employeesForFilter.AddRange(employees.Data.OrderBy(e => e.FullName));
+            }
+        }
+        catch (Exception ex)
+        {
+            ToastService.Error($"Error al cargar empleados: {ex.Message}");
         }
     }
 
     private async Task OnPeriodChanged(ChangeEventArgs e)
     {
-        _selectedPeriodUuidString = e.Value?.ToString() ?? string.Empty;
-
-        if (!Guid.TryParse(_selectedPeriodUuidString, out var periodUuid))
+        var selectedUuid = e.Value?.ToString();
+        _selectedPeriodUuidString = selectedUuid ?? string.Empty;
+        _selectedPeriod = _periods.FirstOrDefault(p => p.Uuid.ToString() == selectedUuid);
+        if (!string.IsNullOrEmpty(selectedUuid))
         {
-            _selectedPeriod = null;
-            _periodRuns.Clear();
-            return;
+            await LoadPeriodRunsAsync(selectedUuid);
         }
-
-        await LoadPeriodRunsAsync(periodUuid);
     }
 
-    private async Task LoadPeriodRunsAsync(Guid periodUuid)
+    private async Task RefreshColillasAsync()
     {
-        _selectedPeriod = _periods.FirstOrDefault(p => p.Uuid == periodUuid);
-
-        var runs = await ApiService.GetApiDataAsync<List<PayrollRunDTO>>($"api/payroll-runs/period/{periodUuid}");
-        _periodRuns.Clear();
-
-        if (!runs.IsSuccess || runs.Data is null)
+        _isLoadingColillas = true;
+        try
         {
-            ToastService.Error(runs.ErrorMessage ?? "No se pudieron cargar las corridas del período.");
+            _colillas.Clear();
+            var colillas = await ApiService.GetApiDataAsync<List<PayslipListItemDTO>>($"api/payslips/period/{_selectedPeriodUuidString}?employeeUuid={_colillasEmployeeFilter}");
+            if (colillas.IsSuccess && colillas.Data is not null)
+            {
+                _colillas.AddRange(colillas.Data);
+            }
+        }
+        catch (Exception ex)
+        {
+            ToastService.Error($"Error al cargar colillas: {ex.Message}");
+        }
+        finally
+        {
+            _isLoadingColillas = false;
+        }
+    }
+
+    private async Task LoadColillasAsync()
+    {
+        _isLoadingColillas = true;
+        try
+        {
+            _colillas.Clear();
+            
+            // Construir query con filtros opcionales
+            var queryParams = new List<string>();
+            
+            if (!string.IsNullOrEmpty(_colillasEmployeeFilter))
+            {
+                queryParams.Add($"employeeUuidFilter={_colillasEmployeeFilter}");
+            }
+            
+            if (!string.IsNullOrEmpty(_colillasPeriodFilter))
+            {
+                queryParams.Add($"periodNoFilter={_colillasPeriodFilter}");
+            }
+            
+            var queryString = queryParams.Any() ? "?" + string.Join("&", queryParams) : "";
+            
+            // Usar el endpoint correcto para Admin
+            var colillas = await ApiService.GetApiDataAsync<List<PayslipListItemDTO>>($"api/payslips/admin/all{queryString}");
+            
+            if (colillas.IsSuccess && colillas.Data is not null)
+            {
+                _colillas.AddRange(colillas.Data);
+                ToastService.Success($"{_colillas.Count} colilla(s) encontrada(s).");
+            }
+            else
+            {
+                ToastService.Warning("No se encontraron colillas con los filtros especificados.");
+            }
+        }
+        catch (Exception ex)
+        {
+            ToastService.Error($"Error al cargar colillas: {ex.Message}");
+        }
+        finally
+        {
+            _isLoadingColillas = false;
+        }
+    }
+
+    private async Task PreviewPayrollAsync()
+    {
+        if (_selectedPeriod is null)
+        {
+            ToastService.Warning("Selecciona un período antes de previsualizar.");
             return;
         }
 
-        _periodRuns.AddRange(runs.Data.OrderByDescending(x => x.RunNo));
+        _isLoading = true;
+        try
+        {
+            // Cambiar a GET con el endpoint correcto
+            var preview = await ApiService.GetApiDataAsync<PayrollPreviewDTO>($"api/payroll-runs/preview/{_selectedPeriod.Uuid}");
+            
+            if (preview.IsSuccess && preview.Data is not null)
+            {
+                _previewData = preview.Data;
+                _showPreviewModal = true;
+                ToastService.Success("Vista previa generada correctamente.");
+            }
+            else
+            {
+                ToastService.Error(preview.ErrorMessage ?? "No se pudo obtener la vista previa de la planilla.");
+            }
+        }
+        catch (Exception ex)
+        {
+            ToastService.Error($"Error al obtener la vista previa: {ex.Message}");
+        }
+        finally
+        {
+            _isLoading = false;
+        }
     }
 
     private async Task ExecutePayrollAsync()
@@ -538,66 +957,60 @@
         }
     }
 
-    private async Task LoadColillasAsync()
+    private async Task ExecutePayrollFromPreview()
     {
-        _isLoadingColillas = true;
-        try
-        {
-            Guid? employeeUuidFilter = null;
-            if (Guid.TryParse(_colillasEmployeeFilter, out var empUuid))
-            {
-                employeeUuidFilter = empUuid;
-            }
-
-            int? periodNoFilter = null;
-            if (int.TryParse(_colillasPeriodFilter, out var periodNo))
-            {
-                periodNoFilter = periodNo;
-            }
-
-            var queryParams = new List<string>();
-            if (employeeUuidFilter.HasValue)
-                queryParams.Add($"employeeUuidFilter={employeeUuidFilter.Value}");
-            if (periodNoFilter.HasValue)
-                queryParams.Add($"periodNoFilter={periodNoFilter.Value}");
-
-            var query = queryParams.Any() ? "?" + string.Join("&", queryParams) : "";
-            
-            var colillasResponse = await ApiService.GetApiDataAsync<List<PayslipListItemDTO>>($"api/payslips/admin/all{query}");
-            _colillas.Clear();
-
-            if (colillasResponse.IsSuccess && colillasResponse.Data is not null)
-            {
-                _colillas.AddRange(colillasResponse.Data);
-            }
-            else
-            {
-                ToastService.Error(colillasResponse.ErrorMessage ?? "Error al cargar colillas.");
-            }
-        }
-        finally
-        {
-            _isLoadingColillas = false;
-        }
-    }
-
-    private async Task OpenColillaDetailModalAsync(Guid colillaUuid)
-    {
-        var detail = await ApiService.GetApiDataAsync<PayslipDetailDTO>($"api/payslips/admin/{colillaUuid}/detail");
-        if (detail.IsSuccess && detail.Data is not null)
-        {
-            _selectedColillaDetail = detail.Data;
-            _showColillaDetailModal = true;
-        }
-        else
-        {
-            ToastService.Error(detail.ErrorMessage ?? "Error al cargar detalle.");
-        }
+        ClosePreviewModal();
+        await ExecutePayrollAsync();
     }
 
     private void CloseColillaDetailModal()
     {
         _showColillaDetailModal = false;
         _selectedColillaDetail = null;
+    }
+
+    private async Task OpenColillaDetailModalAsync(Guid colillaUuid)
+    {
+        try
+        {
+            // Usar el endpoint correcto para Admin
+            var colillaDetail = await ApiService.GetApiDataAsync<PayslipDetailDTO>($"api/payslips/admin/{colillaUuid}/detail");
+            if (colillaDetail.IsSuccess && colillaDetail.Data is not null)
+            {
+                _selectedColillaDetail = colillaDetail.Data;
+                _showColillaDetailModal = true;
+            }
+            else
+            {
+                ToastService.Error("No se pudo cargar el detalle de la colilla.");
+            }
+        }
+        catch (Exception ex)
+        {
+            ToastService.Error($"Error al cargar detalle de colilla: {ex.Message}");
+        }
+    }
+
+    private void ClosePreviewModal()
+    {
+        _showPreviewModal = false;
+        _previewData = null;
+        _expandedPreviewEmployee = null;
+    }
+
+    private void ExpandPayslipPreview(Guid employeeUuid)
+    {
+        _expandedPreviewEmployee = _expandedPreviewEmployee == employeeUuid ? null : employeeUuid;
+    }
+
+    private async Task OnColillasTabClickedAsync()
+    {
+        _activeTab = "colillas";
+        
+        // Si no se han cargado colillas aún, cargarlas automáticamente
+        if (!_colillas.Any())
+        {
+            await LoadColillasAsync();
+        }
     }
 }

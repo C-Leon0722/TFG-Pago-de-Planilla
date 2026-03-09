@@ -1,4 +1,5 @@
-﻿using Aplicacion.Options;
+﻿using Aplicacion.DTOs.Payrolls;
+using Aplicacion.Options;
 using Aplicacion.Services;
 using Dominio.Entidades;
 using Dominio.Enums;
@@ -27,6 +28,11 @@ namespace Aplicacion.UseCases
 
         public async Task<bool> ExecutePayroll(Guid payrollPeriodUuid)
         {
+            return await ExecutePayroll(payrollPeriodUuid, enforceCurrentPeriodOnly: true);
+        }
+
+        public async Task<bool> ExecutePayroll(Guid payrollPeriodUuid, bool enforceCurrentPeriodOnly)
+        {
             _options = await _runtimeSettingsService.GetAsync();
 
             var period = await _db.PayrollPeriods
@@ -36,6 +42,25 @@ namespace Aplicacion.UseCases
                     p.DeletedAt == null);
 
             if (period is null)
+                return false;
+
+            if (enforceCurrentPeriodOnly)
+            {
+                var today = DateOnly.FromDateTime(DateTime.UtcNow);
+                if (today < period.StartDate || today > period.EndDate)
+                    return false;
+            }
+
+            var employees = await _db.Employees
+                .Include(e => e.PersonUu)
+                .Where(e =>
+                    e.Status == EntitiesStatus.Active &&
+                    e.DeletedAt == null &&
+                    e.HireDate <= period.EndDate &&
+                    e.PersonUu.Email != "admin@kaiconstrucciones.cr")
+                .ToListAsync();
+
+            if (!employees.Any())
                 return false;
 
             var runNo = await _db.PayrollRuns
@@ -54,13 +79,6 @@ namespace Aplicacion.UseCases
             _db.PayrollRuns.Add(run);
 
             await SaveRuntimeSettingsSnapshotAsync(run.Uuid, period.Uuid);
-
-            var employees = await _db.Employees
-                .Where(e =>
-                    e.Status == EntitiesStatus.Active &&
-                    e.DeletedAt == null &&
-                    e.HireDate <= period.EndDate)
-                .ToListAsync();
 
             foreach (var employee in employees)
             {
@@ -188,22 +206,33 @@ namespace Aplicacion.UseCases
                     });
                 }
 
-                foreach (var overtime in overtimeEntries)
+                // Agrupar todas las horas extra en una sola línea
+                if (overtimeEntries.Any())
                 {
-                    var isMandatoryHoliday = holidaySet.Contains(overtime.WorkDate);
-                    var multiplier = GetOvertimeMultiplier(overtime.RateType, isMandatoryHoliday);
-                    var amount = overtime.HoursApproved * hourlyRate * multiplier;
+                    decimal totalOvertimeHours = 0m;
+                    decimal totalOvertimeAmount = 0m;
 
-                    gross += amount;
+                    foreach (var overtime in overtimeEntries)
+                    {
+                        var isMandatoryHoliday = holidaySet.Contains(overtime.WorkDate);
+                        var multiplier = GetOvertimeMultiplier(overtime.RateType, isMandatoryHoliday);
+                        var amount = overtime.HoursApproved * hourlyRate * multiplier;
 
+                        totalOvertimeHours += overtime.HoursApproved;
+                        totalOvertimeAmount += amount;
+                    }
+
+                    gross += totalOvertimeAmount;
+
+                    // Agregar una sola línea con todas las horas extra
                     _db.PayslipEarnings.Add(new PayslipEarning
                     {
                         Uuid = Guid.CreateVersion7(),
                         PayslipUuid = payslip.Uuid,
                         EarningTypeUuid = await GetOvertimeEarningType(),
-                        Units = overtime.HoursApproved,
-                        Rate = hourlyRate * multiplier,
-                        Amount = amount
+                        Units = totalOvertimeHours,
+                        Rate = totalOvertimeAmount / totalOvertimeHours, // Tarifa promedio ponderada
+                        Amount = totalOvertimeAmount
                     });
                 }
             }
@@ -295,13 +324,13 @@ namespace Aplicacion.UseCases
                 .Where(lr => lr.LeaveTypeUu.PaidPolicy == "UNPAID")
                 .SumAsync(lr => lr.TotalDays * scheduleDailyHours);
 
+            var workDaysOfWeek = ParseWorkDays(schedule.DaysOfWeek);
+            
             var workDays = 0;
             for (var day = period.StartDate; day <= period.EndDate; day = day.AddDays(1))
             {
-                if (day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
-                    continue;
-
-                workDays++;
+                if (workDaysOfWeek.Contains(day.DayOfWeek))
+                    workDays++;
             }
 
             var expectedHours = scheduleDailyHours * workDays;
@@ -860,6 +889,296 @@ namespace Aplicacion.UseCases
                 .SumAsync(a => a.HoursWorked ?? 0m);
 
             return Math.Max(totalHours, 0m);
+        }
+
+        private static HashSet<DayOfWeek> ParseWorkDays(string? daysOfWeek)
+        {
+            var result = new HashSet<DayOfWeek>();
+            
+            if (string.IsNullOrWhiteSpace(daysOfWeek))
+                return result;
+
+            var days = daysOfWeek.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            
+            foreach (var day in days)
+            {
+                var normalized = day.ToUpperInvariant();
+                var dayOfWeek = normalized switch
+                {
+                    "L" or "LU" or "LUN" or "LUNES" => DayOfWeek.Monday,
+                    "MA" or "MAR" or "MARTES" => DayOfWeek.Tuesday,
+                    "MI" or "MIE" or "MIÉRCOLES" or "MIERCOLES" => DayOfWeek.Wednesday,
+                    "J" or "JU" or "JUE" or "JUEVES" => DayOfWeek.Thursday,
+                    "V" or "VI" or "VIE" or "VIERNES" => DayOfWeek.Friday,
+                    "S" or "SA" or "SÁB" or "SAB" or "SÁBADO" or "SABADO" => DayOfWeek.Saturday,
+                    "D" or "DO" or "DOM" or "DOMINGO" => DayOfWeek.Sunday,
+                    _ => (DayOfWeek?)null
+                };
+
+                if (dayOfWeek.HasValue)
+                    result.Add(dayOfWeek.Value);
+            }
+
+            return result;
+        }
+
+        public async Task<PayrollPreviewDTO?> PreviewPayroll(Guid payrollPeriodUuid)
+        {
+            _options = await _runtimeSettingsService.GetAsync();
+
+            var period = await _db.PayrollPeriods
+                .FirstOrDefaultAsync(p =>
+                    p.Uuid == payrollPeriodUuid &&
+                    p.Status == EntitiesStatus.Pending &&
+                    p.DeletedAt == null);
+
+            if (period is null)
+                return null;
+
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            if (today < period.StartDate || today > period.EndDate)
+                return null;
+
+            var employees = await _db.Employees
+                .Include(e => e.PersonUu)
+                .Include(e => e.DepartmentUu)
+                .Where(e =>
+                    e.Status == EntitiesStatus.Active &&
+                    e.DeletedAt == null &&
+                    e.HireDate <= period.EndDate &&
+                    e.PersonUu.Email != "admin@kaiconstrucciones.cr")
+                .ToListAsync();
+
+            var preview = new PayrollPreviewDTO
+            {
+                PeriodUuid = period.Uuid,
+                PeriodNo = period.PeriodNo,
+                StartDate = period.StartDate,
+                EndDate = period.EndDate,
+                Payslips = new List<PayslipPreviewDTO>()
+            };
+
+            foreach (var employee in employees)
+            {
+                var payslipPreview = await CalculatePayslipPreview(period, employee);
+                preview.Payslips.Add(payslipPreview);
+            }
+
+            preview.TotalGrossEarnings = preview.Payslips.Sum(p => p.GrossEarnings);
+            preview.TotalDeductions = preview.Payslips.Sum(p => p.TotalDeductions);
+            preview.TotalNetPay = preview.Payslips.Sum(p => p.NetPay);
+
+            return preview;
+        }
+
+        private async Task<PayslipPreviewDTO> CalculatePayslipPreview(PayrollPeriod period, Employee employee)
+        {
+            decimal gross = 0;
+            decimal totalDeductions = 0;
+            var earnings = new List<EarningLineDTO>();
+            var deductions = new List<DeductionLineDTO>();
+
+            var contract = await _db.EmploymentContracts
+                .Include(c => c.WorkScheduleUu)
+                .Where(c =>
+                    c.EmployeeUuid == employee.Uuid &&
+                    c.DeletedAt == null &&
+                    c.StartDate <= period.EndDate &&
+                    (c.EndDate == null || c.EndDate >= period.StartDate))
+                .OrderByDescending(c => c.StartDate)
+                .FirstOrDefaultAsync();
+
+            decimal hourlyRate = 0m;
+
+            if (contract != null)
+            {
+                hourlyRate = CalculateHourlyRate(contract.BaseSalary, contract.WorkScheduleUu);
+                var baseSalaryForPeriod = await CalculateBaseSalaryByAttendance(employee.Uuid, period, contract.BaseSalary, contract.WorkScheduleUu);
+                var totalHoursWorkedInPeriod = await GetTotalHoursWorkedInPeriod(employee.Uuid, period);
+                gross += baseSalaryForPeriod;
+
+                var incapacityAdjustment = await CalculateIncapacityAdjustment(employee.Uuid, period, baseSalaryForPeriod);
+                gross -= incapacityAdjustment;
+                if (gross < 0)
+                    gross = 0;
+
+                var baseEarningType = await _db.EarningTypes.FirstOrDefaultAsync(et => et.Code == "BASE" && et.DeletedAt == null);
+                earnings.Add(new EarningLineDTO
+                {
+                    TypeName = baseEarningType?.Name ?? "Salario Base",
+                    Units = totalHoursWorkedInPeriod,
+                    Rate = baseSalaryForPeriod,
+                    Amount = gross
+                });
+            }
+
+            var currentCutoff = GetPeriodCutoff(period);
+            var previousCutoff = await GetPreviousPeriodCutoff(period);
+
+            var overtimeEntries = await _db.OvertimeEntries
+                .Where(o =>
+                    o.OvertimeRequestUu.EmployeeUuid == employee.Uuid &&
+                    o.OvertimeRequestUu.Status == EntitiesStatus.Approved &&
+                    o.OvertimeRequestUu.UpdatedAt.HasValue &&
+                    o.OvertimeRequestUu.UpdatedAt.Value > previousCutoff &&
+                    o.OvertimeRequestUu.UpdatedAt.Value <= currentCutoff &&
+                    o.WorkDate <= period.EndDate)
+                .ToListAsync();
+
+            var mandatoryHolidayDates = await _db.Holidays
+                .AsNoTracking()
+                .Where(h =>
+                    h.CompanyUuid == employee.CompanyUuid &&
+                    h.IsMandatory &&
+                    h.DeletedAt == null &&
+                    h.Date >= period.StartDate &&
+                    h.Date <= period.EndDate)
+                .Select(h => h.Date)
+                .ToListAsync();
+
+            var holidaySet = mandatoryHolidayDates.ToHashSet();
+
+            if (contract is not null)
+            {
+                var overtimeHoursByDate = overtimeEntries
+                    .GroupBy(o => o.WorkDate)
+                    .ToDictionary(g => g.Key, g => g.Sum(x => x.HoursApproved));
+
+                var holidayAttendances = await _db.Attendances
+                    .AsNoTracking()
+                    .Where(a => a.EmployeeUuid == employee.Uuid && a.DeletedAt == null)
+                    .Where(a => holidaySet.Contains(a.WorkDate) && a.HoursWorked.HasValue && a.HoursWorked.Value > 0)
+                    .ToListAsync();
+
+                var scheduleDailyHours = GetScheduleDailyHours(contract.WorkScheduleUu.DayStart, contract.WorkScheduleUu.DayEnd);
+
+                foreach (var attendance in holidayAttendances)
+                {
+                    var workedHoursOnHoliday = Math.Min(attendance.HoursWorked ?? 0m, scheduleDailyHours);
+                    overtimeHoursByDate.TryGetValue(attendance.WorkDate, out var overtimeHolidayHours);
+
+                    var holidayRegularHours = workedHoursOnHoliday - overtimeHolidayHours;
+                    if (holidayRegularHours <= 0)
+                        continue;
+
+                    var holidayAmount = holidayRegularHours * hourlyRate * _options.HolidayRules.MandatoryPaidHolidayWorked.BaseMultiplier;
+                    gross += holidayAmount;
+
+                    var holidayEarningType = await _db.EarningTypes.FirstOrDefaultAsync(et => et.Code == "HOLIDAY" && et.DeletedAt == null);
+                    earnings.Add(new EarningLineDTO
+                    {
+                        TypeName = holidayEarningType?.Name ?? "Feriado Trabajado",
+                        Units = holidayRegularHours,
+                        Rate = hourlyRate * _options.HolidayRules.MandatoryPaidHolidayWorked.BaseMultiplier,
+                        Amount = holidayAmount
+                    });
+                }
+
+                // Agrupar todas las horas extra en una sola línea
+                if (overtimeEntries.Any())
+                {
+                    decimal totalOvertimeHours = 0m;
+                    decimal totalOvertimeAmount = 0m;
+
+                    foreach (var overtime in overtimeEntries)
+                    {
+                        var isMandatoryHoliday = holidaySet.Contains(overtime.WorkDate);
+                        var multiplier = GetOvertimeMultiplier(overtime.RateType, isMandatoryHoliday);
+                        var amount = overtime.HoursApproved * hourlyRate * multiplier;
+
+                        totalOvertimeHours += overtime.HoursApproved;
+                        totalOvertimeAmount += amount;
+                    }
+
+                    gross += totalOvertimeAmount;
+
+                    // Agregar una sola línea con todas las horas extra
+                    earnings.Add(new EarningLineDTO
+                    {
+                        TypeName = "Horas Extra",
+                        Units = totalOvertimeHours,
+                        Rate = totalOvertimeAmount / totalOvertimeHours, // Tarifa promedio ponderada
+                        Amount = totalOvertimeAmount
+                    });
+                }
+            }
+
+            var monthlySalaryBase = contract?.BaseSalary ?? gross;
+            var statutoryRates = GetStatutoryRates();
+            var semBaseMonthly = await GetContributoryBase("CCSS_SEM", monthlySalaryBase, employee.Uuid, period);
+            var ivmBaseMonthly = await GetContributoryBase("CCSS_IVM", monthlySalaryBase, employee.Uuid, period);
+
+            var ccssBpopMonthlyTotal =
+                RoundMoney(semBaseMonthly * statutoryRates["CCSS_SEM"]) +
+                RoundMoney(ivmBaseMonthly * statutoryRates["CCSS_IVM"]) +
+                RoundMoney(monthlySalaryBase * statutoryRates["BANCO_POPULAR_EMP"]);
+
+            var ccssBpopAssignedForPeriod = await AssignMonthlyDeductionForPeriod(employee.Uuid, period, "CCSS_BPOP_TOTAL", ccssBpopMonthlyTotal);
+            totalDeductions += ccssBpopAssignedForPeriod;
+
+            var ccssType = await _db.DeductionTypes.FirstOrDefaultAsync(dt => dt.Code == "CCSS_BPOP_TOTAL" && dt.DeletedAt == null);
+            deductions.Add(new DeductionLineDTO
+            {
+                TypeName = ccssType?.Name ?? "CCSS + Banco Popular",
+                Amount = ccssBpopAssignedForPeriod
+            });
+
+            var rentaAmount = await CalculateAssignedIncomeTaxForPeriod(employee.Uuid, period, gross);
+            totalDeductions += rentaAmount;
+
+            var rentaType = await _db.DeductionTypes.FirstOrDefaultAsync(dt => dt.Code == "RENTA" && dt.DeletedAt == null);
+            deductions.Add(new DeductionLineDTO
+            {
+                TypeName = rentaType?.Name ?? "Impuesto sobre la Renta",
+                Amount = rentaAmount
+            });
+
+            var calendar = await _db.PayrollCalendars.FirstOrDefaultAsync(c => c.Uuid == period.CalendarUuid && c.DeletedAt == null);
+            var employeeDeductions = await _db.EmployeeDeductions
+                .Include(ed => ed.DeductionTypeUu)
+                .Where(ed =>
+                    ed.EmployeeUuid == employee.Uuid &&
+                    ed.Status == EntitiesStatus.Active &&
+                    ed.DeletedAt == null &&
+                    ed.StartDate <= period.EndDate &&
+                    (ed.EndDate == null || ed.EndDate >= period.StartDate))
+                .ToListAsync();
+
+            foreach (var empDed in employeeDeductions)
+            {
+                if (calendar != null && empDed.Frequency != calendar.Frequency)
+                    continue;
+
+                var deductionAmount = empDed.Amount;
+
+                if (TryGetPercentageRateFromCode(empDed.DeductionTypeUu?.Code, out var percentage))
+                {
+                    deductionAmount = RoundMoney(gross * (percentage / 100m));
+                }
+
+                totalDeductions += deductionAmount;
+
+                deductions.Add(new DeductionLineDTO
+                {
+                    TypeName = empDed.DeductionTypeUu.Name,
+                    Amount = deductionAmount
+                });
+            }
+
+            var netPay = gross - totalDeductions;
+
+            return new PayslipPreviewDTO
+            {
+                EmployeeUuid = employee.Uuid,
+                EmployeeName = $"{employee.PersonUu.FirstName} {employee.PersonUu.LastName}",
+                EmployeeEmail = employee.PersonUu.Email,
+                DepartmentName = employee.DepartmentUu?.Name ?? "Sin departamento",
+                GrossEarnings = gross,
+                TotalDeductions = totalDeductions,
+                NetPay = netPay,
+                Earnings = earnings,
+                Deductions = deductions
+            };
         }
     }
 }

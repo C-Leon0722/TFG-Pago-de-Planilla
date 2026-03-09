@@ -27,7 +27,9 @@ public class ReportUseCase
             .AsNoTracking()
             .Include(e => e.PersonUu)
             .Include(e => e.DepartmentUu)
-            .Where(e => e.CompanyUuid == companyUuid && e.DeletedAt == null);
+            .Where(e => e.CompanyUuid == companyUuid && 
+                       e.DeletedAt == null &&
+                       e.PersonUu.Email != "admin@kaiconstrucciones.cr");
 
         if (departmentUuid.HasValue && departmentUuid.Value != Guid.Empty)
             employeesQuery = employeesQuery.Where(e => e.DepartmentUuid == departmentUuid.Value);
@@ -318,7 +320,8 @@ public class ReportUseCase
             .AsNoTracking()
             .Include(p => p.EmployeeUu)
                 .ThenInclude(e => e.PersonUu)
-            .Where(p => p.EmployeeUu.CompanyUuid == companyUuid)
+            .Where(p => p.EmployeeUu.CompanyUuid == companyUuid &&
+                       p.EmployeeUu.PersonUu.Email != "admin@kaiconstrucciones.cr")
             .OrderByDescending(p => p.CreatedAt)
             .Select(p => new PayrollPayslipReportItemDTO
             {
