@@ -13,6 +13,7 @@ namespace Aplicacion.Pruebas
     public class DemoDataSeedUseCase
     {
         private readonly TFGContext _db;
+        private static readonly TimeZoneInfo BusinessTimeZone = ResolveBusinessTimeZone();
         private readonly SystemSeedUseCase _systemSeed;
         private readonly CompanyUseCase _company;
         private readonly PersonUseCase _person;
@@ -172,7 +173,8 @@ namespace Aplicacion.Pruebas
                 $"andres.segura@kai.cr",
                 "101230456",
                 36,
-                2500000m,  // TRAMO 3: Pagará 15% sobre ₡1.017.000 + 20% sobre ₡136.000
+                45,
+                2500000m,
                 diurna.Uuid,
                 roleDirector.Uuid,
                 "Demo123!");
@@ -189,7 +191,8 @@ namespace Aplicacion.Pruebas
                 $"carlos.rrhh@kai.cr",
                 "202340567",
                 30,
-                1750000m,  // TRAMO 2: Pagará 10% sobre ₡429.000 + 15% sobre ₡403.000
+                38,
+                1750000m,
                 diurna.Uuid,
                 roleRRHH.Uuid,
                 "Demo123!");
@@ -206,7 +209,8 @@ namespace Aplicacion.Pruebas
                 $"mario.colab@kai.cr",
                 "303450678",
                 24,
-                980000m,  // TRAMO 1: Pagará 10% sobre ₡62.000 = ₡6.200
+                29,
+                980000m,
                 mixta.Uuid,
                 roleColaborador.Uuid,
                 "Demo123!");
@@ -223,7 +227,8 @@ namespace Aplicacion.Pruebas
                 $"will.nuevo@kai.cr",
                 "404560789",
                 6,
-                650000m,  // TRAMO 0: Exento de RENTA (antes 380000)
+                24,
+                650000m,
                 diurna.Uuid,
                 roleColaborador.Uuid,
                 "Demo123!");
@@ -240,7 +245,8 @@ namespace Aplicacion.Pruebas
                 $"luis.senior@kai.cr",
                 "505670890",
                 36,
-                1250000m,  // TRAMO 1 base, pero con horas extra puede pasar a TRAMO 2
+                41,
+                1250000m,
                 diurna.Uuid,
                 roleColaborador.Uuid,
                 "Demo123!");
@@ -265,7 +271,7 @@ namespace Aplicacion.Pruebas
             await SeedOvertimeHistorical(emp3.Employee.Uuid, periodCount: 8, avgHoursPerPeriod: 4);  // Colaborador mixto hace algunas horas extra
             await SeedOvertimeHistorical(emp5.Employee.Uuid, periodCount: 15, avgHoursPerPeriod: 10); // Luis hace MUCHAS horas extra (impacta RENTA)
 
-            // Horas extra PENDIENTES del período actual para simular aprobaciones
+            // Horas extra PENDIENTES del período current para simular aprobaciones
             await SeedOvertimeCurrentPeriodPending(emp1.Employee.Uuid); // Andrea tiene 2 solicitudes pendientes
             await SeedOvertimeCurrentPeriodPending(emp3.Employee.Uuid); // Maria tiene 3 solicitudes pendientes
             await SeedOvertimeCurrentPeriodPending(emp5.Employee.Uuid); // Luis tiene 4 solicitudes pendientes (hace muchas)
@@ -510,18 +516,22 @@ namespace Aplicacion.Pruebas
             string email,
             string nationalIdPrefix,
             int hireMonthsAgo,
+            int ageYears,
             decimal salary,
             Guid scheduleUuid,
             Guid roleUuid,
             string password)
         {
+            var dateOfBirth = DateOnly.FromDateTime(DateTime.UtcNow.AddYears(-ageYears).AddMonths(-3));
+
             var person = await _person.CreatePerson(new()
             {
                 NationalId = $"{nationalIdPrefix}-{Guid.NewGuid():N}"[..18],
                 FirstName = firstName,
                 LastName = lastName,
                 Email = email,
-                Phone = "88888888"
+                Phone = "88888888",
+                DateOfBirth = dateOfBirth
             });
 
             var hireDate = DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(-hireMonthsAgo));
@@ -618,8 +628,8 @@ namespace Aplicacion.Pruebas
                 var checkInLocal = date.ToDateTime(dayStart).AddMinutes(isLate ? 25 : -5);
                 var checkOutLocal = isIncomplete ? (DateTime?)null : checkInLocal.AddHours(8);
 
-                var checkInUtc = DateTime.SpecifyKind(checkInLocal, DateTimeKind.Utc);
-                DateTime? checkOutUtc = checkOutLocal.HasValue ? DateTime.SpecifyKind(checkOutLocal.Value, DateTimeKind.Utc) : null;
+                var checkInUtc = ToUtcFromBusinessLocal(checkInLocal);
+                DateTime? checkOutUtc = checkOutLocal.HasValue ? ToUtcFromBusinessLocal(checkOutLocal.Value) : null;
 
                 _db.Attendances.Add(new Attendance
                 {
@@ -709,8 +719,8 @@ namespace Aplicacion.Pruebas
                     {
                         var checkInLocal = date.ToDateTime(dayStart).AddMinutes(-5);
                         var checkOutLocal = checkInLocal.AddHours(8);
-                        existing.CheckIn = DateTime.SpecifyKind(checkInLocal, DateTimeKind.Utc);
-                        existing.CheckOut = DateTime.SpecifyKind(checkOutLocal, DateTimeKind.Utc);
+                        existing.CheckIn = ToUtcFromBusinessLocal(checkInLocal);
+                        existing.CheckOut = ToUtcFromBusinessLocal(checkOutLocal);
                         existing.HoursWorked = 8.0m;
                         existing.Status = "PERFECT";
                     }
@@ -725,8 +735,8 @@ namespace Aplicacion.Pruebas
                     Uuid = Guid.CreateVersion7(),
                     EmployeeUuid = employeeUuid,
                     WorkDate = date,
-                    CheckIn = DateTime.SpecifyKind(newCheckInLocal, DateTimeKind.Utc),
-                    CheckOut = DateTime.SpecifyKind(newCheckOutLocal, DateTimeKind.Utc),
+                    CheckIn = ToUtcFromBusinessLocal(newCheckInLocal),
+                    CheckOut = ToUtcFromBusinessLocal(newCheckOutLocal),
                     HoursWorked = 8.0m,
                     Status = "PERFECT",
                     CreatedAt = DateTime.UtcNow
@@ -1275,6 +1285,31 @@ namespace Aplicacion.Pruebas
 
                 if (recentPayslips.Count > 1)
                     await _payslip.AddManualBonusAsync(recentPayslips[1].Uuid, 20000m, 1);
+            }
+        }
+
+        private static DateTime ToUtcFromBusinessLocal(DateTime localDateTime)
+        {
+            var unspecifiedLocal = DateTime.SpecifyKind(localDateTime, DateTimeKind.Unspecified);
+            return TimeZoneInfo.ConvertTimeToUtc(unspecifiedLocal, BusinessTimeZone);
+        }
+
+        private static TimeZoneInfo ResolveBusinessTimeZone()
+        {
+            try
+            {
+                return TimeZoneInfo.FindSystemTimeZoneById("Central America Standard Time");
+            }
+            catch
+            {
+                try
+                {
+                    return TimeZoneInfo.FindSystemTimeZoneById("America/Costa_Rica");
+                }
+                catch
+                {
+                    return TimeZoneInfo.Utc;
+                }
             }
         }
 

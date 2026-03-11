@@ -1,0 +1,88 @@
+{
+  "PayrollRunUuid": "019cd5c0-545e-709b-9def-76dba167a60b",
+  "PayrollPeriodUuid": "019cd5c0-50a5-7cc7-a34e-00434e5dbc48",
+  "CapturedAtUtc": "2026-03-10T03:17:57.4704516Z",
+  "SettingsHash": "6C0249B0E6AE2FB3D40DF9F860AE76C9BE4110F1C3AA05F8FC4B5D354576A53A",
+  "Settings": {
+    "RuntimeSettingsFilePath": "Data/payroll-runtime-settings.json",
+    "Rounding": {
+      "MoneyRounding": "HALF_UP",
+      "MoneyDecimals": 2,
+      "RateDecimals": 5
+    },
+    "SocialSecurity": {
+      "EmployeeDeductionsRates": {
+        "CcssSem": 0.055,
+        "CcssIvm": 0.0433,
+        "BancoPopularEmployee": 0.01
+      },
+      "EmployerContributionsRates": {
+        "CcssSem": 0.0925,
+        "CcssIvm": 0.0558,
+        "BancoPopularEmployerOther": 0.0025,
+        "AsignacionesFamiliares": 0.05,
+        "Imas": 0.005,
+        "Ina": 0.015,
+        "BancoPopularEmployerLpt": 0.0025,
+        "Fcl": 0.015,
+        "PensionComplementaria": 0.02,
+        "Ins": 0.01
+      },
+      "MinimumContributoryBaseCrc": {
+        "Sem": 346789,
+        "Ivm": 324590
+      },
+      "ApplyMinimumContributoryBase": true,
+      "ActiveMinimumContributoryBaseExceptions": []
+    },
+    "WorktimeRules": {
+      "OrdinaryWorkdayLimits": {
+        "DayHoursPerDayMax": 8,
+        "DayHoursPerWeekMax": 48,
+        "NightHoursPerDayMax": 6,
+        "NightHoursPerWeekMax": 36,
+        "MixedHoursPerDayMax": 7,
+        "MixedHoursPerWeekMax": 42
+      },
+      "Overtime": {
+        "Multiplier": 1.5,
+        "MaxTotalHoursPerDayIncludingOvertime": 12
+      }
+    },
+    "HolidayRules": {
+      "MandatoryPaidHolidayWorked": {
+        "BaseMultiplier": 2.0,
+        "OvertimeMultiplierAdditional": 1.5
+      }
+    },
+    "Cutoffs": {
+      "OvertimeApprovalHoursBeforePayDate": 24,
+      "LeaveRequestMinimumHoursInAdvance": 24,
+      "PayrollExecutionGraceHoursAfterPeriodEnd": 24
+    },
+    "IncomeTax": {
+      "MonthlyBrackets": [
+        {
+          "UpTo": 918000,
+          "Rate": 0.0
+        },
+        {
+          "UpTo": 1347000,
+          "Rate": 0.10
+        },
+        {
+          "UpTo": 2364000,
+          "Rate": 0.15
+        },
+        {
+          "UpTo": 4727000,
+          "Rate": 0.20
+        },
+        {
+          "UpTo": 0,
+          "Rate": 0.25
+        }
+      ]
+    }
+  }
+}

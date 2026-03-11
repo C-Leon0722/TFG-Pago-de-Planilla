@@ -1,5 +1,5 @@
 @page "/mis-colillas"
-@attribute [Authorize(Roles = $"{RoleConstants.Colaborador},{RoleConstants.Admin}")]
+@attribute [Authorize(Roles = $"{RoleConstants.Colaborador},{RoleConstants.RRHH},{RoleConstants.Admin}")]
 @inject ApiService ApiService
 @inject IToastService ToastService
 @inject IJSRuntime JSRuntime

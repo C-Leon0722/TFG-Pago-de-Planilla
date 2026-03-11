@@ -9,6 +9,7 @@ public class ReportUseCase
 {
     private readonly TFGContext _db;
     private readonly IPayrollRuntimeSettingsService _runtimeSettingsService;
+    private static readonly TimeZoneInfo BusinessTimeZone = ResolveBusinessTimeZone();
 
     public ReportUseCase(TFGContext db, IPayrollRuntimeSettingsService runtimeSettingsService)
     {
@@ -53,7 +54,7 @@ public class ReportUseCase
             .AsNoTracking()
             .Include(lr => lr.LeaveTypeUu)
             .Where(lr => employeeIds.Contains(lr.EmployeeUuid) && lr.DeletedAt == null && lr.Status == "APPROVED")
-            .Where(lr => lr.StartDate >= fromDate.ToDateTime(TimeOnly.MinValue) && lr.EndDate <= toDate.ToDateTime(TimeOnly.MaxValue))
+            .Where(lr => lr.StartDate <= toDate.ToDateTime(TimeOnly.MaxValue) && lr.EndDate >= fromDate.ToDateTime(TimeOnly.MinValue))
             .Select(lr => new
             {
                 lr.EmployeeUuid,
@@ -90,6 +91,7 @@ public class ReportUseCase
         }
 
         var result = new List<AttendanceReportItemDTO>();
+        var businessToday = DateOnly.FromDateTime(ToBusinessLocalTime(DateTime.UtcNow));
 
         foreach (var employee in employees.OrderBy(e => e.PersonUu.LastName).ThenBy(e => e.PersonUu.FirstName))
         {
@@ -132,14 +134,18 @@ public class ReportUseCase
                     .Select(c => (TimeOnly?)c.WorkScheduleUu.DayStart)
                     .FirstOrDefault();
 
-                var (isLate, minutesLate) = CalculateLate(attendance?.CheckIn, expectedStart);
-                var status = attendance is null
-                    ? leaveLabel ?? (employeeUuid.HasValue && employeeUuid.Value != Guid.Empty ? "Ausente" : "Sin marca")
-                    : isLate
-                        ? "Tardía"
-                        : attendance.CheckOut.HasValue
-                            ? "Completo"
-                            : "Incompleto";
+                var isFutureDate = date > businessToday;
+                var (isLate, minutesLate) = isFutureDate ? (false, 0) : CalculateLate(attendance?.CheckIn, expectedStart);
+
+                var status = isFutureDate
+                    ? string.Empty
+                    : attendance is null
+                        ? leaveLabel ?? (employeeUuid.HasValue && employeeUuid.Value != Guid.Empty ? "Ausente" : "Sin marca")
+                        : isLate
+                            ? "Tardía"
+                            : attendance.CheckOut.HasValue
+                                ? "Completo"
+                                : "Incompleto";
 
                 result.Add(new AttendanceReportItemDTO
                 {
@@ -345,12 +351,48 @@ public class ReportUseCase
         if (!checkIn.HasValue || !expectedStart.HasValue)
             return (false, 0);
 
-        var expectedDateTime = checkIn.Value.Date + expectedStart.Value.ToTimeSpan();
-        var delay = checkIn.Value - expectedDateTime;
+        var localCheckIn = ToBusinessLocalTime(checkIn.Value);
 
-        if (delay <= TimeSpan.Zero)
+        if (localCheckIn.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+            return (false, 0);
+
+        var expectedDateTime = localCheckIn.Date + expectedStart.Value.ToTimeSpan();
+        var delay = localCheckIn - expectedDateTime;
+
+        if (delay < TimeSpan.FromMinutes(5))
             return (false, 0);
 
         return (true, (int)Math.Round(delay.TotalMinutes));
+    }
+
+    private static DateTime ToBusinessLocalTime(DateTime value)
+    {
+        var utc = value.Kind switch
+        {
+            DateTimeKind.Utc => value,
+            DateTimeKind.Local => value.ToUniversalTime(),
+            _ => DateTime.SpecifyKind(value, DateTimeKind.Utc)
+        };
+
+        return TimeZoneInfo.ConvertTimeFromUtc(utc, BusinessTimeZone);
+    }
+
+    private static TimeZoneInfo ResolveBusinessTimeZone()
+    {
+        try
+        {
+            return TimeZoneInfo.FindSystemTimeZoneById("Central America Standard Time");
+        }
+        catch
+        {
+            try
+            {
+                return TimeZoneInfo.FindSystemTimeZoneById("America/Costa_Rica");
+            }
+            catch
+            {
+                return TimeZoneInfo.Utc;
+            }
+        }
     }
 }

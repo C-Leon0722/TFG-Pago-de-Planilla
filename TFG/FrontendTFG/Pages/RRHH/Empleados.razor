@@ -1039,7 +1039,8 @@ else
 
         if (string.IsNullOrWhiteSpace(_firstName) || !IsLettersOnly(_firstName)) _invalidFields.Add("FirstName");
         if (string.IsNullOrWhiteSpace(_lastName) || !IsLettersOnly(_lastName)) _invalidFields.Add("LastName");
-        if (string.IsNullOrWhiteSpace(_identification) || _identification.Length < 9 || _identification.Length > 12 || !_identification.All(char.IsDigit)) _invalidFields.Add("NationalId");
+        if (string.IsNullOrWhiteSpace(_identification) || _identification.Length < 9 ||
+        _identification.Length > 12 || !_identification.All(char.IsDigit)) _invalidFields.Add("NationalId");
         if (string.IsNullOrWhiteSpace(_email) || !_email.Contains('@')) _invalidFields.Add("Email");
         if (string.IsNullOrWhiteSpace(_roleUuid)) _invalidFields.Add("Role");
         if (_baseSalary < 250000 || _baseSalary > 2500000) _invalidFields.Add("BaseSalary");

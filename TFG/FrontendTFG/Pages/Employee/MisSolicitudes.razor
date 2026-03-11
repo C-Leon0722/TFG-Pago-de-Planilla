@@ -143,7 +143,7 @@
                     @if (ShouldShowVacationBalance)
                     {
                         <div class="alert alert-light border">
-                            <strong>Vacaciones disponibles:</strong> @_vacationBalanceAvailable.ToString("N2") días
+                            <strong>Vacaciones disponibles:</strong> @_vacationBalanceAvailableDaysEnteros días
                         </div>
                     }
 
@@ -455,9 +455,9 @@
             var startDate = _createModel.StartDate.Value.ToDateTime(TimeOnly.MinValue);
             var endDate = _createModel.EndDate.Value.ToDateTime(TimeOnly.MinValue);
             var requestedDays = (endDate - startDate).Days + 1;
-            if (requestedDays > _vacationBalanceAvailable)
+            if (requestedDays > _vacationBalanceAvailableDaysEnteros)
             {
-                ToastService.Warning($"No tienes suficientes días de vacaciones. Disponibles: {_vacationBalanceAvailable:N2}");
+                ToastService.Warning($"No tienes suficientes días de vacaciones. Disponibles: {_vacationBalanceAvailableDaysEnteros}");
                 return;
             }
         }
@@ -607,6 +607,8 @@
     };
 
     private bool IsPending(string status) => status == "PENDING";
+
+    private int _vacationBalanceAvailableDaysEnteros => Math.Max(0, (int)Math.Floor(_vacationBalanceAvailable));
 
     private class LeaveRequestCreateModel
     {

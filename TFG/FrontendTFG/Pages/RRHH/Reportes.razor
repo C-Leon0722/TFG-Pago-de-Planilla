@@ -84,7 +84,7 @@ else
     private readonly List<EmployeeSummaryDTO> _attendanceEmployees = new();
 
     private DateOnly _fromDate = DateOnly.FromDateTime(DateTime.Now.AddYears(-1));
-    private DateOnly _toDate = DateOnly.FromDateTime(DateTime.Now);
+    private DateOnly _toDate = DateOnly.FromDateTime(DateTime.Now.AddYears(1));
 
     private bool _attendanceLoaded;
     private bool _leaveLoaded;
@@ -268,8 +268,8 @@ else
                 a.DepartmentName,
                 a.WorkDate.ToString("dd/MM/yyyy"),
                 a.ExpectedStartTime?.ToString("HH:mm") ?? "-",
-                a.CheckIn?.ToLocalTime().ToString("HH:mm") ?? "-",
-                a.CheckOut?.ToLocalTime().ToString("HH:mm") ?? "-",
+                FormatCostaRicaTime(a.CheckIn),
+                FormatCostaRicaTime(a.CheckOut),
                 a.HoursWorked?.ToString("N2") ?? "-",
                 a.Status,
                 a.MinutesLate
@@ -334,7 +334,23 @@ else
         return csv.ToString();
     }
 
-    private static string Crc(decimal amount) => $"? {amount:N2}";
+    private static string Crc(decimal amount) => CurrencyFormatter.Format(amount);
+
+    private static string FormatCostaRicaTime(DateTime? value)
+    {
+        if (!value.HasValue)
+            return "-";
+
+        var dateTime = value.Value;
+        var utc = dateTime.Kind switch
+        {
+            DateTimeKind.Utc => dateTime,
+            DateTimeKind.Local => dateTime.ToUniversalTime(),
+            _ => DateTime.SpecifyKind(dateTime, DateTimeKind.Utc)
+        };
+
+        return utc.AddHours(-6).ToString("HH:mm");
+    }
 
     private async Task DownloadCsvAsync(string filename, string content)
     {
