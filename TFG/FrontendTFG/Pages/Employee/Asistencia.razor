@@ -112,7 +112,7 @@
                         {
                             <tr>
                                 <td>@item.WorkDate.ToString("dd/MM/yyyy")</td>
-                                <td>@(item.ExpectedStartTime?.ToString("HH:mm") ?? "-")</td>
+                                <td>@FormatExpectedSchedule(item.ExpectedStartTime, item.ExpectedEndTime)</td>
                                 <td>@(item.CheckIn?.ToLocalTime().ToString("hh:mm tt") ?? "-")</td>
                                 <td>@(item.CheckOut?.ToLocalTime().ToString("hh:mm tt") ?? "-")</td>
                                 <td>@(item.HoursWorked.HasValue ? item.HoursWorked.Value.ToString("N2") : "-")</td>
@@ -182,6 +182,7 @@
                     {
                         WorkDate = date,
                         ExpectedStartTime = attendance.ExpectedStartTime,
+                        ExpectedEndTime = attendance.ExpectedEndTime,
                         CheckIn = attendance.CheckIn,
                         CheckOut = attendance.CheckOut,
                         HoursWorked = attendance.HoursWorked,
@@ -320,6 +321,14 @@
         _ => "bg-secondary"
     };
 
+    private static string FormatExpectedSchedule(TimeOnly? expectedStart, TimeOnly? expectedEnd)
+    {
+        if (!expectedStart.HasValue && !expectedEnd.HasValue)
+            return "-";
+
+        return $"{(expectedStart.HasValue ? expectedStart.Value.ToString("HH:mm") : "-")} - {(expectedEnd.HasValue ? expectedEnd.Value.ToString("HH:mm") : "-")}";
+    }
+
     public void Dispose()
     {
         _clockTimer?.Dispose();
@@ -335,6 +344,7 @@
     {
         public DateOnly WorkDate { get; set; }
         public TimeOnly? ExpectedStartTime { get; set; }
+        public TimeOnly? ExpectedEndTime { get; set; }
         public DateTime? CheckIn { get; set; }
         public DateTime? CheckOut { get; set; }
         public decimal? HoursWorked { get; set; }

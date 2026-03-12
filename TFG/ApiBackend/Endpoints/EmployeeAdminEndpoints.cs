@@ -167,10 +167,10 @@ public static class EmployeeAdminEndpoints
                     employee.Status
                 });
             }
-            catch (Exception ex)
+            catch
             {
                 await tx.RollbackAsync();
-                return Results.BadRequest(ex.Message);
+                return Results.BadRequest("error, intentalo mas tarde");
             }
         })
         .WithName("CreateEmployeeAdmin");
@@ -277,10 +277,10 @@ public static class EmployeeAdminEndpoints
                 await tx.CommitAsync();
                 return Results.Ok();
             }
-            catch (Exception ex)
+            catch
             {
                 await tx.RollbackAsync();
-                return Results.BadRequest(ex.Message);
+                return Results.BadRequest("error, intentalo mas tarde");
             }
         })
         .WithName("UpdateEmployeeAdmin");
@@ -326,6 +326,14 @@ public static class EmployeeAdminEndpoints
 
         if (!string.Equals(request.Currency.Trim(), "CRC", StringComparison.OrdinalIgnoreCase))
             return "La única moneda permitida es CRC.";
+
+        var normalizedNationalId = request.NationalId.Trim();
+        var nationalIdExists = await db.People
+            .AsNoTracking()
+            .AnyAsync(p => p.DeletedAt == null && p.NationalId == normalizedNationalId && (!currentPersonUuid.HasValue || p.Uuid != currentPersonUuid.Value));
+
+        if (nationalIdExists)
+            return "La cédula ya está registrada por otra persona.";
 
         var normalizedEmail = request.Email.Trim().ToLowerInvariant();
         var emailExists = await db.People

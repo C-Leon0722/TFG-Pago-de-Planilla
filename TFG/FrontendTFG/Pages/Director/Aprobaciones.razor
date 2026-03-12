@@ -56,6 +56,7 @@
                         <th>Colaborador</th>
                         <th>Departamento</th>
                         <th>Tipo</th>
+                        <th>Motivo</th>
                         <th>Período</th>
                         <th>Días</th>
                         <th>Estado</th>
@@ -69,6 +70,7 @@
                             <td>@item.EmployeeName</td>
                             <td>@item.DepartmentName</td>
                             <td>@item.LeaveTypeName</td>
+                            <td>@GetRequestReason(item)</td>
                             <td>
                                 @if (item.TotalDays < 1)
                                 {
@@ -214,6 +216,8 @@
     private bool _showAttachmentsModal;
     private DirectorApprovalItemDTO? _selectedItem;
     private string _rejectReason = string.Empty;
+
+    private const string RejectionReasonSeparator = "||REJECTION_REASON||";
 
     protected override async Task OnInitializedAsync()
     {
@@ -424,4 +428,13 @@
         "REJECTED" => "bg-danger",
         _ => "bg-secondary"
     };
+
+    private static string GetRequestReason(DirectorApprovalItemDTO item)
+    {
+        if (string.IsNullOrWhiteSpace(item.Reason))
+            return "-";
+
+        var parts = item.Reason.Split(RejectionReasonSeparator, StringSplitOptions.None);
+        return string.IsNullOrWhiteSpace(parts[0]) ? "-" : parts[0];
+    }
 }

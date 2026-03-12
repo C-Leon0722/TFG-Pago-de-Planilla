@@ -42,12 +42,13 @@
                         <th>Horas</th>
                         <th>Estado</th>
                         <th>Creada</th>
+                        <th>Acciones</th>
                     </tr>
                 </thead>
                 <tbody>
                     @if (!_items.Any())
                     {
-                        <tr><td colspan="4" class="text-center text-muted">Sin solicitudes.</td></tr>
+                        <tr><td colspan="5" class="text-center text-muted">Sin solicitudes.</td></tr>
                     }
                     else
                     {
@@ -58,6 +59,14 @@
                                 <td>@item.HoursRequested.ToString("N2")</td>
                                 <td>@item.Status</td>
                                 <td>@item.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                                <td>
+                                    @if (item.Status == "PENDING")
+                                    {
+                                        <button class="btn btn-sm btn-outline-danger" @onclick="() => CancelPendingAsync(item.Uuid)" disabled="@_isSaving">
+                                            Cancelar
+                                        </button>
+                                    }
+                                </td>
                             </tr>
                         }
                     }
@@ -112,7 +121,7 @@
         _invalidFields.Clear();
         var today = DateOnly.FromDateTime(DateTime.Today);
         var oneWeekAgo = today.AddDays(-7);
-        
+
         // Validar que la fecha esté entre hace una semana y hoy
         if (_request.WorkDate < oneWeekAgo || _request.WorkDate > today)
         {
@@ -121,7 +130,14 @@
             return;
         }
 
-        if (_request.HoursRequested <= 0 || _request.HoursRequested > 4)
+        if (!_request.HoursRequested.HasValue)
+        {
+            _invalidFields.Add("HoursRequested");
+            ToastService.Warning("Debes ingresar la cantidad de horas extra.");
+            return;
+        }
+
+        if (_request.HoursRequested.Value <= 0 || _request.HoursRequested.Value > 4)
         {
             _invalidFields.Add("HoursRequested");
             ToastService.Warning("Las horas extra deben ser mayores a 0 y máximo 4.");
@@ -147,6 +163,27 @@
                 RateType = "OVERTIME_1_5"
             };
 
+            await LoadAsync();
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private async Task CancelPendingAsync(Guid requestUuid)
+    {
+        _isSaving = true;
+        try
+        {
+            var result = await ApiService.DeleteApiDataAsync($"api/overtime/{requestUuid}");
+            if (!result.Item1)
+            {
+                ToastService.Error(result.Item2 ?? "No se pudo cancelar la solicitud.");
+                return;
+            }
+
+            ToastService.Success("Solicitud cancelada correctamente.");
             await LoadAsync();
         }
         finally

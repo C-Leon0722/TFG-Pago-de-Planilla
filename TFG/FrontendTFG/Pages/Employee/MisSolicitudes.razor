@@ -84,6 +84,7 @@
                             <th>Desde</th>
                             <th>Duración</th>
                             <th>Motivo</th>
+                            <th>Razón rechazo</th>
                             <th>Estado</th>
                             <th>Creada</th>
                             <th>Acciones</th>
@@ -105,7 +106,17 @@
                                         @request.EndDate.ToString("dd/MM/yyyy")
                                     }
                                 </td>
-                                <td>@request.Reason</td>
+                                <td>@GetRequestReason(request)</td>
+                                <td>
+                                    @if (string.Equals(request.Status, "REJECTED", StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        @GetRejectionReason(request)
+                                    }
+                                    else
+                                    {
+                                        <span>-</span>
+                                    }
+                                </td>
                                 <td>
                                     <span class="badge @GetStatusBadge(request.Status)">
                                         @GetStatusText(request.Status)
@@ -626,6 +637,35 @@
         public decimal AvailableDays { get; set; }
         public decimal UsedDays { get; set; }
         public decimal EarnedDays { get; set; }
+    }
+
+    private const string RejectionReasonSeparator = "||REJECTION_REASON||";
+
+    private static string GetRequestReason(LeaveRequestListItemDTO request)
+    {
+        if (string.IsNullOrWhiteSpace(request.Reason))
+            return "-";
+
+        var parts = request.Reason.Split(RejectionReasonSeparator, StringSplitOptions.None);
+
+        if (string.Equals(request.Status, "REJECTED", StringComparison.OrdinalIgnoreCase) && parts.Length == 1)
+            return "-";
+
+        return string.IsNullOrWhiteSpace(parts[0]) ? "-" : parts[0];
+    }
+
+    private static string GetRejectionReason(LeaveRequestListItemDTO request)
+    {
+        if (string.IsNullOrWhiteSpace(request.Reason))
+            return "-";
+
+        var parts = request.Reason.Split(RejectionReasonSeparator, StringSplitOptions.None);
+
+        if (parts.Length > 1)
+            return string.IsNullOrWhiteSpace(parts[1]) ? "-" : parts[1];
+
+        // Compatibilidad con rechazos históricos donde solo se guardó el texto en Reason
+        return request.Reason;
     }
 
     private bool IsInvalid(string field) => _invalidFields.Contains(field);

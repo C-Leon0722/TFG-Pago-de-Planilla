@@ -3,7 +3,7 @@
 
 <div class="card mb-3">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <span>Reporte de Nómina (Corridas)</span>
+        <span>Reporte de Nómina (Ejecuciones de planilla)</span>
         <div class="btn-group" role="group">
             <button class="btn btn-sm btn-outline-primary" @onclick="OnRefresh">Refrescar</button>
             <button class="btn btn-sm btn-success" @onclick="OnExport">Descargar CSV</button>
@@ -15,7 +15,7 @@
                 <tr>
                     <th>Período</th>
                     <th>Rango de Fechas</th>
-                    <th>Empleados</th>
+                    <th>Colaboradores</th>
                     <th>Ingresos Brutos</th>
                     <th>Deducciones</th>
                     <th>Neto pagado</th>
@@ -51,49 +51,6 @@
     </div>
 </div>
 
-<div class="card">
-    <div class="card-header d-flex justify-content-between align-items-center">
-        <span>Total pagado por payslip</span>
-        <span class="badge bg-primary">Costo patrono total empresa: @Crc(TotalEmployerCostAllPayslips)</span>
-    </div>
-    <div class="table-responsive">
-        <table class="table table-striped mb-0">
-            <thead>
-                <tr>
-                    <th>Fecha</th>
-                    <th>Colaborador</th>
-                    <th>Bruto</th>
-                    <th>Deducciones</th>
-                    <th>Total pagado (neto)</th>
-                    <th>Aportes patronales</th>
-                    <th>Costo patrono</th>
-                </tr>
-            </thead>
-            <tbody>
-                @if (!PayslipData.Any())
-                {
-                    <tr><td colspan="7" class="text-center text-muted">Sin colillas para mostrar.</td></tr>
-                }
-                else
-                {
-                    @foreach (var item in PayslipData)
-                    {
-                        <tr>
-                            <td>@item.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")</td>
-                            <td>@item.EmployeeName</td>
-                            <td>@Crc(item.GrossEarnings)</td>
-                            <td>@Crc(item.TotalDeductions)</td>
-                            <td>@Crc(item.NetPaid)</td>
-                            <td>@Crc(item.EmployerContributions)</td>
-                            <td class="fw-semibold">@Crc(item.EmployerTotalCost)</td>
-                        </tr>
-                    }
-                }
-            </tbody>
-        </table>
-    </div>
-</div>
-
 @code {
     [Parameter]
     public List<PayrollReportItemDTO> Data { get; set; } = new();
@@ -109,8 +66,6 @@
 
     [Parameter]
     public bool IsLoading { get; set; }
-
-    private decimal TotalEmployerCostAllPayslips => PayslipData.Sum(x => x.EmployerTotalCost);
 
     private static string Crc(decimal amount) => CurrencyFormatter.Format(amount);
 }

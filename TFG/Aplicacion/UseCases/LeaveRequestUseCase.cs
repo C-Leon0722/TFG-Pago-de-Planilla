@@ -378,8 +378,9 @@ namespace Aplicacion.UseCases
             if (request is null)
                 return false;
 
+            var requestReason = request.Reason ?? string.Empty;
             request.Status = EntitiesStatus.Rejected;
-            request.Reason = reason;
+            request.Reason = $"{requestReason}||REJECTION_REASON||{reason}";
             request.ApprovedAt = DateTime.UtcNow;
             request.ApprovedBy = principal.GetPersonId();
 

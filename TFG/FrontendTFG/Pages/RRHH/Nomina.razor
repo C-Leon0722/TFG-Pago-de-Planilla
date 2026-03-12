@@ -14,14 +14,16 @@
     <li class="nav-item" role="presentation">
         <button class="nav-link @(_activeTab == "ejecucion" ? "active" : "")" 
                 type="button" 
-                @onclick='() => _activeTab = "ejecucion"'>
+                @onclick='() => _activeTab = "ejecucion"'
+                style="white-space: nowrap;">
             Ejecución de Planilla
         </button>
     </li>
     <li class="nav-item" role="presentation">
         <button class="nav-link @(_activeTab == "colillas" ? "active" : "")" 
                 type="button" 
-                @onclick="OnColillasTabClickedAsync">
+                @onclick="OnColillasTabClickedAsync"
+                style="white-space: nowrap;">
             Colillas Generadas
         </button>
     </li>
@@ -32,9 +34,8 @@
     <!-- Tab: Ejecución de Planilla -->
     <div class="tab-pane fade @(_activeTab == "ejecucion" ? "show active" : "")">
         <div class="row g-3 mb-3">
-            <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted">Calendarios</div><div class="h4">@_calendars.Count</div></div></div></div>
-            <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted">Períodos</div><div class="h4">@_periods.Count</div></div></div></div>
-            <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted">Corridas Totales</div><div class="h4">@_allRuns.Count</div></div></div></div>
+            <div class="col-md-6"><div class="card"><div class="card-body"><div class="text-muted">Períodos</div><div class="h4">@_periods.Count</div></div></div></div>
+            <div class="col-md-6"><div class="card"><div class="card-body"><div class="text-muted">Ejecuciones de planilla</div><div class="h4">@_allRuns.Count</div></div></div></div>
         </div>
 
         <div class="card mb-3">
@@ -141,14 +142,14 @@
             </div>
 
             <div class="card">
-                <div class="card-header">Corridas del período seleccionado (@_periodRuns.Count)</div>
+                <div class="card-header">Ejecuciones de planilla del período seleccionado (@_periodRuns.Count)</div>
                 <div class="table-responsive">
                     <table class="table mb-0">
                         <thead><tr><th>Run #</th><th>Ejecutada</th><th>Estado</th><th>Creada</th></tr></thead>
                         <tbody>
                             @if (!_periodRuns.Any())
                             {
-                                <tr><td colspan="4" class="text-center text-muted">Selecciona un período para ver corridas.</td></tr>
+                                <tr><td colspan="4" class="text-center text-muted">Selecciona un período para ver ejecuciones de planilla.</td></tr>
                             }
                             else
                             {
@@ -642,7 +643,7 @@
                 </div>
                 <div class="modal-footer">
                     <button class="btn btn-secondary" @onclick="ClosePreviewModal">Cerrar</button>
-                    <button class="btn btn-primary" @onclick="ExecutePayrollFromPreview">Ejecutar Planilla</button>
+                    <button class="btn btn.primary" @onclick="ExecutePayrollFromPreview">Ejecutar Planilla</button>
                 </div>
             </div>
         </div>

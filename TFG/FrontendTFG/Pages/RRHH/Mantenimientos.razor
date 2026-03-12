@@ -242,6 +242,10 @@ else
                                 <input type="text" class="form-control" @bind="_earningForm.Name" />
                             </div>
                             <div class="mb-3">
+                                <label class="form-label">Código</label>
+                                <input type="text" class="form-control" @bind="_earningForm.Code" placeholder="Ej: BONUS_PRODUCTIVIDAD" />
+                            </div>
+                            <div class="mb-3">
                                 <label class="form-label">Descripción (opcional)</label>
                                 <textarea class="form-control" @bind="_earningForm.Description" rows="2"></textarea>
                             </div>
@@ -584,7 +588,9 @@ else
                         return;
                     }
                     _earningForm.Name = _earningForm.Name.Trim();
-                    _earningForm.Code = BuildBonusCode(NormalizeCodeToken(_earningForm.Name));
+                    _earningForm.Code = string.IsNullOrWhiteSpace(_earningForm.Code)
+                        ? BuildBonusCode(NormalizeCodeToken(_earningForm.Name))
+                        : NormalizeCodeToken(_earningForm.Code);
                     var earningResult = await ApiService.PostApiDataAsync<EarningTypeDTO>("api/earning-types/", _earningForm);
                     if (!earningResult.IsSuccess) { ToastService.Error(earningResult.ErrorMessage ?? "error, intentalo mas tarde"); return; }
                     await LoadEarningsAsync();

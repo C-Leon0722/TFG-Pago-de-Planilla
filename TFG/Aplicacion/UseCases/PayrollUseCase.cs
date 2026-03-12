@@ -368,15 +368,14 @@ namespace Aplicacion.UseCases
             decimal total = 0;
             var statutoryRates = GetStatutoryRates();
 
-            var semBaseMonthly = await GetContributoryBase("CCSS_SEM", monthlySalaryBase, employeeUuid, period);
-            var ivmBaseMonthly = await GetContributoryBase("CCSS_IVM", monthlySalaryBase, employeeUuid, period);
-
-            var ccssBpopMonthlyTotal =
-                RoundMoney(semBaseMonthly * statutoryRates["CCSS_SEM"]) +
-                RoundMoney(ivmBaseMonthly * statutoryRates["CCSS_IVM"]) +
-                RoundMoney(monthlySalaryBase * statutoryRates["BANCO_POPULAR_EMP"]);
-
-            var ccssBpopAssignedForPeriod = await AssignMonthlyDeductionForPeriod(employeeUuid, period, "CCSS_BPOP_TOTAL", ccssBpopMonthlyTotal);
+            var ccssBpopAssignedForPeriod = PayrollCalculationService.CalculateEmployeeCcssDeductionFromGross(
+                gross,
+                new EmployeeDeductionsRatesOptions
+                {
+                    CcssSem = statutoryRates["CCSS_SEM"],
+                    CcssIvm = statutoryRates["CCSS_IVM"],
+                    BancoPopularEmployee = statutoryRates["BANCO_POPULAR_EMP"]
+                });
 
             if (ccssBpopAssignedForPeriod > 0)
             {
@@ -480,31 +479,7 @@ namespace Aplicacion.UseCases
 
         private decimal CalculateMonthlyIncomeTax(decimal monthlyGross)
         {
-            if (monthlyGross <= 0)
-                return 0m;
-
-            var orderedBrackets = _options.IncomeTax.MonthlyBrackets
-                .OrderBy(b => b.UpTo == 0m ? decimal.MaxValue : b.UpTo)
-                .ToList();
-
-            decimal tax = 0m;
-            decimal lowerLimit = 0m;
-
-            foreach (var bracket in orderedBrackets)
-            {
-                var upperLimit = bracket.UpTo == 0m ? decimal.MaxValue : bracket.UpTo;
-
-                if (monthlyGross <= lowerLimit)
-                    break;
-
-                var taxableInBracket = Math.Min(monthlyGross, upperLimit) - lowerLimit;
-                if (taxableInBracket > 0)
-                    tax += taxableInBracket * bracket.Rate;
-
-                lowerLimit = upperLimit;
-            }
-
-            return RoundMoney(Math.Max(tax, 0m));
+            return PayrollCalculationService.CalculateMonthlyIncomeTax(monthlyGross, _options.IncomeTax.MonthlyBrackets);
         }
 
         private async Task<decimal> ApplyEmployeeDeductions(Guid payslipUuid, Guid employeeUuid, PayrollPeriod period, decimal gross)

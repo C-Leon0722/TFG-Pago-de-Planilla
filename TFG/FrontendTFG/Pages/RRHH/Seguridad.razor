@@ -128,23 +128,19 @@
             <thead>
                 <tr>
                     <th>Nombre</th>
-                    <th>Nivel</th>
-                    <th>Estado</th>
                 </tr>
             </thead>
             <tbody>
                 @if (!_roles.Any())
                 {
-                    <tr><td colspan="3" class="text-center text-muted">Sin roles.</td></tr>
+                    <tr><td class="text-center text-muted">Sin roles.</td></tr>
                 }
                 else
                 {
-                    @foreach (var role in _roles.OrderBy(x => x.Level))
+                    @foreach (var role in _roles.OrderBy(x => x.Name))
                     {
                         <tr>
                             <td>@role.Name</td>
-                            <td>@role.Level</td>
-                            <td>@role.Status</td>
                         </tr>
                     }
                 }

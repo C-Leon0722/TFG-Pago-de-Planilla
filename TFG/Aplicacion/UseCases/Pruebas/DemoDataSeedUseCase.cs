@@ -7,6 +7,7 @@ using Dominio.Entidades;
 using Dominio.Enums;
 using Infrastructura.Contexto;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Cryptography;
 
 namespace Aplicacion.Pruebas
 {
@@ -524,9 +525,12 @@ namespace Aplicacion.Pruebas
         {
             var dateOfBirth = DateOnly.FromDateTime(DateTime.UtcNow.AddYears(-ageYears).AddMonths(-3));
 
+            Random rng = new Random();
+
             var person = await _person.CreatePerson(new()
             {
-                NationalId = $"{nationalIdPrefix}-{Guid.NewGuid():N}"[..18],
+                
+                NationalId = $"{rng.Next(100000000,1000000000)}"[..18],
                 FirstName = firstName,
                 LastName = lastName,
                 Email = email,

@@ -7,4 +7,5 @@
   <Project Path="Dominio/Dominio.csproj" />
   <Project Path="FrontendTFG/FrontendTFG.csproj" Id="eb74a3ce-76a9-4a9e-98b6-73e8da8e95c3" />
   <Project Path="Infrastructura/Infrastructura.csproj" />
+  <Project Path="Tests/Aplicacion.Tests/Aplicacion.Tests.csproj" />
 </Solution>

@@ -17,6 +17,8 @@
             <button type="button" class="btn @(_activeTab == "asistencia" ? "btn-primary" : "btn-outline-primary")" @onclick='@(() => SwitchTabAsync("asistencia"))'>Asistencia</button>
             <button type="button" class="btn @(_activeTab == "solicitudes" ? "btn-primary" : "btn-outline-primary")" @onclick='@(() => SwitchTabAsync("solicitudes"))'>Solicitudes</button>
             <button type="button" class="btn @(_activeTab == "nomina" ? "btn-primary" : "btn-outline-primary")" @onclick='@(() => SwitchTabAsync("nomina"))'>Nómina</button>
+            <button type="button" class="btn @(_activeTab == "total-pagado" ? "btn-primary" : "btn-outline-primary")" @onclick='@(() => SwitchTabAsync("total-pagado"))'>Total pagado</button>
+            <button type="button" class="btn @(_activeTab == "liquidaciones" ? "btn-primary" : "btn-outline-primary")" @onclick='@(() => SwitchTabAsync("liquidaciones"))'>Liquidaciones</button>
         </div>
     </div>
 </div>
@@ -69,6 +71,113 @@ else
         case "nomina":
             <PayrollReportPanel Data="_payrollData" PayslipData="_payrollPayslipData" OnExport="ExportPayrollAsync" OnRefresh="LoadPayrollAsync" IsLoading="_isLoading" />
             break;
+        case "total-pagado":
+            <div class="card">
+                <div class="card-header">Total pagado por colaborador y período</div>
+                <div class="table-responsive">
+                    <table class="table table-striped mb-0">
+                        <thead>
+                            <tr>
+                                <th>Colaborador</th>
+                                <th>Período</th>
+                                <th class="text-end">Total pagado (neto)</th>
+                                <th class="text-end">Bruto</th>
+                                <th class="text-end">Deducciones</th>
+                                <th class="text-end">Aportes patronales</th>
+                                <th class="text-end">Costo patrono</th>
+                                <th class="text-end">Cantidad colillas</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (!TotalPaidByEmployeePeriod.Any())
+                            {
+                                <tr><td colspan="8" class="text-center text-muted">Sin datos para mostrar.</td></tr>
+                            }
+                            else
+                            {
+                                @foreach (var item in TotalPaidByEmployeePeriod)
+                                {
+                                    <tr>
+                                        <td>@item.EmployeeName</td>
+                                        <td>#@item.PeriodNo (@item.PeriodStart.ToString("dd/MM/yyyy") - @item.PeriodEnd.ToString("dd/MM/yyyy"))</td>
+                                        <td class="text-end fw-semibold">@Crc(item.TotalNetPaid)</td>
+                                        <td class="text-end">@Crc(item.TotalGrossEarnings)</td>
+                                        <td class="text-end">@Crc(item.TotalDeductions)</td>
+                                        <td class="text-end">@Crc(item.TotalEmployerContributions)</td>
+                                        <td class="text-end">@Crc(item.TotalEmployerCost)</td>
+                                        <td class="text-end">@item.PayslipCount</td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            break;
+        case "liquidaciones":
+            <div class="card mb-3">
+                <div class="card-body">
+                    <div class="row g-2 align-items-end">
+                        <div class="col-12 col-md-6">
+                            <label class="form-label">Colaborador</label>
+                            <input class="form-control" @bind="_terminationEmployeeSearch" placeholder="Nombre del colaborador" />
+                        </div>
+                        <div class="col-12 col-md-2">
+                            <label class="form-label">Desde</label>
+                            <InputDate class="form-control" @bind-Value="_terminationFromDate" />
+                        </div>
+                        <div class="col-12 col-md-2">
+                            <label class="form-label">Hasta</label>
+                            <InputDate class="form-control" @bind-Value="_terminationToDate" />
+                        </div>
+                        <div class="col-12 col-md-2">
+                            <button class="btn btn-primary w-100" @onclick="SearchTerminationsAsync">Buscar</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="table-responsive">
+                    <table class="table table-striped mb-0">
+                        <thead>
+                            <tr>
+                                <th>Colaborador</th>
+                                <th>Fecha salida</th>
+                                <th>Motivo</th>
+                                <th>Preaviso</th>
+                                <th>Vacaciones</th>
+                                <th>Cesantía</th>
+                                <th>Aguinaldo prop.</th>
+                                <th>Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (!_terminationData.Any())
+                            {
+                                <tr><td colspan="8" class="text-center text-muted">Sin liquidaciones para los filtros seleccionados.</td></tr>
+                            }
+                            else
+                            {
+                                @foreach (var item in _terminationData)
+                                {
+                                    <tr>
+                                        <td>@item.EmployeeName</td>
+                                        <td>@item.TerminationDate.ToString("dd/MM/yyyy")</td>
+                                        <td>@item.Reason</td>
+                                        <td>@Crc(item.NoticePaid)</td>
+                                        <td>@Crc(item.UnusedVacationPaid)</td>
+                                        <td>@Crc(item.SeverancePaid)</td>
+                                        <td>@Crc(item.ProportionalBonusPaid)</td>
+                                        <td class="fw-semibold">@Crc(item.TotalSettlement)</td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            break;
     }
 }
 
@@ -82,6 +191,7 @@ else
     private readonly List<PayrollReportItemDTO> _payrollData = new();
     private readonly List<PayrollPayslipReportItemDTO> _payrollPayslipData = new();
     private readonly List<EmployeeSummaryDTO> _attendanceEmployees = new();
+    private readonly List<TerminationListItemDTO> _terminationData = new();
 
     private DateOnly _fromDate = DateOnly.FromDateTime(DateTime.Now.AddYears(-1));
     private DateOnly _toDate = DateOnly.FromDateTime(DateTime.Now.AddYears(1));
@@ -89,9 +199,13 @@ else
     private bool _attendanceLoaded;
     private bool _leaveLoaded;
     private bool _payrollLoaded;
+    private bool _totalPaidLoaded;
 
     private string _selectedAttendanceEmployeeUuid = string.Empty;
     private string _attendanceMonth = DateTime.Now.ToString("yyyy-MM");
+    private string _terminationEmployeeSearch = string.Empty;
+    private DateOnly? _terminationFromDate;
+    private DateOnly? _terminationToDate;
 
     protected override async Task OnInitializedAsync()
     {
@@ -129,6 +243,16 @@ else
                     await LoadPayrollAsync();
                     _payrollLoaded = true;
                 }
+                break;
+            case "total-pagado":
+                if (forceReload || !_totalPaidLoaded)
+                {
+                    await LoadTotalPaidAsync();
+                    _totalPaidLoaded = true;
+                }
+                break;
+            case "liquidaciones":
+                await SearchTerminationsAsync();
                 break;
         }
     }
@@ -267,7 +391,7 @@ else
                 a.EmployeeName,
                 a.DepartmentName,
                 a.WorkDate.ToString("dd/MM/yyyy"),
-                a.ExpectedStartTime?.ToString("HH:mm") ?? "-",
+                $"{(a.ExpectedStartTime.HasValue ? a.ExpectedStartTime.Value.ToString("HH:mm") : "-")} - {(a.ExpectedEndTime.HasValue ? a.ExpectedEndTime.Value.ToString("HH:mm") : "-")}",
                 FormatCostaRicaTime(a.CheckIn),
                 FormatCostaRicaTime(a.CheckOut),
                 a.HoursWorked?.ToString("N2") ?? "-",
@@ -362,6 +486,122 @@ else
     private void OnAttendanceMonthChanged(ChangeEventArgs e)
     {
         _attendanceMonth = e.Value?.ToString() ?? DateTime.Now.ToString("yyyy-MM");
+    }
+
+    private IEnumerable<TotalPaidByEmployeeItem> TotalPaidByEmployee => _payrollPayslipData
+        .GroupBy(x => new { x.EmployeeUuid, x.EmployeeName })
+        .Select(g => new TotalPaidByEmployeeItem
+        {
+            EmployeeUuid = g.Key.EmployeeUuid,
+            EmployeeName = g.Key.EmployeeName,
+            TotalNetPaid = g.Sum(x => x.NetPaid),
+            TotalGrossEarnings = g.Sum(x => x.GrossEarnings),
+            TotalDeductions = g.Sum(x => x.TotalDeductions),
+            TotalEmployerContributions = g.Sum(x => x.EmployerContributions),
+            TotalEmployerCost = g.Sum(x => x.EmployerTotalCost),
+            PayslipCount = g.Count()
+        })
+        .OrderByDescending(x => x.TotalNetPaid)
+        .ThenBy(x => x.EmployeeName)
+        .ToList();
+
+    private IEnumerable<TotalPaidByEmployeePeriodItem> TotalPaidByEmployeePeriod => _payrollPayslipData
+        .GroupBy(x => new { x.EmployeeUuid, x.EmployeeName, x.PeriodNo, x.PeriodStart, x.PeriodEnd })
+        .Select(g => new TotalPaidByEmployeePeriodItem
+        {
+            EmployeeUuid = g.Key.EmployeeUuid,
+            EmployeeName = g.Key.EmployeeName,
+            PeriodNo = g.Key.PeriodNo,
+            PeriodStart = g.Key.PeriodStart,
+            PeriodEnd = g.Key.PeriodEnd,
+            TotalNetPaid = g.Sum(x => x.NetPaid),
+            TotalGrossEarnings = g.Sum(x => x.GrossEarnings),
+            TotalDeductions = g.Sum(x => x.TotalDeductions),
+            TotalEmployerContributions = g.Sum(x => x.EmployerContributions),
+            TotalEmployerCost = g.Sum(x => x.EmployerTotalCost),
+            PayslipCount = g.Count()
+        })
+        .OrderByDescending(x => x.PeriodNo)
+        .ThenBy(x => x.EmployeeName)
+        .ToList();
+
+    private sealed class TotalPaidByEmployeeItem
+    {
+        public Guid EmployeeUuid { get; set; }
+        public string EmployeeName { get; set; } = string.Empty;
+        public decimal TotalNetPaid { get; set; }
+        public decimal TotalGrossEarnings { get; set; }
+        public decimal TotalDeductions { get; set; }
+        public decimal TotalEmployerContributions { get; set; }
+        public decimal TotalEmployerCost { get; set; }
+        public int PayslipCount { get; set; }
+    }
+
+    private sealed class TotalPaidByEmployeePeriodItem
+    {
+        public Guid EmployeeUuid { get; set; }
+        public string EmployeeName { get; set; } = string.Empty;
+        public int PeriodNo { get; set; }
+        public DateOnly PeriodStart { get; set; }
+        public DateOnly PeriodEnd { get; set; }
+        public decimal TotalNetPaid { get; set; }
+        public decimal TotalGrossEarnings { get; set; }
+        public decimal TotalDeductions { get; set; }
+        public decimal TotalEmployerContributions { get; set; }
+        public decimal TotalEmployerCost { get; set; }
+        public int PayslipCount { get; set; }
+    }
+
+    private async Task LoadTotalPaidAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            var payslipResult = await ApiService.GetApiDataAsync<List<PayrollPayslipReportItemDTO>>("api/reports/payroll-payslips");
+            _payrollPayslipData.Clear();
+
+            if (payslipResult.IsSuccess && payslipResult.Data is not null)
+                _payrollPayslipData.AddRange(payslipResult.Data);
+            else
+                ToastService.Error(payslipResult.ErrorMessage ?? "Error al cargar total pagado por colaborador.");
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task SearchTerminationsAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            var result = await ApiService.GetApiDataAsync<List<TerminationListItemDTO>>("api/terminations/company/mine");
+            _terminationData.Clear();
+
+            if (!result.IsSuccess || result.Data is null)
+            {
+                ToastService.Error(result.ErrorMessage ?? "Error al cargar liquidaciones.");
+                return;
+            }
+
+            var query = result.Data.AsEnumerable();
+
+            if (!string.IsNullOrWhiteSpace(_terminationEmployeeSearch))
+                query = query.Where(x => x.EmployeeName.Contains(_terminationEmployeeSearch, StringComparison.OrdinalIgnoreCase));
+
+            if (_terminationFromDate.HasValue)
+                query = query.Where(x => x.TerminationDate >= _terminationFromDate.Value);
+
+            if (_terminationToDate.HasValue)
+                query = query.Where(x => x.TerminationDate <= _terminationToDate.Value);
+
+            _terminationData.AddRange(query.OrderByDescending(x => x.TerminationDate));
+        }
+        finally
+        {
+            _isLoading = false;
+        }
     }
 
     [Inject]

@@ -79,7 +79,7 @@
                         <tr>
                             <td>@item.EmployeeName</td>
                             <td>@item.WorkDate.ToString("dd/MM/yyyy")</td>
-                            <td>@(item.ExpectedStartTime?.ToString("HH:mm") ?? "-")</td>
+                            <td>@(FormatExpectedSchedule(item.ExpectedStartTime, item.ExpectedEndTime))</td>
                             <td>@FormatCostaRicaTime(item.CheckIn)</td>
                             <td>@FormatCostaRicaTime(item.CheckOut)</td>
                             <td>@(item.HoursWorked?.ToString("N2") ?? "-")</td>
@@ -132,6 +132,14 @@
     [Parameter] public bool IsLoading { get; set; }
     [Parameter] public string SelectedEmployeeName { get; set; } = "Todos";
     [Parameter] public string SelectedMonthText { get; set; } = string.Empty;
+
+    private static string FormatExpectedSchedule(TimeOnly? start, TimeOnly? end)
+    {
+        if (!start.HasValue && !end.HasValue)
+            return "-";
+
+        return $"{(start.HasValue ? start.Value.ToString("HH:mm") : "-")} - {(end.HasValue ? end.Value.ToString("HH:mm") : "-")}";
+    }
 
     private static string FormatCostaRicaTime(DateTime? value)
     {

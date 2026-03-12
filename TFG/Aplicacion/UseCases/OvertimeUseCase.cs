@@ -198,6 +198,25 @@ namespace Aplicacion.UseCases
             return true;
         }
 
+        public async Task<bool> CancelPending(Guid overtimeRequestUuid, Guid employeeUuid)
+        {
+            var request = await _db.OvertimeRequests
+                .FirstOrDefaultAsync(o =>
+                    o.Uuid == overtimeRequestUuid &&
+                    o.EmployeeUuid == employeeUuid &&
+                    o.Status == EntitiesStatus.Pending &&
+                    o.DeletedAt == null);
+
+            if (request is null)
+                return false;
+
+            request.DeletedAt = DateTime.UtcNow;
+            request.UpdatedAt = DateTime.UtcNow;
+
+            await _db.SaveChangesAsync();
+            return true;
+        }
+
         #endregion
 
         #region Validaciones

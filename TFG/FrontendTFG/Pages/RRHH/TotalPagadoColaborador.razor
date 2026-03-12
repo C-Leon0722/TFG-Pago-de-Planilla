@@ -1,0 +1,132 @@
+@page "/total-pagado-colaborador"
+@attribute [Authorize(Roles = $"{RoleConstants.RRHH},{RoleConstants.Admin}")]
+@using FrontendTFG.DTOs.Reports
+@using FrontendTFG.Utils
+@inject ApiService ApiService
+@inject IToastService ToastService
+
+<PageTitle>Total pagado por colaborador</PageTitle>
+
+<h1>Total pagado por colaborador</h1>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <div class="row g-2 align-items-end">
+            <div class="col-12 col-md-8">
+                <label class="form-label">Buscar colaborador</label>
+                <input class="form-control" @bind="_search" placeholder="Nombre del colaborador" />
+            </div>
+            <div class="col-12 col-md-4 d-flex justify-content-md-end">
+                <button class="btn btn-outline-secondary" @onclick="LoadAsync" disabled="@_isLoading">Refrescar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (_isLoading)
+{
+    <div class="spinner-border" role="status"></div>
+}
+else
+{
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-striped mb-0">
+                <thead>
+                    <tr>
+                        <th>Colaborador</th>
+                        <th class="text-end">Total pagado (neto)</th>
+                        <th class="text-end">Bruto acumulado</th>
+                        <th class="text-end">Deducciones acumuladas</th>
+                        <th class="text-end">Aportes patronales</th>
+                        <th class="text-end">Costo patrono</th>
+                        <th class="text-end">Cantidad colillas</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!FilteredItems.Any())
+                    {
+                        <tr><td colspan="7" class="text-center text-muted">Sin datos para mostrar.</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var item in FilteredItems)
+                        {
+                            <tr>
+                                <td>@item.EmployeeName</td>
+                                <td class="text-end fw-semibold">@Crc(item.TotalNetPaid)</td>
+                                <td class="text-end">@Crc(item.TotalGrossEarnings)</td>
+                                <td class="text-end">@Crc(item.TotalDeductions)</td>
+                                <td class="text-end">@Crc(item.TotalEmployerContributions)</td>
+                                <td class="text-end">@Crc(item.TotalEmployerCost)</td>
+                                <td class="text-end">@item.PayslipCount</td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@code {
+    private bool _isLoading;
+    private string _search = string.Empty;
+    private readonly List<PayrollPayslipReportItemDTO> _raw = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private IEnumerable<TotalPaidByEmployeeItem> FilteredItems => _raw
+        .GroupBy(x => new { x.EmployeeUuid, x.EmployeeName })
+        .Select(g => new TotalPaidByEmployeeItem
+        {
+            EmployeeUuid = g.Key.EmployeeUuid,
+            EmployeeName = g.Key.EmployeeName,
+            TotalNetPaid = g.Sum(x => x.NetPaid),
+            TotalGrossEarnings = g.Sum(x => x.GrossEarnings),
+            TotalDeductions = g.Sum(x => x.TotalDeductions),
+            TotalEmployerContributions = g.Sum(x => x.EmployerContributions),
+            TotalEmployerCost = g.Sum(x => x.EmployerTotalCost),
+            PayslipCount = g.Count()
+        })
+        .Where(x => string.IsNullOrWhiteSpace(_search) || x.EmployeeName.Contains(_search, StringComparison.OrdinalIgnoreCase))
+        .OrderByDescending(x => x.TotalNetPaid)
+        .ThenBy(x => x.EmployeeName)
+        .ToList();
+
+    private async Task LoadAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            var result = await ApiService.GetApiDataAsync<List<PayrollPayslipReportItemDTO>>("api/reports/payroll-payslips");
+            _raw.Clear();
+
+            if (result.IsSuccess && result.Data is not null)
+                _raw.AddRange(result.Data);
+            else
+                ToastService.Error(result.ErrorMessage ?? "Error al cargar total pagado por colaborador.");
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private static string Crc(decimal amount) => CurrencyFormatter.Format(amount);
+
+    private sealed class TotalPaidByEmployeeItem
+    {
+        public Guid EmployeeUuid { get; set; }
+        public string EmployeeName { get; set; } = string.Empty;
+        public decimal TotalNetPaid { get; set; }
+        public decimal TotalGrossEarnings { get; set; }
+        public decimal TotalDeductions { get; set; }
+        public decimal TotalEmployerContributions { get; set; }
+        public decimal TotalEmployerCost { get; set; }
+        public int PayslipCount { get; set; }
+    }
+}

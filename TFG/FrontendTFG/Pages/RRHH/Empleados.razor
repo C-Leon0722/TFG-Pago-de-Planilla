@@ -7,12 +7,12 @@
 @inject IToastService ToastService
 @inject IJSRuntime JSRuntime
 
-<h1>Gestión de Empleados</h1>
+<h1>Gestión de Colaboradores</h1>
 
 <div class="card mb-3">
     <div class="card-body">
         <button class="btn btn-success" @onclick="OpenCreateModalAsync">
-            + Agregar Nuevo Empleado
+            + Agregar Nuevo Colaborador
         </button>
     </div>
 </div>
@@ -23,12 +23,12 @@
 }
 else if (!_employees.Any())
 {
-    <div class="alert alert-info">No hay empleados registrados.</div>
+    <div class="alert alert-info">No hay colaboradores registrados.</div>
 }
 else
 {
     <div class="card">
-        <div class="card-header">Empleados</div>
+        <div class="card-header">Colaboradores</div>
         <div class="table-responsive">
             <table class="table mb-0">
                 <thead>
@@ -57,9 +57,6 @@ else
                                 <button class="btn btn-sm btn-outline-secondary me-1" @onclick="@(() => OpenAdjustmentsModalAsync(employee))">
                                     Ajustes
                                 </button>
-                                <button class="btn btn-sm btn-outline-danger" @onclick="@(() => DeleteEmployeeAsync(employee))">
-                                    Eliminar
-                                </button>
                             </td>
                         </tr>
                     }
@@ -76,7 +73,7 @@ else
         <div class="modal-dialog modal-dialog-centered modal-lg">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title">@(_isEditMode ? "Editar Empleado" : "Agregar Nuevo Empleado")</h5>
+                    <h5 class="modal-title">@(_isEditMode ? "Editar Colaborador" : "Agregar Nuevo Colaborador")</h5>
                     <button type="button" class="btn-close" @onclick="CloseCreateModal"></button>
                 </div>
                 <div class="modal-body">
@@ -191,7 +188,11 @@ else
 
                         <div class="col-12 col-md-6">
                             <label class="form-label">Salario base</label>
-                            <input type="number" min="0" step="0.01" class="form-control @(IsInvalid("BaseSalary") ? "is-invalid" : "")" @bind="_baseSalary" />
+                            <div class="input-group">
+                                <span class="input-group-text">?</span>
+                                <input type="number" min="250000" max="2500000" step="1000" class="form-control @(IsInvalid("BaseSalary") ? "is-invalid" : "")" @bind="_baseSalary" />
+                            </div>
+                            <small class="text-muted">Rango permitido: 250,000 a 2,500,000</small>
                         </div>
 
                         <div class="col-12">
@@ -690,7 +691,7 @@ else
                 return;
             }
 
-            ToastService.Success("Empleado creado exitosamente");
+            ToastService.Success("Colaborador creado exitosamente");
             CloseCreateModal();
             await LoadEmployeesAsync();
         }
@@ -739,7 +740,7 @@ else
                 return;
             }
 
-            ToastService.Success("Empleado actualizado exitosamente");
+            ToastService.Success("Colaborador actualizado exitosamente");
             CloseCreateModal();
             await LoadEmployeesAsync();
         }
@@ -747,23 +748,6 @@ else
         {
             _isCreating = false;
         }
-    }
-
-    private async Task DeleteEmployeeAsync(EmployeeSummaryDTO employee)
-    {
-        var ok = await JSRuntime.InvokeAsync<bool>("confirm", $"¿Eliminar a {employee.FullName}?");
-        if (!ok)
-            return;
-
-        var (isSuccess, errorMessage) = await ApiService.DeleteApiDataAsync($"api/employee-admin/{employee.Uuid}");
-        if (!isSuccess)
-        {
-            ToastService.Error(string.IsNullOrWhiteSpace(errorMessage) ? "error, intentalo mas tarde" : errorMessage);
-            return;
-        }
-
-        ToastService.Success("Empleado eliminado");
-        await LoadEmployeesAsync();
     }
 
     private async Task LoadAdjustmentDataAsync(Guid employeeUuid)

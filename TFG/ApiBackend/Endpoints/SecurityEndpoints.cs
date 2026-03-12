@@ -39,11 +39,16 @@ public static class SecurityEndpoints
         group.MapPut("/accounts/{accountUuid:guid}/status", async (
             Guid accountUuid,
             UpdateAccountStatusDTO dto,
+            ClaimsPrincipal principal,
             SecurityUseCase securityUseCase) =>
         {
             try
             {
-                var success = await securityUseCase.ToggleAccountStatusAsync(accountUuid, dto.Status);
+                var currentAccountUuid = Guid.TryParse(principal.FindFirst("AccountUuid")?.Value, out var parsedAccountUuid)
+                    ? parsedAccountUuid
+                    : (Guid?)null;
+
+                var success = await securityUseCase.ToggleAccountStatusAsync(accountUuid, dto.Status, currentAccountUuid);
                 return success ? Results.Ok() : Results.NotFound();
             }
             catch (ArgumentException ex)
@@ -55,11 +60,23 @@ public static class SecurityEndpoints
 
         group.MapPut("/accounts/{accountUuid:guid}/deactivate", async (
             Guid accountUuid,
+            ClaimsPrincipal principal,
             SecurityUseCase securityUseCase,
             [FromBody] object? _ = null) =>
         {
-            var success = await securityUseCase.DeactivateAccountAsync(accountUuid);
-            return success ? Results.Ok() : Results.NotFound();
+            try
+            {
+                var currentAccountUuid = Guid.TryParse(principal.FindFirst("AccountUuid")?.Value, out var parsedAccountUuid)
+                    ? parsedAccountUuid
+                    : (Guid?)null;
+
+                var success = await securityUseCase.DeactivateAccountAsync(accountUuid, currentAccountUuid);
+                return success ? Results.Ok() : Results.NotFound();
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.BadRequest(ex.Message);
+            }
         })
         .WithName("DeactivateAccount");
 
@@ -68,8 +85,15 @@ public static class SecurityEndpoints
             SecurityUseCase securityUseCase,
             [FromBody] object? _ = null) =>
         {
-            var success = await securityUseCase.ActivateAccountAsync(accountUuid);
-            return success ? Results.Ok() : Results.NotFound();
+            try
+            {
+                var success = await securityUseCase.ActivateAccountAsync(accountUuid);
+                return success ? Results.Ok() : Results.NotFound();
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.BadRequest(ex.Message);
+            }
         })
         .WithName("ActivateAccount");
 

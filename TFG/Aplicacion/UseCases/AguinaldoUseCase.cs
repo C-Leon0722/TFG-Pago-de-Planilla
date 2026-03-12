@@ -1,4 +1,5 @@
 ﻿using Aplicacion.DTOs.Employee;
+using Aplicacion.Services;
 using Dominio.Entidades;
 using Infrastructura.Contexto;
 using Microsoft.EntityFrameworkCore;
@@ -71,20 +72,6 @@ public sealed class BonusUseCase
 
         var periodDays = (periodEnd.DayNumber - periodStart.DayNumber) + 1;
 
-        var fallbackContractBase = await _db.EmploymentContracts
-            .AsNoTracking()
-            .Where(c => employeeUuids.Contains(c.EmployeeUuid) && c.DeletedAt == null)
-            .Where(c => c.StartDate <= periodEnd && (c.EndDate == null || c.EndDate >= periodStart))
-            .GroupBy(c => c.EmployeeUuid)
-            .Select(g => new
-            {
-                EmployeeUuid = g.Key,
-                BaseSalary = g.OrderByDescending(x => x.StartDate).Select(x => x.BaseSalary).FirstOrDefault()
-            })
-            .ToListAsync();
-
-        var fallbackMap = fallbackContractBase.ToDictionary(x => x.EmployeeUuid, x => x.BaseSalary);
-
         // Records existentes del año
         var existing = await _db.BonusRecords
             .Where(a => employeeUuids.Contains(a.EmployeeUuid) && a.Year == req.Year)
@@ -98,52 +85,24 @@ public sealed class BonusUseCase
         {
             baseMap.TryGetValue(empUuid, out var payslipBase);
 
-            var usingFallback = false;
             var baseAmount = payslipBase;
-
-            if (baseAmount <= 0 && fallbackMap.TryGetValue(empUuid, out var contractBase) && contractBase > 0)
-            {
-                employeeHireDates.TryGetValue(empUuid, out var hireDate);
-
-                var workedStart = hireDate > periodStart ? hireDate : periodStart;
-                if (workedStart <= periodEnd && periodDays > 0)
-                {
-                    var workedDays = (periodEnd.DayNumber - workedStart.DayNumber) + 1;
-                    var workFactor = workedDays / (decimal)periodDays;
-
-                    baseAmount = contractBase * 12m * workFactor;
-                }
-                else
-                {
-                    baseAmount = 0m;
-                }
-
-                usingFallback = true;
-            }
 
             if (baseAmount < 0)
                 baseAmount = 0;
 
-            var bonusAmount = decimal.Round(baseAmount / 12m, 2, MidpointRounding.AwayFromZero);
-
-            if (usingFallback)
-            {
-                bonusAmount = decimal.Round(baseAmount / 12m, 2, MidpointRounding.AwayFromZero);
-            }
+            var bonusAmount = PayrollCalculationService.CalculateBonusFromPaidSalaries(baseAmount);
 
             employeeNames.TryGetValue(empUuid, out var employeeName);
             employeeName ??= empUuid.ToString();
 
             if (existingMap.TryGetValue(empUuid, out var record))
             {
-                // Si está pagado, no lo tocamos para no dañar histórico
                 if (record.PaidAt is not null)
                 {
                     results.Add(ToResponse(record, employeeName));
                     continue;
                 }
 
-                // Actualizable (no pagado)
                 record.PeriodStart = periodStart;
                 record.PeriodEnd = periodEnd;
                 record.BaseAmount = baseAmount;

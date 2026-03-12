@@ -7,8 +7,21 @@
     background-color: rgba(0, 0, 0, 0.2);
 }
 
+.top-row .container-fluid {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
 .navbar-brand {
-    font-size: 1.1rem;
+    font-size: 1.05rem;
+    margin-right: 0;
+    line-height: 1.2;
+    white-space: normal;
+    word-break: break-word;
+    max-width: calc(100% - 56px);
+    padding-right: 0.5rem;
 }
 
 .bi {
@@ -39,7 +52,7 @@
 }
 
     .nav-item:first-of-type {
-        padding-top: 1rem;
+        padding-top: 1.5rem;
     }
 
     .nav-item:last-of-type {
@@ -69,18 +82,22 @@
     color: #ffffff;
 }
 
+@media (max-width: 640.98px) {
+    .navbar-brand {
+        font-size: 0.95rem;
+    }
+}
+
 @media (min-width: 641px) {
     .navbar-toggler {
         display: none;
     }
 
     .collapse {
-        /* Never collapse the sidebar for wide screens */
         display: block;
     }
 
     .nav-scrollable {
-        /* Allow sidebar to scroll for tall menus */
         height: calc(100vh - 3.5rem);
         overflow-y: auto;
     }

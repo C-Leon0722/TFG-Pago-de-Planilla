@@ -21,11 +21,14 @@ namespace ApiBackend.Endpoints
             {
                 try
                 {
+                    if (!dto.HoursRequested.HasValue)
+                        return Results.BadRequest(new { success = false, message = "Las horas extra son obligatorias." });
+
                     var employeeUuid = await ResolveEmployeeUuidAsync(principal, db);
                     if (!employeeUuid.HasValue)
                         return Results.BadRequest(new { success = false, message = UserFriendlyErrorMessages.NoEmployeeAssociated });
 
-                    var success = await app.RequestOvertime(employeeUuid.Value, dto.WorkDate, dto.HoursRequested, dto.RateType);
+                    var success = await app.RequestOvertime(employeeUuid.Value, dto.WorkDate, dto.HoursRequested.Value, dto.RateType);
                     return success 
                         ? Results.Ok(new { success = true, message = "Solicitud de horas extra creada exitosamente" })
                         : Results.BadRequest(new { success = false, message = "No se pudo crear la solicitud de horas extra" });
@@ -47,6 +50,18 @@ namespace ApiBackend.Endpoints
                     return Results.BadRequest("error, intentalo mas tarde");
 
                 return Results.Ok(await app.GetMine(employeeUuid.Value));
+            });
+
+            group.MapDelete("/{uuid:guid}", async (Guid uuid, ClaimsPrincipal principal, TFGContext db, OvertimeUseCase app) =>
+            {
+                var employeeUuid = await ResolveEmployeeUuidAsync(principal, db);
+                if (!employeeUuid.HasValue)
+                    return Results.BadRequest(new { success = false, message = UserFriendlyErrorMessages.NoEmployeeAssociated });
+
+                var success = await app.CancelPending(uuid, employeeUuid.Value);
+                return success
+                    ? Results.Ok(new { success = true, message = "Solicitud de horas extra cancelada." })
+                    : Results.BadRequest(new { success = false, message = "Solo puedes cancelar solicitudes pendientes." });
             });
 
             group.MapGet("/company/{uuid:required:guid}", async (Guid uuid, OvertimeUseCase app) =>
