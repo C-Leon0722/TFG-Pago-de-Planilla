@@ -1,4 +1,5 @@
-﻿using Aplicacion.Services;
+﻿using Aplicacion.DTOs.Employee.LeaveRequested;
+using Aplicacion.Services;
 using Dominio.Entidades;
 using Dominio.Enums;
 using Infrastructura.Contexto;
@@ -124,6 +125,162 @@ namespace Aplicacion.UseCases
                     o.EmployeeUu.CompanyUuid == companyUuid &&
                     o.DeletedAt == null)
                 .OrderByDescending(o => o.CreatedAt)
+                .ToListAsync();
+        }
+
+        public async Task<List<DirectorApprovalItemDTO>> GetPendingForDirector(Guid directorEmployeeUuid)
+        {
+            var director = await _db.Employees
+                .AsNoTracking()
+                .FirstOrDefaultAsync(e => e.Uuid == directorEmployeeUuid && e.DeletedAt == null);
+
+            if (director is null)
+                return [];
+
+            var query = _db.OvertimeRequests
+                .AsNoTracking()
+                .Include(o => o.EmployeeUu)
+                    .ThenInclude(e => e.PersonUu)
+                .Include(o => o.EmployeeUu)
+                    .ThenInclude(e => e.DepartmentUu)
+                .Where(o => o.DeletedAt == null)
+                .Where(o => o.Status == EntitiesStatus.Pending)
+                .Where(o => o.EmployeeUuid != directorEmployeeUuid);
+
+            if (director.DepartmentUuid.HasValue)
+            {
+                query = query.Where(o => o.EmployeeUu.DepartmentUuid == director.DepartmentUuid);
+            }
+            else
+            {
+                query = query.Where(o => o.EmployeeUu.CompanyUuid == director.CompanyUuid);
+            }
+
+            return await query
+                .OrderByDescending(o => o.CreatedAt)
+                .Select(o => new DirectorApprovalItemDTO
+                {
+                    RequestUuid = o.Uuid,
+                    EmployeeUuid = o.EmployeeUuid,
+                    EmployeeName = $"{o.EmployeeUu.PersonUu.FirstName} {o.EmployeeUu.PersonUu.LastName}",
+                    DepartmentName = o.EmployeeUu.DepartmentUu != null ? o.EmployeeUu.DepartmentUu.Name : "Sin departamento",
+                    LeaveTypeName = "Horas extra",
+                    Reason = $"Horas extra solicitadas: {o.HoursRequested:N2} h",
+                    StartDate = o.RequestDate.ToDateTime(TimeOnly.MinValue),
+                    EndDate = o.RequestDate.ToDateTime(TimeOnly.MinValue),
+                    TotalDays = Math.Round(o.HoursRequested / 8m, 2),
+                    Status = o.Status,
+                    CreatedAt = o.CreatedAt,
+                    ApprovedAt = o.UpdatedAt
+                })
+                .ToListAsync();
+        }
+
+        public async Task<List<DirectorApprovalItemDTO>> GetHistoryForDirector(Guid directorEmployeeUuid)
+        {
+            var director = await _db.Employees
+                .AsNoTracking()
+                .FirstOrDefaultAsync(e => e.Uuid == directorEmployeeUuid && e.DeletedAt == null);
+
+            if (director is null)
+                return [];
+
+            var query = _db.OvertimeRequests
+                .AsNoTracking()
+                .Include(o => o.EmployeeUu)
+                    .ThenInclude(e => e.PersonUu)
+                .Include(o => o.EmployeeUu)
+                    .ThenInclude(e => e.DepartmentUu)
+                .Where(o => o.DeletedAt == null)
+                .Where(o => o.Status == EntitiesStatus.Approved || o.Status == EntitiesStatus.Rejected)
+                .Where(o => o.EmployeeUuid != directorEmployeeUuid);
+
+            if (director.DepartmentUuid.HasValue)
+            {
+                query = query.Where(o => o.EmployeeUu.DepartmentUuid == director.DepartmentUuid);
+            }
+            else
+            {
+                query = query.Where(o => o.EmployeeUu.CompanyUuid == director.CompanyUuid);
+            }
+
+            return await query
+                .OrderByDescending(o => o.UpdatedAt ?? o.CreatedAt)
+                .Select(o => new DirectorApprovalItemDTO
+                {
+                    RequestUuid = o.Uuid,
+                    EmployeeUuid = o.EmployeeUuid,
+                    EmployeeName = $"{o.EmployeeUu.PersonUu.FirstName} {o.EmployeeUu.PersonUu.LastName}",
+                    DepartmentName = o.EmployeeUu.DepartmentUu != null ? o.EmployeeUu.DepartmentUu.Name : "Sin departamento",
+                    LeaveTypeName = "Horas extra",
+                    Reason = $"Horas extra solicitadas: {o.HoursRequested:N2} h",
+                    StartDate = o.RequestDate.ToDateTime(TimeOnly.MinValue),
+                    EndDate = o.RequestDate.ToDateTime(TimeOnly.MinValue),
+                    TotalDays = Math.Round(o.HoursRequested / 8m, 2),
+                    Status = o.Status,
+                    CreatedAt = o.CreatedAt,
+                    ApprovedAt = o.UpdatedAt
+                })
+                .ToListAsync();
+        }
+
+        public async Task<List<DirectorApprovalItemDTO>> GetPendingByCompany(Guid companyUuid)
+        {
+            return await _db.OvertimeRequests
+                .AsNoTracking()
+                .Include(o => o.EmployeeUu)
+                    .ThenInclude(e => e.PersonUu)
+                .Include(o => o.EmployeeUu)
+                    .ThenInclude(e => e.DepartmentUu)
+                .Where(o => o.DeletedAt == null)
+                .Where(o => o.Status == EntitiesStatus.Pending)
+                .Where(o => o.EmployeeUu.CompanyUuid == companyUuid)
+                .OrderByDescending(o => o.CreatedAt)
+                .Select(o => new DirectorApprovalItemDTO
+                {
+                    RequestUuid = o.Uuid,
+                    EmployeeUuid = o.EmployeeUuid,
+                    EmployeeName = $"{o.EmployeeUu.PersonUu.FirstName} {o.EmployeeUu.PersonUu.LastName}",
+                    DepartmentName = o.EmployeeUu.DepartmentUu != null ? o.EmployeeUu.DepartmentUu.Name : "Sin departamento",
+                    LeaveTypeName = "Horas extra",
+                    Reason = $"Horas extra solicitadas: {o.HoursRequested:N2} h",
+                    StartDate = o.RequestDate.ToDateTime(TimeOnly.MinValue),
+                    EndDate = o.RequestDate.ToDateTime(TimeOnly.MinValue),
+                    TotalDays = Math.Round(o.HoursRequested / 8m, 2),
+                    Status = o.Status,
+                    CreatedAt = o.CreatedAt,
+                    ApprovedAt = o.UpdatedAt
+                })
+                .ToListAsync();
+        }
+
+        public async Task<List<DirectorApprovalItemDTO>> GetHistoryByCompany(Guid companyUuid)
+        {
+            return await _db.OvertimeRequests
+                .AsNoTracking()
+                .Include(o => o.EmployeeUu)
+                    .ThenInclude(e => e.PersonUu)
+                .Include(o => o.EmployeeUu)
+                    .ThenInclude(e => e.DepartmentUu)
+                .Where(o => o.DeletedAt == null)
+                .Where(o => o.Status == EntitiesStatus.Approved || o.Status == EntitiesStatus.Rejected)
+                .Where(o => o.EmployeeUu.CompanyUuid == companyUuid)
+                .OrderByDescending(o => o.UpdatedAt ?? o.CreatedAt)
+                .Select(o => new DirectorApprovalItemDTO
+                {
+                    RequestUuid = o.Uuid,
+                    EmployeeUuid = o.EmployeeUuid,
+                    EmployeeName = $"{o.EmployeeUu.PersonUu.FirstName} {o.EmployeeUu.PersonUu.LastName}",
+                    DepartmentName = o.EmployeeUu.DepartmentUu != null ? o.EmployeeUu.DepartmentUu.Name : "Sin departamento",
+                    LeaveTypeName = "Horas extra",
+                    Reason = $"Horas extra solicitadas: {o.HoursRequested:N2} h",
+                    StartDate = o.RequestDate.ToDateTime(TimeOnly.MinValue),
+                    EndDate = o.RequestDate.ToDateTime(TimeOnly.MinValue),
+                    TotalDays = Math.Round(o.HoursRequested / 8m, 2),
+                    Status = o.Status,
+                    CreatedAt = o.CreatedAt,
+                    ApprovedAt = o.UpdatedAt
+                })
                 .ToListAsync();
         }
 

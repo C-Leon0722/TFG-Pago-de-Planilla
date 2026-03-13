@@ -27,6 +27,10 @@ namespace Aplicacion.UseCases
             if (employee is null)
                 throw new InvalidOperationException("Empleado no válido");
 
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            if (dto.TerminationDate != today)
+                throw new InvalidOperationException("La fecha de liquidación debe ser el día de hoy; no puede ser anterior ni posterior.");
+
             if (dto.TerminationDate < employee.HireDate)
                 throw new InvalidOperationException("La fecha de liquidación no puede ser menor a la fecha de contratación.");
 
@@ -89,6 +93,10 @@ namespace Aplicacion.UseCases
 
             if (employee is null)
                 throw new InvalidOperationException("Empleado no válido");
+
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            if (dto.TerminationDate != today)
+                throw new InvalidOperationException("La fecha de liquidación debe ser el día de hoy; no puede ser anterior ni posterior.");
 
             if (dto.TerminationDate < employee.HireDate)
                 throw new InvalidOperationException("La fecha de liquidación no puede ser menor a la fecha de contratación.");

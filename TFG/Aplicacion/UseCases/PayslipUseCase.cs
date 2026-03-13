@@ -91,7 +91,7 @@ namespace Aplicacion.UseCases
 
         public async Task<PayslipDetailDTO?> GetDetailForAdmin(Guid payslipUuid)
         {
-            return await _db.Payslips
+            var detail = await _db.Payslips
                 .AsNoTracking()
                 .Where(p => p.Uuid == payslipUuid)
                 .Select(p => new PayslipDetailDTO
@@ -138,6 +138,9 @@ namespace Aplicacion.UseCases
                     }).ToList()
                 })
                 .FirstOrDefaultAsync();
+
+            NormalizePayslipDeductions(detail);
+            return detail;
         }
 
         public async Task<Payslip?> GetByUuid(Guid uuid)
@@ -158,7 +161,7 @@ namespace Aplicacion.UseCases
 
         public async Task<PayslipDetailDTO?> GetMineDetail(Guid employeeUuid, Guid payslipUuid)
         {
-            return await _db.Payslips
+            var detail = await _db.Payslips
                 .AsNoTracking()
                 .Where(p => p.EmployeeUuid == employeeUuid && p.Uuid == payslipUuid)
                 .Select(p => new PayslipDetailDTO
@@ -205,15 +208,21 @@ namespace Aplicacion.UseCases
                     }).ToList()
                 })
                 .FirstOrDefaultAsync();
+
+            NormalizePayslipDeductions(detail);
+            return detail;
         }
 
         public async Task<bool> AddManualBonusAsync(Guid payslipUuid, decimal amount, decimal units = 1m)
         {
-            if (amount <= 0)
-                throw new ArgumentException("El monto del bono debe ser mayor a 0.");
+            if (amount < 1_000m)
+                throw new ArgumentException("El monto del bono debe ser mayor o igual a 1,000.");
 
             if (amount > 4_000_000m)
                 throw new ArgumentException("El monto del bono no puede ser mayor a 4,000,000.");
+
+            if (amount % 500m != 0)
+                throw new ArgumentException("El monto del bono debe aplicarse en incrementos de 500.");
 
             if (units <= 0)
                 throw new ArgumentException("Las unidades del bono deben ser mayores a 0.");
@@ -225,6 +234,10 @@ namespace Aplicacion.UseCases
 
             if (payslip is null || payslip.PayrollRunUu?.PeriodUu is null)
                 return false;
+
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            if (payslip.PayrollRunUu.PeriodUu.EndDate < today)
+                throw new ArgumentException("La planilla de ese período ya cerró. El bono debe aplicarse al siguiente período.");
 
             var bonusEarningTypeUuid = await GetOrCreateBonusEarningTypeAsync();
 
@@ -621,6 +634,25 @@ namespace Aplicacion.UseCases
         {
             var payDateStart = DateTime.SpecifyKind(period.PayDate.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
             return payDateStart.AddHours(-_options.Cutoffs.OvertimeApprovalHoursBeforePayDate);
+        }
+
+        private static void NormalizePayslipDeductions(PayslipDetailDTO? detail)
+        {
+            if (detail?.Deductions is null || detail.Deductions.Count == 0)
+                return;
+
+            detail.Deductions = detail.Deductions
+                .GroupBy(d => new { d.TypeCode, d.TypeName, d.PercentageRate })
+                .Select(g => new PayslipDeductionItemDTO
+                {
+                    TypeCode = g.Key.TypeCode,
+                    TypeName = g.Key.TypeName,
+                    PercentageRate = g.Key.PercentageRate,
+                    Amount = g.Sum(x => x.Amount)
+                })
+                .Where(d => !(string.Equals(d.TypeCode, "RENTA", StringComparison.OrdinalIgnoreCase) && d.Amount <= 1m))
+                .OrderByDescending(d => d.Amount)
+                .ToList();
         }
     }
 }

@@ -5,7 +5,7 @@
     Task SetAccessTokenAsync(string token, DateTime expiration);
     Task RemoveAccessTokenAsync();
     Task<bool> IsAccessTokenExpiredAsync();
-    Task<bool> RefreshAccessTokenAsync(HttpClient httpClient);
+    Task<bool> RefreshAccessTokenAsync(HttpClient httpClient, bool forceRefresh = false);
 
     Task<string> GetRefreshTokenAsync();
     Task SetRefreshTokenAsync(string refreshToken);

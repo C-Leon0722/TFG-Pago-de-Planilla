@@ -164,8 +164,8 @@ public class ReportUseCase
                     WorkDate = date,
                     ExpectedStartTime = expectedStart,
                     ExpectedEndTime = expectedEnd,
-                    CheckIn = attendance?.CheckIn,
-                    CheckOut = attendance?.CheckOut,
+                    CheckIn = attendance?.CheckIn.HasValue == true ? NormalizeAsUtc(attendance.CheckIn.Value) : null,
+                    CheckOut = attendance?.CheckOut.HasValue == true ? NormalizeAsUtc(attendance.CheckOut.Value) : null,
                     HoursWorked = attendance?.HoursWorked,
                     Status = status,
                     MinutesLate = minutesLate
@@ -324,7 +324,7 @@ public class ReportUseCase
             settings.SocialSecurity.EmployerContributionsRates.CcssSem +
             settings.SocialSecurity.EmployerContributionsRates.CcssIvm +
             settings.SocialSecurity.EmployerContributionsRates.BancoPopularEmployerOther +
-            settings.SocialSecurity.EmployerContributionsRates.AsignacionesFamiliares +
+            settings.SocialSecurity. EmployerContributionsRates.AsignacionesFamiliares +
             settings.SocialSecurity.EmployerContributionsRates.Imas +
             settings.SocialSecurity.EmployerContributionsRates.Ina +
             settings.SocialSecurity.EmployerContributionsRates.BancoPopularEmployerLpt +
@@ -388,15 +388,20 @@ public class ReportUseCase
         return (true, (int)Math.Round(delay.TotalMinutes));
     }
 
+    private static DateTime NormalizeAsUtc(DateTime value)
+    {
+        if (value.Kind == DateTimeKind.Utc)
+            return value;
+
+        if (value.Kind == DateTimeKind.Local)
+            return value.ToUniversalTime();
+
+        return DateTime.SpecifyKind(value, DateTimeKind.Utc);
+    }
+
     private static DateTime ToBusinessLocalTime(DateTime value)
     {
-        var utc = value.Kind switch
-        {
-            DateTimeKind.Utc => value,
-            DateTimeKind.Local => value.ToUniversalTime(),
-            _ => DateTime.SpecifyKind(value, DateTimeKind.Utc)
-        };
-
+        var utc = NormalizeAsUtc(value);
         return TimeZoneInfo.ConvertTimeFromUtc(utc, BusinessTimeZone);
     }
 

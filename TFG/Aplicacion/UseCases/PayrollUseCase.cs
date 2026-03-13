@@ -18,6 +18,14 @@ namespace Aplicacion.UseCases
         private readonly TFGContext _db;
         private readonly IPayrollRuntimeSettingsService _runtimeSettingsService;
         private PayrollCROptions _options;
+        private static readonly HashSet<string> AutoCalculatedDeductionCodes = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "CCSS_SEM",
+            "CCSS_IVM",
+            "BANCO_POPULAR_EMP",
+            "CCSS_BPOP_TOTAL",
+            "RENTA"
+        };
 
         public PayrollUseCase(TFGContext db, IOptions<PayrollCROptions> options, IPayrollRuntimeSettingsService runtimeSettingsService)
         {
@@ -485,7 +493,6 @@ namespace Aplicacion.UseCases
         private async Task<decimal> ApplyEmployeeDeductions(Guid payslipUuid, Guid employeeUuid, PayrollPeriod period, decimal gross)
         {
             decimal total = 0;
-            var statutoryRates = GetStatutoryRates();
 
             var deductions = await _db.EmployeeDeductions
                 .Include(ed => ed.DeductionTypeUu)
@@ -499,7 +506,8 @@ namespace Aplicacion.UseCases
 
             foreach (var deduction in deductions)
             {
-                if (deduction.DeductionTypeUu is not null && statutoryRates.ContainsKey(deduction.DeductionTypeUu.Code))
+                var code = deduction.DeductionTypeUu?.Code;
+                if (!string.IsNullOrWhiteSpace(code) && AutoCalculatedDeductionCodes.Contains(code))
                     continue;
 
                 var amount = deduction.Amount;
@@ -1124,6 +1132,10 @@ namespace Aplicacion.UseCases
                 if (calendar != null && empDed.Frequency != calendar.Frequency)
                     continue;
 
+                var code = empDed.DeductionTypeUu?.Code;
+                if (!string.IsNullOrWhiteSpace(code) && AutoCalculatedDeductionCodes.Contains(code))
+                    continue;
+
                 var deductionAmount = empDed.Amount;
 
                 if (TryGetPercentageRateFromCode(empDed.DeductionTypeUu?.Code, out var percentage))
@@ -1135,7 +1147,7 @@ namespace Aplicacion.UseCases
 
                 deductions.Add(new DeductionLineDTO
                 {
-                    TypeName = empDed.DeductionTypeUu.Name,
+                    TypeName = empDed.DeductionTypeUu?.Name ?? "Deducción",
                     Amount = deductionAmount
                 });
             }

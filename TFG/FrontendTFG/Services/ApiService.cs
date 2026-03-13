@@ -47,6 +47,48 @@ namespace FrontendTFG.Services
 
         public async Task<(bool IsSuccess, byte[]? Data, string? FileName, string? ContentType, string? ErrorMessage)> DownloadFileAsync(string apiRequest, CancellationToken cancellationToken = default)
         {
+            try
+            {
+                if (await _accessTokenService.IsAccessTokenExpiredAsync())
+                {
+                    if (!await RefreshTokenAsync())
+                    {
+                        await HandleUnauthorizedAsync();
+                        return (false, null, null, null, "Sesión expirada. Redirigiendo a login...");
+                    }
+                }
+
+                var firstTry = await SendDownloadRequestAsync(apiRequest, cancellationToken);
+                if (firstTry.IsSuccess)
+                    return firstTry;
+
+                if (firstTry.ErrorMessage == "401")
+                {
+                    if (await RefreshTokenAsync(forceRefresh: true))
+                    {
+                        var retry = await SendDownloadRequestAsync(apiRequest, cancellationToken);
+                        if (retry.IsSuccess)
+                            return retry;
+                    }
+
+                    await HandleUnauthorizedAsync();
+                    return (false, null, null, null, "Sesión expirada. Redirigiendo a login...");
+                }
+
+                return firstTry;
+            }
+            catch (OperationCanceledException)
+            {
+                return (false, null, null, null, "La solicitud fue cancelada.");
+            }
+            catch
+            {
+                return (false, null, null, null, "error, intentalo mas tarde");
+            }
+        }
+
+        private async Task<(bool IsSuccess, byte[]? Data, string? FileName, string? ContentType, string? ErrorMessage)> SendDownloadRequestAsync(string apiRequest, CancellationToken cancellationToken)
+        {
             var request = new HttpRequestMessage(HttpMethod.Get, apiRequest);
 
             var token = await _accessTokenService.GetAccessTokenAsync();
@@ -58,6 +100,9 @@ namespace FrontendTFG.Services
             var response = await _httpClient.SendAsync(request, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
+                if ((int)response.StatusCode == 401)
+                    return (false, null, null, null, "401");
+
                 return (false, null, null, null, "error, intentalo mas tarde");
             }
 
@@ -81,7 +126,7 @@ namespace FrontendTFG.Services
             {
                 if (!isRetry && await _accessTokenService.IsAccessTokenExpiredAsync())
                 {
-                    if (!await RefreshTokenAsync())
+                    if (!await RefreshTokenAsync(forceRefresh: false))
                     {
                         await HandleUnauthorizedAsync();
                         return new ApiResult<T>
@@ -97,7 +142,7 @@ namespace FrontendTFG.Services
 
                 if (result.StatusCode == 401 && !isRetry)
                 {
-                    if (await RefreshTokenAsync())
+                    if (await RefreshTokenAsync(forceRefresh: true))
                     {
                         return await ExecuteWithRetryAsync<T>(method, endpoint, data, cancellationToken, isRetry: true);
                     }
@@ -176,17 +221,17 @@ namespace FrontendTFG.Services
             };
         }
 
-        private async Task<bool> RefreshTokenAsync()
+        private async Task<bool> RefreshTokenAsync(bool forceRefresh = false)
         {
             await _refreshLock.WaitAsync();
             try
             {
-                if (!await _accessTokenService.IsAccessTokenExpiredAsync())
+                if (!forceRefresh && !await _accessTokenService.IsAccessTokenExpiredAsync())
                 {
                     return true;
                 }
 
-                return await _accessTokenService.RefreshAccessTokenAsync(_httpClient);
+                return await _accessTokenService.RefreshAccessTokenAsync(_httpClient, forceRefresh);
             }
             catch
             {

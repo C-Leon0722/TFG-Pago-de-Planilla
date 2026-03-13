@@ -18,6 +18,8 @@ public class AuthServiceTests
         // Arrange: contexto aislado en memoria para no depender de BD real.
         await using var db = BuildContext();
 
+        #region Add Neccesary Data
+
         var company = new Company
         {
             Uuid = Guid.NewGuid(),
@@ -100,6 +102,8 @@ public class AuthServiceTests
         db.AccountCredentials.Add(credential);
         db.AccountTokens.Add(token);
         await db.SaveChangesAsync();
+
+        #endregion
 
         var auth = new AuthService(db, BuildJwtService());
 

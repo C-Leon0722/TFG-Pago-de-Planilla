@@ -111,24 +111,19 @@
             return;
         }
 
-        if (_model.TerminationDate > DateOnly.FromDateTime(DateTime.Today))
-        {
-            _invalidFields.Add("TerminationDate");
-            ToastService.Warning("La fecha de liquidación no puede estar en el futuro.");
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(_model.Reason))
-        {
-            _invalidFields.Add("Reason");
-            ToastService.Warning("El motivo de liquidación es requerido.");
-            return;
-        }
-
         _isLoading = true;
         try
         {
-            var calc = await ApiService.PostApiDataAsync<TerminationCalculationDTO>("api/terminations/calculate", _model);
+            var previewRequest = new CreateTerminationDTO
+            {
+                EmployeeUuid = _model.EmployeeUuid,
+                TerminationDate = DateOnly.FromDateTime(DateTime.Today),
+                Reason = string.IsNullOrWhiteSpace(_model.Reason) ? "SIMULACION" : _model.Reason.Trim(),
+                IsWithEmployerLiability = _model.IsWithEmployerLiability,
+                PayNotice = _model.PayNotice
+            };
+
+            var calc = await ApiService.PostApiDataAsync<TerminationCalculationDTO>("api/terminations/calculate", previewRequest);
             if (!calc.IsSuccess || calc.Data is null)
             {
                 ToastService.Error(calc.ErrorMessage ?? "error, intentalo mas tarde");

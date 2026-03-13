@@ -12,6 +12,8 @@ namespace Aplicacion.Services
         private readonly TFGContext _db;
         private readonly JwtService _jwt;
 
+        private const int DeviceMaxLength = 120;
+        private const int IpMaxLength = 45;
 
         public AuthService(TFGContext db, JwtService jwt)
         {
@@ -73,6 +75,8 @@ namespace Aplicacion.Services
 
             //crear refresh token
             var refreshToken = _jwt.GenerateRefreshToken();
+            var ipAddress = TruncateOrNull(dto.IpAddress, IpMaxLength);
+            var userAgent = TruncateOrNull(dto.UserAgent, DeviceMaxLength);
 
             var affected = await _db.AccountTokens
                 .Where(model => model.Uuid == account.AccountTokens.Uuid)
@@ -81,8 +85,8 @@ namespace Aplicacion.Services
                     .SetProperty(m => m.RefreshTokenExpiration, DateTime.UtcNow.AddDays(14))
                     .SetProperty(m => m.TokenVersion, account.AccountTokens.TokenVersion + 1)
                     .SetProperty(m => m.RevokedAt, (DateTime?)null)
-                    .SetProperty(m => m.Ip, dto.IpAddress)
-                    .SetProperty(m => m.Device, dto.UserAgent)
+                    .SetProperty(m => m.Ip, ipAddress)
+                    .SetProperty(m => m.Device, userAgent)
                     );
             if (affected != 1)
                 throw new UnauthorizedAccessException("Credenciales inválidas");
@@ -193,6 +197,17 @@ namespace Aplicacion.Services
                 PhoneNumber = account.PersonUu.Phone,
                 RoleName = account.RoleUu!.Name
             };
+        }
+
+        private static string? TruncateOrNull(string? value, int maxLength)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                return null;
+
+            var trimmed = value.Trim();
+            return trimmed.Length <= maxLength
+                ? trimmed
+                : trimmed[..maxLength];
         }
     }
 }

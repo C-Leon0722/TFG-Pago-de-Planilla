@@ -13,7 +13,6 @@ public class LeaveRequestVacationTests
     [Fact]
     public async Task RequestVacations_WithAvailableDays_ShouldCreatePendingRequest()
     {
-        // Arrange: colaborador activo con más de 1 año de antigüedad (debe tener días disponibles).
         await using var db = BuildContext();
 
         var employee = new Employee
@@ -53,10 +52,9 @@ public class LeaveRequestVacationTests
             Reason = "Vacaciones familiares"
         };
 
-        // Act
+
         var created = await useCase.RequestVacations(employee.Uuid, dto);
 
-        // Assert: solicitud creada en estado pendiente.
         Assert.True(created);
 
         var savedRequest = await db.LeaveRequests

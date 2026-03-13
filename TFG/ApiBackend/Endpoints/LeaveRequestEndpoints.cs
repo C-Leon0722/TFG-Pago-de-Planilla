@@ -1,4 +1,5 @@
 ﻿using Aplicacion.DTOs.Employee.LeaveRequested;
+using Aplicacion.Services;
 using Aplicacion.UseCases;
 using Dominio.Entidades;
 using Infrastructura.Contexto;
@@ -23,22 +24,44 @@ public static class LeaveRequestEndpoints
         // Solicitar vacaciones
         group.MapPost("/vacation", async (CreateLeaveRequestDTO dto, ClaimsPrincipal principal, LeaveRequestUseCase app) =>
         {
-            var employeeUuid = principal.GetEmployeeUuid();
+            try
+            {
+                var employeeUuid = principal.GetEmployeeUuid();
 
-            var success = await app.RequestVacations(employeeUuid, dto);
+                var success = await app.RequestVacations(employeeUuid, dto);
 
-            return success ? Results.Ok() : Results.BadRequest("No se pudo crear la solicitud");
+                return success ? Results.Ok() : Results.BadRequest("No se pudo crear la solicitud");
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.BadRequest(ex.Message);
+            }
+            catch
+            {
+                return Results.BadRequest(UserFriendlyErrorMessages.OperationFailed);
+            }
         })
         .WithName("RequestVacations");
 
         // Solicitar incapacidad
         group.MapPost("/incapacity", async (CreateLeaveRequestIncapacityDTO dto, ClaimsPrincipal principal, LeaveRequestUseCase app) =>
         {
-            var employeeUuid = principal.GetEmployeeUuid();
+            try
+            {
+                var employeeUuid = principal.GetEmployeeUuid();
 
-            var success = await app.RequestIncapacity(employeeUuid, dto);
+                var success = await app.RequestIncapacity(employeeUuid, dto);
 
-            return success ? Results.Ok() : Results.BadRequest("Solicitud de incapacidad inválida");
+                return success ? Results.Ok() : Results.BadRequest("Solicitud de incapacidad inválida");
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.BadRequest(ex.Message);
+            }
+            catch
+            {
+                return Results.BadRequest(UserFriendlyErrorMessages.OperationFailed);
+            }
         });
 
         // Ver mis solicitudes
@@ -70,14 +93,19 @@ public static class LeaveRequestEndpoints
         .WithName("GetMyVacationBalance");
 
         // Ver solicitudes pendientes para director
-        group.MapGet("/pending", async (ClaimsPrincipal principal, TFGContext db, LeaveRequestUseCase app) =>
+        group.MapGet("/pending", async (ClaimsPrincipal principal, TFGContext db, LeaveRequestUseCase app, OvertimeUseCase overtimeApp) =>
         {
             var employeeUuid = principal.GetEmployeeUuid();
 
             if (principal.IsInRole("Director"))
             {
-                var data = await app.GetPendingForDirector(employeeUuid);
-                return Results.Ok(data);
+                var leaveData = await app.GetPendingForDirector(employeeUuid);
+                var overtimeData = await overtimeApp.GetPendingForDirector(employeeUuid);
+                var combined = leaveData.Concat(overtimeData)
+                    .OrderByDescending(x => x.CreatedAt)
+                    .ToList();
+
+                return Results.Ok(combined);
             }
 
             if (principal.IsInRole("Admin") || principal.IsInRole("RRHH"))
@@ -90,8 +118,13 @@ public static class LeaveRequestEndpoints
                 if (companyUuid == Guid.Empty)
                     return Results.BadRequest("No se pudo determinar la compañía.");
 
-                var data = await app.GetPendingByCompany(companyUuid);
-                return Results.Ok(data);
+                var leaveData = await app.GetPendingByCompany(companyUuid);
+                var overtimeData = await overtimeApp.GetPendingByCompany(companyUuid);
+                var combined = leaveData.Concat(overtimeData)
+                    .OrderByDescending(x => x.CreatedAt)
+                    .ToList();
+
+                return Results.Ok(combined);
             }
 
             return Results.Forbid();
@@ -99,14 +132,19 @@ public static class LeaveRequestEndpoints
         .WithName("GetPendingLeaveRequestsForDirector");
 
         // Ver historial de solicitudes para director
-        group.MapGet("/history", async (ClaimsPrincipal principal, TFGContext db, LeaveRequestUseCase app) =>
+        group.MapGet("/history", async (ClaimsPrincipal principal, TFGContext db, LeaveRequestUseCase app, OvertimeUseCase overtimeApp) =>
         {
             var employeeUuid = principal.GetEmployeeUuid();
 
             if (principal.IsInRole("Director"))
             {
-                var data = await app.GetHistoryForDirector(employeeUuid);
-                return Results.Ok(data);
+                var leaveData = await app.GetHistoryForDirector(employeeUuid);
+                var overtimeData = await overtimeApp.GetHistoryForDirector(employeeUuid);
+                var combined = leaveData.Concat(overtimeData)
+                    .OrderByDescending(x => x.ApprovedAt ?? x.CreatedAt)
+                    .ToList();
+
+                return Results.Ok(combined);
             }
 
             if (principal.IsInRole("Admin") || principal.IsInRole("RRHH"))
@@ -119,8 +157,13 @@ public static class LeaveRequestEndpoints
                 if (companyUuid == Guid.Empty)
                     return Results.BadRequest("No se pudo determinar la compañía.");
 
-                var data = await app.GetHistoryByCompany(companyUuid);
-                return Results.Ok(data);
+                var leaveData = await app.GetHistoryByCompany(companyUuid);
+                var overtimeData = await overtimeApp.GetHistoryByCompany(companyUuid);
+                var combined = leaveData.Concat(overtimeData)
+                    .OrderByDescending(x => x.ApprovedAt ?? x.CreatedAt)
+                    .ToList();
+
+                return Results.Ok(combined);
             }
 
             return Results.Forbid();

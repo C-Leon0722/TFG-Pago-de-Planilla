@@ -31,7 +31,7 @@
                     else if (_todayRecord.CheckIn.HasValue && !_todayRecord.CheckOut.HasValue)
                     {
                         <div class="alert alert-info mb-0">
-                            Entrada registrada: @_todayRecord.CheckIn.Value.ToLocalTime().ToString("hh:mm tt")
+                            Entrada registrada: @FormatCostaRicaTime(_todayRecord.CheckIn)
                             @if (_todayRecord.ExpectedStartTime.HasValue)
                             {
                                 <span class="ms-2">(Horario: @_todayRecord.ExpectedStartTime.Value.ToString("HH:mm"))</span>
@@ -49,8 +49,8 @@
                     else
                     {
                         <div class="alert alert-success mb-0">
-                            Jornada cerrada. Entrada: @_todayRecord.CheckIn?.ToLocalTime().ToString("hh:mm tt") -
-                            Salida: @_todayRecord.CheckOut?.ToLocalTime().ToString("hh:mm tt")
+                            Jornada cerrada. Entrada: @FormatCostaRicaTime(_todayRecord.CheckIn) -
+                            Salida: @FormatCostaRicaTime(_todayRecord.CheckOut)
                             @{ var closedStatus = GetAttendanceStatus(_todayRecord); }
                             @if (closedStatus == "Tiempo Extra")
                             {
@@ -113,8 +113,8 @@
                             <tr>
                                 <td>@item.WorkDate.ToString("dd/MM/yyyy")</td>
                                 <td>@FormatExpectedSchedule(item.ExpectedStartTime, item.ExpectedEndTime)</td>
-                                <td>@(item.CheckIn?.ToLocalTime().ToString("hh:mm tt") ?? "-")</td>
-                                <td>@(item.CheckOut?.ToLocalTime().ToString("hh:mm tt") ?? "-")</td>
+                                <td>@(FormatCostaRicaTime(item.CheckIn) ?? "-")</td>
+                                <td>@(FormatCostaRicaTime(item.CheckOut) ?? "-")</td>
                                 <td>@(item.HoursWorked.HasValue ? item.HoursWorked.Value.ToString("N2") : "-")</td>
                                 <td>@(item.IsLate ? item.MinutesLate.ToString() : "-")</td>
                                 <td>
@@ -299,7 +299,7 @@
 
         if (attendance.ExpectedEndTime.HasValue)
         {
-            var checkOutLocal = attendance.CheckOut.Value.ToLocalTime();
+            var checkOutLocal = ToCostaRicaTime(attendance.CheckOut.Value);
             var expectedEnd = attendance.WorkDate.ToDateTime(attendance.ExpectedEndTime.Value);
             if ((checkOutLocal - expectedEnd).TotalMinutes > 30)
                 return "Tiempo Extra";
@@ -309,6 +309,26 @@
             return "Tardia";
 
         return "Completo";
+    }
+
+    private static string? FormatCostaRicaTime(DateTime? value)
+    {
+        if (!value.HasValue)
+            return null;
+
+        return ToCostaRicaTime(value.Value).ToString("hh:mm tt");
+    }
+
+    private static DateTime ToCostaRicaTime(DateTime value)
+    {
+        var utc = value.Kind switch
+        {
+            DateTimeKind.Utc => value,
+            DateTimeKind.Local => value.ToUniversalTime(),
+            _ => DateTime.SpecifyKind(value, DateTimeKind.Utc)
+        };
+
+        return utc.AddHours(-6);
     }
 
     private static string GetStatusBadge(string status) => status switch

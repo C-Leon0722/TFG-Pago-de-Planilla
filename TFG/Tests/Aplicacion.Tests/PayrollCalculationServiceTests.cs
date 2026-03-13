@@ -111,4 +111,37 @@ public class PayrollCalculationServiceTests
 
         Assert.Equal(expected, result);
     }
+
+    [Fact]
+    public void CalculateCombinedCcssAndIncomeTax_ShouldMatchExpectedTotalDeductions()
+    {
+        // Arrange
+        var rates = new EmployeeDeductionsRatesOptions
+        {
+            CcssSem = 0.0550m,
+            CcssIvm = 0.0433m,
+            BancoPopularEmployee = 0.0100m
+        };
+
+        var brackets = new List<IncomeTaxBracketOptions>
+        {
+            new() { UpTo = 918000m, Rate = 0m },
+            new() { UpTo = 1347000m, Rate = 0.10m },
+            new() { UpTo = 2364000m, Rate = 0.15m },
+            new() { UpTo = 4727000m, Rate = 0.20m },
+            new() { UpTo = 0m, Rate = 0.25m }
+        };
+
+        var gross = 1_500_000m;
+
+        // Act
+        var ccss = PayrollCalculationService.CalculateEmployeeCcssDeductionFromGross(gross, rates);
+        var renta = PayrollCalculationService.CalculateMonthlyIncomeTax(gross, brackets);
+        var total = ccss + renta;
+
+        // Assert
+        Assert.Equal(162_450m, ccss);
+        Assert.Equal(65_850m, renta);
+        Assert.Equal(228_300m, total);
+    }
 }

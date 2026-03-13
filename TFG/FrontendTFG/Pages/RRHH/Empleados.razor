@@ -189,7 +189,7 @@ else
                         <div class="col-12 col-md-6">
                             <label class="form-label">Salario base</label>
                             <div class="input-group">
-                                <span class="input-group-text">?</span>
+                                <span class="input-group-text">&#8353;</span>
                                 <input type="number" min="250000" max="2500000" step="1000" class="form-control @(IsInvalid("BaseSalary") ? "is-invalid" : "")" @bind="_baseSalary" />
                             </div>
                             <small class="text-muted">Rango permitido: 250,000 a 2,500,000</small>
@@ -320,8 +320,8 @@ else
 
                                     <div class="mb-2">
                                         <label class="form-label">Monto del bono</label>
-                                        <input type="number" min="0.01" max="4000000" step="0.01" class="form-control @(_adjBonusAmount <= 0 ? "is-invalid" : "")" @bind="_adjBonusAmount" />
-                                        <small class="text-muted">Máximo permitido: 4,000,000</small>
+                                        <input type="number" min="1000" max="4000000" step="500" class="form-control @(_adjBonusAmount < 1000 ? "is-invalid" : "")" @bind="_adjBonusAmount" />
+                                        <small class="text-muted">Rango permitido: 1,000 a 4,000,000 en incrementos de 500.</small>
                                     </div>
 
                                     <div class="mb-2">
@@ -891,9 +891,33 @@ else
 
     private async Task AddBonusToPayslipAsync()
     {
-        if (_adjBonusTypeUuid == Guid.Empty || _adjPayslipUuid == Guid.Empty || _adjBonusAmount <= 0 || _adjBonusAmount > 4_000_000m || _adjBonusUnits <= 0)
+        if (_adjBonusTypeUuid == Guid.Empty)
         {
-            ToastService.Warning("error, intentalo mas tarde");
+            ToastService.Warning("Selecciona el tipo de bono.");
+            return;
+        }
+
+        if (_adjPayslipUuid == Guid.Empty)
+        {
+            ToastService.Warning("Selecciona un período válido para aplicar el bono.");
+            return;
+        }
+
+        if (_adjBonusAmount < 1000 || _adjBonusAmount > 4_000_000m)
+        {
+            ToastService.Warning("El monto del bono debe estar entre 1,000 y 4,000,000.");
+            return;
+        }
+
+        if (_adjBonusAmount % 500m != 0)
+        {
+            ToastService.Warning("El monto del bono debe ir en incrementos de 500.");
+            return;
+        }
+
+        if (_adjBonusUnits <= 0)
+        {
+            ToastService.Warning("Las unidades del bono deben ser mayores a 0.");
             return;
         }
 
@@ -904,7 +928,7 @@ else
             var result = await ApiService.PostApiDataAsync<object>($"api/payslips/{_adjPayslipUuid}/earnings/bonus", payload);
             if (!result.IsSuccess)
             {
-                ToastService.Error(result.ErrorMessage ?? "error, intentalo mas tarde");
+                ToastService.Error(result.ErrorMessage ?? "No se pudo aplicar el bono.");
                 return;
             }
 
@@ -1039,7 +1063,19 @@ else
 
         if (_invalidFields.Any())
         {
-            ToastService.Warning("error, intentalo mas tarde");
+            var errors = new List<string>();
+            if (_invalidFields.Contains("FirstName")) errors.Add("Nombre inválido (solo letras).");
+            if (_invalidFields.Contains("LastName")) errors.Add("Apellido inválido (solo letras).");
+            if (_invalidFields.Contains("NationalId")) errors.Add("Cédula inválida (9 a 12 dígitos numéricos).");
+            if (_invalidFields.Contains("Email")) errors.Add("Correo electrónico inválido.");
+            if (_invalidFields.Contains("Role")) errors.Add("Debe seleccionar un rol.");
+            if (_invalidFields.Contains("BaseSalary")) errors.Add("Salario base fuera de rango (250,000 a 2,500,000).");
+            if (_invalidFields.Contains("WorkSchedule")) errors.Add("Debe seleccionar un horario de trabajo.");
+            if (_invalidFields.Contains("Password")) errors.Add("Debe ingresar una contraseña inicial.");
+            if (_invalidFields.Contains("HireDate")) errors.Add("La fecha de ingreso no puede ser anterior a hoy.");
+            if (_invalidFields.Contains("ContractStart")) errors.Add("La fecha de inicio de contrato no puede ser anterior a hoy.");
+
+            ToastService.Warning(string.Join(" ", errors));
             return false;
         }
 
