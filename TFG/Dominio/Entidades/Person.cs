@@ -17,6 +17,8 @@ public partial class Person
 
     public string? Phone { get; set; }
 
+    //  
+    //   
     public DateOnly? DateOfBirth { get; set; }
 
     public string? Address { get; set; }
