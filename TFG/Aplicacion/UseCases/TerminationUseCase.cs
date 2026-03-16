@@ -9,6 +9,7 @@ namespace Aplicacion.UseCases
     public class TerminationUseCase
     {
         private readonly TFGContext _db;
+        private static readonly TimeZoneInfo BusinessTimeZone = ResolveBusinessTimeZone();
 
         public TerminationUseCase(TFGContext db)
         {
@@ -27,9 +28,7 @@ namespace Aplicacion.UseCases
             if (employee is null)
                 throw new InvalidOperationException("Empleado no válido");
 
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
-            if (dto.TerminationDate != today)
-                throw new InvalidOperationException("La fecha de liquidación debe ser el día de hoy; no puede ser anterior ni posterior.");
+            ValidateTerminationDate(dto.TerminationDate);
 
             if (dto.TerminationDate < employee.HireDate)
                 throw new InvalidOperationException("La fecha de liquidación no puede ser menor a la fecha de contratación.");
@@ -94,9 +93,7 @@ namespace Aplicacion.UseCases
             if (employee is null)
                 throw new InvalidOperationException("Empleado no válido");
 
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
-            if (dto.TerminationDate != today)
-                throw new InvalidOperationException("La fecha de liquidación debe ser el día de hoy; no puede ser anterior ni posterior.");
+            ValidateTerminationDate(dto.TerminationDate);
 
             if (dto.TerminationDate < employee.HireDate)
                 throw new InvalidOperationException("La fecha de liquidación no puede ser menor a la fecha de contratación.");
@@ -301,6 +298,55 @@ namespace Aplicacion.UseCases
                 .FirstAsync();
 
             return baseSalary / 30m;
+        }
+
+        private static void ValidateTerminationDate(DateOnly terminationDate)
+        {
+            var businessToday = GetBusinessToday();
+            var businessYesterday = businessToday.AddDays(-1);
+
+            if (terminationDate != businessToday && terminationDate != businessYesterday)
+            {
+                throw new InvalidOperationException("La fecha de liquidación permitida es únicamente hoy o ayer (hora Costa Rica).");
+            }
+        }
+
+        private static DateOnly GetBusinessToday() => DateOnly.FromDateTime(ToBusinessLocalTime(DateTime.UtcNow));
+
+        private static DateTime NormalizeAsUtc(DateTime value)
+        {
+            if (value.Kind == DateTimeKind.Utc)
+                return value;
+
+            if (value.Kind == DateTimeKind.Local)
+                return value.ToUniversalTime();
+
+            return DateTime.SpecifyKind(value, DateTimeKind.Utc);
+        }
+
+        private static DateTime ToBusinessLocalTime(DateTime value)
+        {
+            var utc = NormalizeAsUtc(value);
+            return TimeZoneInfo.ConvertTimeFromUtc(utc, BusinessTimeZone);
+        }
+
+        private static TimeZoneInfo ResolveBusinessTimeZone()
+        {
+            try
+            {
+                return TimeZoneInfo.FindSystemTimeZoneById("Central America Standard Time");
+            }
+            catch
+            {
+                try
+                {
+                    return TimeZoneInfo.FindSystemTimeZoneById("America/Costa_Rica");
+                }
+                catch
+                {
+                    return TimeZoneInfo.Utc;
+                }
+            }
         }
 
         #endregion

@@ -27,7 +27,7 @@
                 <label class="form-label">Fecha de salida</label>
                 <InputDate class='@($"form-control {(IsInvalid("TerminationDate") ? "is-invalid" : string.Empty)}")' @bind-Value="_model.TerminationDate" />
                 <div class="invalid-feedback">
-                    La fecha de liquidación no puede estar en el futuro.
+                    La fecha permitida para liquidación es hoy o ayer.
                 </div>
             </div>
             <div class="col-md-3">
@@ -111,13 +111,20 @@
             return;
         }
 
+        if (!IsAllowedTerminationDate(_model.TerminationDate))
+        {
+            _invalidFields.Add("TerminationDate");
+            ToastService.Warning("La fecha permitida para liquidación es hoy o ayer.");
+            return;
+        }
+
         _isLoading = true;
         try
         {
             var previewRequest = new CreateTerminationDTO
             {
                 EmployeeUuid = _model.EmployeeUuid,
-                TerminationDate = DateOnly.FromDateTime(DateTime.Today),
+                TerminationDate = _model.TerminationDate,
                 Reason = string.IsNullOrWhiteSpace(_model.Reason) ? "SIMULACION" : _model.Reason.Trim(),
                 IsWithEmployerLiability = _model.IsWithEmployerLiability,
                 PayNotice = _model.PayNotice
@@ -149,10 +156,10 @@
             return;
         }
 
-        if (_model.TerminationDate > DateOnly.FromDateTime(DateTime.Today))
+        if (!IsAllowedTerminationDate(_model.TerminationDate))
         {
             _invalidFields.Add("TerminationDate");
-            ToastService.Warning("La fecha de liquidación no puede estar en el futuro.");
+            ToastService.Warning("La fecha permitida para liquidación es hoy o ayer.");
             return;
         }
 
@@ -182,6 +189,13 @@
         {
             _isLoading = false;
         }
+    }
+
+    private bool IsAllowedTerminationDate(DateOnly date)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var yesterday = today.AddDays(-1);
+        return date == today || date == yesterday;
     }
 
     private bool IsInvalid(string field) => _invalidFields.Contains(field);

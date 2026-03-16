@@ -3,31 +3,41 @@
 @using FrontendTFG.DTOs.Security
 @inject ApiService ApiService
 @inject IToastService ToastService
+@inject CustomAuthStateProvider AuthStateProvider
 
 <PageTitle>Seguridad</PageTitle>
 
 <h1>Seguridad y Control de Acceso</h1>
 
 <div class="row g-3 mb-3">
-    <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted">Cuentas Totales</div><div class="h4">@_accounts.Count</div></div></div></div>
-    <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted">Activas</div><div class="h4">@_accounts.Count(x => x.Status == "ACTIVE")</div></div></div></div>
-    <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted">Inactivas</div><div class="h4">@_accounts.Count(x => x.Status == "INACTIVE")</div></div></div></div>
-    <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted">Roles</div><div class="h4">@_roles.Count</div></div></div></div>
+    <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted">Cuentas Totales</div><div class="h4">@_accounts.Count</div></div></div></div>
+    <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted">Activas</div><div class="h4">@_accounts.Count(x => x.Status == "ACTIVE")</div></div></div></div>
+    <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted">Inactivas</div><div class="h4">@_accounts.Count(x => x.Status == "INACTIVE")</div></div></div></div>
 </div>
 
 <div class="card mb-3">
     <div class="card-body">
         <div class="row g-2">
-            <div class="col-md-8">
+            <div class="col-md-6">
                 <label class="form-label">Buscar cuenta</label>
                 <InputText class="form-control" placeholder="Nombre o rol..." @bind-Value="_searchFilter" />
             </div>
-            <div class="col-md-4">
+            <div class="col-md-3">
                 <label class="form-label">Estado</label>
                 <select class="form-select" @bind="_statusFilter">
                     <option value="">Todos</option>
                     <option value="ACTIVE">Activas</option>
                     <option value="INACTIVE">Inactivas</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Rol</label>
+                <select class="form-select" @bind="_roleFilter">
+                    <option value="">Todos</option>
+                    @foreach (var role in _roles.OrderBy(x => x.Name))
+                    {
+                        <option value="@role.Name">@role.Name</option>
+                    }
                 </select>
             </div>
         </div>
@@ -75,7 +85,7 @@
                             <td class="d-flex flex-wrap gap-2">
                                 @if (account.Status == "ACTIVE")
                                 {
-                                    <button class="btn btn-sm btn-outline-danger" @onclick="@(() => DeactivateAsync(account))">Desactivar</button>
+                                    <button class="btn btn-sm btn-outline-danger" @onclick="@(() => DeactivateAsync(account))" disabled="@IsCurrentAccount(account)">Desactivar</button>
                                 }
                                 else
                                 {
@@ -121,41 +131,15 @@
     </div>
 }
 
-<div class="card">
-    <div class="card-header">Roles del sistema</div>
-    <div class="table-responsive">
-        <table class="table table-striped mb-0">
-            <thead>
-                <tr>
-                    <th>Nombre</th>
-                </tr>
-            </thead>
-            <tbody>
-                @if (!_roles.Any())
-                {
-                    <tr><td class="text-center text-muted">Sin roles.</td></tr>
-                }
-                else
-                {
-                    @foreach (var role in _roles.OrderBy(x => x.Name))
-                    {
-                        <tr>
-                            <td>@role.Name</td>
-                        </tr>
-                    }
-                }
-            </tbody>
-        </table>
-    </div>
-</div>
-
 @code {
     private bool _isLoading;
     private string _searchFilter = string.Empty;
     private string _statusFilter = string.Empty;
+    private string _roleFilter = string.Empty;
 
     private readonly List<AccountSecurityDTO> _accounts = new();
     private readonly List<RoleDTO> _roles = new();
+    private Guid? _currentAccountUuid;
 
     private AccountSecurityDTO? _passwordTarget;
     private string _newPassword = string.Empty;
@@ -174,12 +158,17 @@
             if (!string.IsNullOrWhiteSpace(_statusFilter))
                 query = query.Where(x => x.Status == _statusFilter);
 
+            if (!string.IsNullOrWhiteSpace(_roleFilter))
+                query = query.Where(x => string.Equals(x.RoleName, _roleFilter, StringComparison.OrdinalIgnoreCase));
+
             return query.OrderByDescending(x => x.UpdatedAt ?? x.CreatedAt).ToList();
         }
     }
 
     protected override async Task OnInitializedAsync()
     {
+        var currentUser = await AuthStateProvider.GetCurrentUser();
+        _currentAccountUuid = currentUser?.AccountUuid;
         await LoadAllAsync();
     }
 
@@ -219,6 +208,12 @@
 
     private async Task DeactivateAsync(AccountSecurityDTO account)
     {
+        if (IsCurrentAccount(account))
+        {
+            ToastService.Warning("No puedes desactivar la cuenta que estás utilizando actualmente.");
+            return;
+        }
+
         if (!await ConfirmAsync($"¿Desactivar cuenta de {account.PersonName}?"))
             return;
 
@@ -326,6 +321,9 @@
             _isLoading = false;
         }
     }
+
+    private bool IsCurrentAccount(AccountSecurityDTO account)
+        => _currentAccountUuid.HasValue && _currentAccountUuid.Value == account.Uuid;
 
     private async Task<bool> ConfirmAsync(string message)
     {

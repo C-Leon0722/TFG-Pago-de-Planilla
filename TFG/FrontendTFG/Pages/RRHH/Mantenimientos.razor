@@ -10,6 +10,7 @@
 <div class="card mb-3">
     <div class="card-body">
         <div class="btn-group" role="group">
+            <button type="button" class="btn @(_activeTab == "deducciones" ? "btn-primary" : "btn-outline-primary")" @onclick="@(() => SwitchTab("deducciones"))">Deducciones</button>
             <button type="button" class="btn @(_activeTab == "ingresos" ? "btn-primary" : "btn-outline-primary")" @onclick="@(() => SwitchTab("ingresos"))">Ingresos</button>
             <button type="button" class="btn @(_activeTab == "departamentos" ? "btn-primary" : "btn-outline-primary")" @onclick="@(() => SwitchTab("departamentos"))">Departamentos</button>
             <button type="button" class="btn @(_activeTab == "puestos" ? "btn-primary" : "btn-outline-primary")" @onclick="@(() => SwitchTab("puestos"))">Puestos</button>
@@ -150,7 +151,6 @@ else
         <div class="card mt-4">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <span>Feriados</span>
-                <button class="btn btn-sm btn-success" @onclick="OpenHolidayModalForCreate">+ Agregar Feriado</button>
             </div>
             <div class="card-body">
 
@@ -391,7 +391,7 @@ else
 }
 
 @code {
-    private string _activeTab = "ingresos";
+    private string _activeTab = "deducciones";
     private bool _isLoading;
     private bool _showCreateModal;
     private bool _isCreating;
@@ -667,6 +667,7 @@ else
 
     private string GetTabTitle() => _activeTab switch
     {
+        "deducciones" => "Tipos de Deducción",
         "ingresos" => "Tipos de Ingreso",
         "departamentos" => "Departamentos",
         "puestos" => "Puestos",
@@ -678,6 +679,7 @@ else
 
     private string[] GetHeaders() => _activeTab switch
     {
+        "deducciones" => new[] { "Nombre", "Código", "Scope" },
         "ingresos" => new[] { "Nombre", "Código", "Descripción" },
         "departamentos" => new[] { "Nombre", "Estado", "" },
         "puestos" => new[] { "Nombre", "Estado", "" },

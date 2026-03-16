@@ -207,7 +207,7 @@ namespace Aplicacion.Pruebas
                 operationsDepartment.Uuid,
                 analystPosition.Uuid,
                 "Mario",
-                "Fanseca",
+                "Fonseca",
                 $"mario.colab@kai.cr",
                 "303450678",
                 24,

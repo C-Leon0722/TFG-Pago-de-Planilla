@@ -13,9 +13,9 @@ namespace Aplicacion.Tests;
 public class AuthServiceTests
 {
     [Fact]
-    public async Task Login_WithValidCredentials_ShouldReturnTokensAndUserData()
+    public async Task Login_WithValidCredentials()
     {
-        // Arrange: contexto aislado en memoria para no depender de BD real.
+       
         await using var db = BuildContext();
 
         #region Add Neccesary Data
@@ -107,25 +107,33 @@ public class AuthServiceTests
 
         var auth = new AuthService(db, BuildJwtService());
 
-        // Act
+        var beforeLogin = DateTime.UtcNow;
         var result = await auth.Login(new LoginDTO
         {
             Email = "ana@kai.cr",
             Password = "Secreta123"
         });
 
-        // Assert: se espera token válido y datos básicos del usuario autenticado.
+        //Validacion de null
         Assert.False(string.IsNullOrWhiteSpace(result.AccessToken));
         Assert.False(string.IsNullOrWhiteSpace(result.RefreshToken));
+
+        // Validacion de datos
         Assert.Equal("Ana Lopez", result.UserName);
         Assert.Equal("RRHH", result.RoleName);
         Assert.Equal("ana@kai.cr", result.UserEmail);
+
+        var minExpectedExpiration = beforeLogin.AddSeconds(3500);
+        Assert.True(result.AccessTokenExpiration >= minExpectedExpiration);
     }
 
     [Fact]
-    public async Task Login_WithInvalidPassword_ShouldThrowUnauthorized()
+    public async Task Login_WithInvalidPassword()
     {
         await using var db = BuildContext();
+
+        //Password correcta: Secreta123
+        #region Add Neccesary Data
 
         var company = new Company { Uuid = Guid.NewGuid(), Name = "KAI", LegalId = "3101111111", CountryCode = "CR", Status = "ACTIVE", CreatedAt = DateTime.UtcNow };
         var person = new Person { Uuid = Guid.NewGuid(), NationalId = "123456789", FirstName = "Ana", LastName = "Lopez", Email = "ana2@kai.cr", CreatedAt = DateTime.UtcNow };
@@ -144,6 +152,8 @@ public class AuthServiceTests
         db.AccountCredentials.Add(credential);
         db.AccountTokens.Add(token);
         await db.SaveChangesAsync();
+
+        #endregion
 
         var auth = new AuthService(db, BuildJwtService());
 
@@ -207,7 +217,7 @@ public class AuthServiceTests
             ["Jwt:SecretKey"] = "ClaveSuperSeguraParaTests1234567890",
             ["Jwt:Issuer"] = "tests",
             ["Jwt:Audience"] = "tests",
-            ["Jwt:AccessTokenMinutes"] = "60"
+            ["Jwt:AccessTokenDurationInSeconds"] = "3600"
         };
 
         var config = new ConfigurationBuilder()

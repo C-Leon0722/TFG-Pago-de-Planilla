@@ -24,6 +24,7 @@
 - Para fase 6, evitar agregar muchas configuraciones en `PayrollRuntimeSettings`; agregar solo las estrictamente necesarias.
 - Validaciones requeridas por el usuario: nombres/puestos/departamentos solo letras, cédula entre 9 y 12 y numérica, campos numéricos solo números, email con formato válido, fecha de ingreso no anterior a hoy, salario base entre 250000 y 2500000, no guardar campos con espacios, y mensajes de error genéricos 'error, inténtalo más tarde'.
 - En validaciones de formularios se deben resaltar visualmente los campos inválidos con borde rojo para guiar al usuario.
+- Al validar fechas/horas, considerar que la base de datos guarda UTC pero el sistema opera en zona horaria de Costa Rica.
 
 ## Language Preference
 - Todas las respuestas en esta consola deben ser en español.

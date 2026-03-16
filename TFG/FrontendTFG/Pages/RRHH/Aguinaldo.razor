@@ -14,7 +14,7 @@
                 <input class="form-control" type="number" @bind="_year" />
             </div>
             <div class="col-md-3">
-                <label class="form-label">Empleado</label>
+                <label class="form-label">Colaborador</label>
                 <select class="form-select" @bind="_employeeFilter">
                     <option value="">Todos</option>
                     @foreach (var e in _employees)
@@ -32,7 +32,6 @@
                 </select>
             </div>
             <div class="col-md-4 d-flex gap-2 justify-content-md-end">
-                <button class="btn btn-outline-secondary" @onclick="LoadAsync" disabled="@_isLoading">Consultar</button>
                 <button class="btn btn-primary" @onclick="CalculateAsync" disabled="@_isLoading">Calcular</button>
             </div>
         </div>
@@ -55,7 +54,7 @@ else
         <div class="card-header">Resultados (@FilteredRecords.Count())</div>
         <div class="table-responsive">
             <table class="table mb-0">
-                <thead><tr><th>Empleado</th><th>Período</th><th>Base acumulada</th><th>Aguinaldo</th><th>Estado</th><th>Acciones</th></tr></thead>
+                <thead><tr><th>Colaborador</th><th>Período</th><th>Base acumulada</th><th>Aguinaldo</th><th>Estado</th><th>Acciones</th></tr></thead>
                 <tbody>
                     @foreach (var r in FilteredRecords)
                     {

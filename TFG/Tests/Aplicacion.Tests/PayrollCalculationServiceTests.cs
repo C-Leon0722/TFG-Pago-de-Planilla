@@ -31,9 +31,9 @@ public class PayrollCalculationServiceTests
     [InlineData(980000, 106134)]
     [InlineData(1250000, 135375)]
     [InlineData(650000, 70395)]
-    public void CalculateEmployeeCcssDeductionFromGross_ShouldMatchExpectedValues(decimal gross, decimal expected)
+    [InlineData(2000000, 216600)]
+    public void CalculateEmployeeCcssDeduction_MatchValues(decimal gross, decimal expected)
     {
-        // Arrange
         var rates = new EmployeeDeductionsRatesOptions
         {
             CcssSem = 0.0550m,
@@ -41,10 +41,8 @@ public class PayrollCalculationServiceTests
             BancoPopularEmployee = 0.0100m
         };
 
-        // Act
         var result = PayrollCalculationService.CalculateEmployeeCcssDeductionFromGross(gross, rates);
 
-        // Assert
         Assert.Equal(expected, result);
     }
 

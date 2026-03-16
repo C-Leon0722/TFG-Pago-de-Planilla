@@ -6,7 +6,7 @@ public class PayslipDetailDTO
     public DateTime CreatedAt { get; set; }
     public decimal GrossEarnings { get; set; }
     public decimal TotalDeductions { get; set; }
-    public decimal NetPay => GrossEarnings - TotalDeductions;
+    public decimal NetPay => Math.Max(GrossEarnings - TotalDeductions, 0m);
 
     public string EmployeeName { get; set; } = string.Empty;
     public string EmployeeEmail { get; set; } = string.Empty;

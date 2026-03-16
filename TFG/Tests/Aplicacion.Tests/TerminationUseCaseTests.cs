@@ -15,13 +15,14 @@ public class TerminationUseCaseTests
     {
         await using var db = BuildContext();
 
-        var employee = await SeedEmployeeWithActiveContract(db, DateOnly.FromDateTime(DateTime.UtcNow.AddYears(-1)), 900_000m);
+        var businessToday = GetBusinessTodayCostaRica();
+        var employee = await SeedEmployeeWithActiveContract(db, businessToday.AddYears(-1), 900_000m);
         var useCase = new TerminationUseCase(db);
 
         var dto = new CreateTerminationDTO
         {
             EmployeeUuid = employee.Uuid,
-            TerminationDate = DateOnly.FromDateTime(DateTime.UtcNow),
+            TerminationDate = businessToday,
             Reason = "SIMULACION",
             IsWithEmployerLiability = false,
             PayNotice = false
@@ -37,11 +38,14 @@ public class TerminationUseCaseTests
     }
 
     [Fact]
-    public async Task TerminateEmployee_WithEmployerLiabilityAndNotice_ShouldPersistTermination_AndDeactivateEmployee()
+    public async Task TerminateEmployee_WithEmployerLiabilityAndNotice()
     {
         await using var db = BuildContext();
 
-        var employee = await SeedEmployeeWithActiveContract(db, DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(-8)), 900_000m);
+        #region Add required data
+
+        var businessToday = GetBusinessTodayCostaRica();
+        var employee = await SeedEmployeeWithActiveContract(db, businessToday.AddMonths(-8), 900_000m);
         var account = new Account
         {
             Uuid = Guid.NewGuid(),
@@ -55,13 +59,15 @@ public class TerminationUseCaseTests
         db.Accounts.Add(account);
         await db.SaveChangesAsync();
 
+        #endregion
+
         var useCase = new TerminationUseCase(db);
 
         var dto = new CreateTerminationDTO
         {
             EmployeeUuid = employee.Uuid,
-            TerminationDate = DateOnly.FromDateTime(DateTime.UtcNow),
-            Reason = "Renuncia",
+            TerminationDate = businessToday,
+            Reason = "Cambios Internos",
             IsWithEmployerLiability = true,
             PayNotice = true
         };
@@ -80,6 +86,28 @@ public class TerminationUseCaseTests
         Assert.Equal(EntitiesStatus.Inactive, persistedEmployee.Status);
         Assert.Equal(EntitiesStatus.Inactive, persistedContract.Status);
         Assert.Equal(EntitiesStatus.Inactive, persistedAccount.Status);
+    }
+
+    [Fact]
+    public async Task CalculateTermination_WithDateOlderThanYesterday_ShouldFail()
+    {
+        await using var db = BuildContext();
+
+        var businessToday = GetBusinessTodayCostaRica();
+        var employee = await SeedEmployeeWithActiveContract(db, businessToday.AddYears(-1), 900_000m);
+        var useCase = new TerminationUseCase(db);
+
+        var dto = new CreateTerminationDTO
+        {
+            EmployeeUuid = employee.Uuid,
+            TerminationDate = businessToday.AddDays(-2),
+            Reason = "SIMULACION",
+            IsWithEmployerLiability = false,
+            PayNotice = false
+        };
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => useCase.CalculateTermination(dto));
+        Assert.Contains("hoy o ayer", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     private static async Task<Employee> SeedEmployeeWithActiveContract(TFGContext db, DateOnly hireDate, decimal baseSalary)
@@ -134,6 +162,29 @@ public class TerminationUseCaseTests
         await db.SaveChangesAsync();
 
         return employee;
+    }
+
+    private static DateOnly GetBusinessTodayCostaRica()
+    {
+        var utcNow = DateTime.UtcNow;
+
+        try
+        {
+            var tz = TimeZoneInfo.FindSystemTimeZoneById("Central America Standard Time");
+            return DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utcNow, tz));
+        }
+        catch
+        {
+            try
+            {
+                var tz = TimeZoneInfo.FindSystemTimeZoneById("America/Costa_Rica");
+                return DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utcNow, tz));
+            }
+            catch
+            {
+                return DateOnly.FromDateTime(utcNow);
+            }
+        }
     }
 
     private static TFGContext BuildContext()

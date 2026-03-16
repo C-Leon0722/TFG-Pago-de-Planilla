@@ -176,9 +176,9 @@
             <div class="card-body">
                 <div class="row g-2 align-items-end">
                     <div class="col-md-4">
-                        <label class="form-label">Filtrar por Empleado</label>
+                        <label class="form-label">Filtrar por Colaborador</label>
                         <select class="form-select" @bind="_colillasEmployeeFilter">
-                            <option value="">Todos los empleados</option>
+                            <option value="">Todos los colaboradores</option>
                             @foreach (var emp in _employeesForFilter)
                             {
                                 <option value="@emp.Uuid">@emp.FullName</option>
@@ -219,13 +219,13 @@
             <div class="card">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <span>Colillas Generadas (@_colillas.Count)</span>
-                    <small class="text-muted">Incluye todos los empleados (Admin KAI puede ver todos)</small>
+                    <small class="text-muted">Incluye todos los colaboradores (Admin KAI puede ver todos)</small>
                 </div>
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
                         <thead>
                             <tr>
-                                <th>Empleado</th>
+                                <th>Colaborador</th>
                                 <th>Identificación</th>
                                 <th>Período</th>
                                 <th class="text-end">Ingresos</th>
@@ -283,7 +283,7 @@
                             <h6 class="card-title">Información General</h6>
                             <div class="row g-3">
                                 <div class="col-md-6">
-                                    <strong>Empleado:</strong> @_selectedColillaDetail.EmployeeName<br/>
+                                    <strong>Colaborador:</strong> @_selectedColillaDetail.EmployeeName<br/>
                                     <strong>Identificación:</strong> @_selectedColillaDetail.EmployeeIdentification<br/>
                                     <strong>Email:</strong> @_selectedColillaDetail.EmployeeEmail
                                 </div>
@@ -481,7 +481,7 @@
                                 <div class="col-md-3">
                                     <div class="card border-info">
                                         <div class="card-body text-center">
-                                            <small class="text-muted d-block">Empleados Calculados</small>
+                                            <small class="text-muted d-block">Colaboradores Calculados</small>
                                             <h4 class="text-info mb-0">@_previewData.Payslips.Count</h4>
                                         </div>
                                     </div>
@@ -512,7 +512,7 @@
                                                     <div>
                                                         <strong>@dedSummary.TypeName</strong>
                                                         <br/>
-                                                        <small class="text-muted">@dedSummary.Count empleado(s)</small>
+                                                        <small class="text-muted">@dedSummary.Count colaborador(es)</small>
                                                     </div>
                                                     <div class="text-end">
                                                         <h5 class="mb-0 text-danger">@CurrencyFormatter.Format(dedSummary.Total)</h5>
@@ -559,7 +559,7 @@
                                                         }
                                                         else
                                                         {
-                                                            <small class="text-muted">@earnSummary.Count empleado(s)</small>
+                                                            <small class="text-muted">@earnSummary.Count colaborador(es)</small>
                                                         }
                                                     </div>
                                                     <div class="text-end">
@@ -576,14 +576,14 @@
 
                     <div class="card">
                         <div class="card-header d-flex justify-content-between align-items-center">
-                            <h6 class="mb-0">Detalle por Empleado (@_previewData.Payslips.Count colillas)</h6>
+                            <h6 class="mb-0">Detalle por Colaborador (@_previewData.Payslips.Count colillas)</h6>
                             <small class="text-muted">Click en "Detalle" para ver desglose completo</small>
                         </div>
                         <div class="table-responsive">
                             <table class="table table-sm table-hover mb-0">
                                 <thead>
                                     <tr>
-                                        <th>Empleado</th>
+                                        <th>Colaborador</th>
                                         <th>Departamento</th>
                                         <th class="text-end">Ingresos</th>
                                         <th class="text-end">Deducciones</th>
@@ -806,7 +806,8 @@
     {
         try
         {
-            var employees = await ApiService.GetApiDataAsync<List<EmployeeSummaryDTO>>("api/employees/");
+            _employeesForFilter.Clear();
+            var employees = await ApiService.GetApiDataAsync<List<EmployeeSummaryDTO>>("api/employee-admin/active-summary");
             if (employees.IsSuccess && employees.Data is not null)
             {
                 _employeesForFilter.AddRange(employees.Data.OrderBy(e => e.FullName));
@@ -814,7 +815,7 @@
         }
         catch (Exception ex)
         {
-            ToastService.Error($"Error al cargar empleados: {ex.Message}");
+            ToastService.Error($"Error al cargar colaboradores: {ex.Message}");
         }
     }
 

@@ -6,7 +6,7 @@ namespace FrontendTFG.DTOs.Payslips
         public DateTime CreatedAt { get; set; }
         public decimal GrossEarnings { get; set; }
         public decimal TotalDeductions { get; set; }
-        public decimal NetPay => GrossEarnings - TotalDeductions;
+        public decimal NetPay => Math.Max(GrossEarnings - TotalDeductions, 0m);
         
         public string? EmployeeName { get; set; }
         public string? EmployeeIdentification { get; set; }

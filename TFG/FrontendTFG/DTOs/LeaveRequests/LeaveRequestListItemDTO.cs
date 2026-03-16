@@ -13,4 +13,6 @@ public class LeaveRequestListItemDTO
     public string? Status { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? ApprovedAt { get; set; }
+    public string? ApprovedBy { get; set; }
+    public string? ApprovedByName { get; set; }
 }

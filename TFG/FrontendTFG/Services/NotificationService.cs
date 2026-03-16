@@ -73,6 +73,17 @@ namespace FrontendTFG.Services
             OnNotificationsChanged?.Invoke();
         }
 
+        public async Task DeleteAsync(string id)
+        {
+            if (string.IsNullOrWhiteSpace(id))
+                return;
+
+            _notifications.RemoveAll(x => string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase));
+            _readIds.Remove(id);
+            await SaveReadIdsAsync();
+            OnNotificationsChanged?.Invoke();
+        }
+
         private async Task EnsureStorageKeyAndReadIdsAsync()
         {
             if (!string.IsNullOrWhiteSpace(_storageKey))

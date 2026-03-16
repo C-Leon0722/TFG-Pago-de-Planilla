@@ -22,7 +22,7 @@
                 </div>
                 <div class="col-md-4">
                     <label class="form-label">Horas (máx 4)</label>
-                    <InputNumber class='@($"form-control {(IsInvalid("HoursRequested") ? "is-invalid" : string.Empty)}")' @bind-Value="_request.HoursRequested" />
+                    <InputNumber class='@($"form-control {(IsInvalid("HoursRequested") ? "is-invalid" : string.Empty)}")' @bind-Value="_request.HoursRequested" min="1" max="4" step="0.5" />
                 </div>
                 <div class="col-md-4 d-flex justify-content-md-end">
                     <button class="btn btn-primary" @onclick="CreateAsync" disabled="@_isSaving">Solicitar</button>
@@ -122,7 +122,6 @@
         var today = DateOnly.FromDateTime(DateTime.Today);
         var oneWeekAgo = today.AddDays(-7);
 
-        // Validar que la fecha esté entre hace una semana y hoy
         if (_request.WorkDate < oneWeekAgo || _request.WorkDate > today)
         {
             _invalidFields.Add("WorkDate");
@@ -137,10 +136,10 @@
             return;
         }
 
-        if (_request.HoursRequested.Value <= 0 || _request.HoursRequested.Value > 4)
+        if (!IsValidOvertimeHours(_request.HoursRequested.Value))
         {
             _invalidFields.Add("HoursRequested");
-            ToastService.Warning("Las horas extra deben ser mayores a 0 y máximo 4.");
+            ToastService.Warning("Las horas extra deben ser entre 1 y 4, en múltiplos de 0.5 y con un decimal máximo.");
             return;
         }
 
@@ -150,7 +149,6 @@
             var result = await ApiService.PostApiDataAsync<object>("api/overtime/", _request);
             if (!result.IsSuccess)
             {
-                // Mostrar mensaje específico del servidor
                 ToastService.Error(result.ErrorMessage ?? "No se pudo registrar la solicitud de horas extra");
                 return;
             }
@@ -190,6 +188,17 @@
         {
             _isSaving = false;
         }
+    }
+
+    private static bool IsValidOvertimeHours(decimal hours)
+    {
+        if (hours < 1m || hours > 4m)
+            return false;
+
+        if ((hours * 10m) % 1m != 0m)
+            return false;
+
+        return (hours * 2m) % 1m == 0m;
     }
 
     private bool IsInvalid(string field) => _invalidFields.Contains(field);

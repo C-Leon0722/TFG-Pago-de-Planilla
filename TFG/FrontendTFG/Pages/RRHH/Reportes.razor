@@ -35,9 +35,9 @@ else
             <div class="card mb-3">
                 <div class="card-body">
                     <div class="row g-2 align-items-end">
-                        <div class="col-12 col-md-5">
+                        <div class="col-12 col-md-4">
                             <label class="form-label">Colaborador</label>
-                            <select class="form-select" @bind="_selectedAttendanceEmployeeUuid">
+                            <select class="form-select" @bind="_selectedAttendanceEmployeeUuid" @bind:after="OnAttendanceFiltersChangedAsync">
                                 <option value="">Todos</option>
                                 @foreach (var employee in _attendanceEmployees)
                                 {
@@ -49,16 +49,22 @@ else
                             <label class="form-label">Mes</label>
                             <input class="form-control" type="month" value="@_attendanceMonth" @onchange="OnAttendanceMonthChanged" />
                         </div>
-                        <div class="col-12 col-md-3">
-                            <button class="btn btn-primary w-100" @onclick="ApplyAttendanceFiltersAsync">Aplicar filtros</button>
+                        <div class="col-12 col-md-4">
+                            <label class="form-label">Estado</label>
+                            <select class="form-select" @bind="_attendanceStatusFilter" @bind:after="OnAttendanceFiltersChangedAsync">
+                                <option value="">Todos</option>
+                                @foreach (var status in _attendanceStatusOptions)
+                                {
+                                    <option value="@status">@status</option>
+                                }
+                            </select>
                         </div>
                     </div>
                 </div>
             </div>
 
             <AttendanceReportPanel
-                Data="_attendanceData"
-                LateData="_lateAttendanceData"
+                Data="FilteredAttendanceData.ToList()"
                 OnExport="ExportAttendanceAsync"
                 OnRefresh="LoadAttendanceAsync"
                 IsLoading="_isLoading"
@@ -85,13 +91,12 @@ else
                                 <th class="text-end">Deducciones</th>
                                 <th class="text-end">Aportes patronales</th>
                                 <th class="text-end">Costo patrono</th>
-                                <th class="text-end">Cantidad colillas</th>
                             </tr>
                         </thead>
                         <tbody>
                             @if (!TotalPaidByEmployeePeriod.Any())
                             {
-                                <tr><td colspan="8" class="text-center text-muted">Sin datos para mostrar.</td></tr>
+                                <tr><td colspan="7" class="text-center text-muted">Sin datos para mostrar.</td></tr>
                             }
                             else
                             {
@@ -105,7 +110,6 @@ else
                                         <td class="text-end">@Crc(item.TotalDeductions)</td>
                                         <td class="text-end">@Crc(item.TotalEmployerContributions)</td>
                                         <td class="text-end">@Crc(item.TotalEmployerCost)</td>
-                                        <td class="text-end">@item.PayslipCount</td>
                                     </tr>
                                 }
                             }
@@ -186,7 +190,6 @@ else
     private bool _isLoading;
 
     private readonly List<AttendanceReportItemDTO> _attendanceData = new();
-    private readonly List<LateEntriesByEmployeeReportDTO> _lateAttendanceData = new();
     private readonly List<LeaveRequestReportItemDTO> _leaveRequestData = new();
     private readonly List<PayrollReportItemDTO> _payrollData = new();
     private readonly List<PayrollPayslipReportItemDTO> _payrollPayslipData = new();
@@ -203,9 +206,24 @@ else
 
     private string _selectedAttendanceEmployeeUuid = string.Empty;
     private string _attendanceMonth = DateTime.Now.ToString("yyyy-MM");
+    private string _attendanceStatusFilter = string.Empty;
+    private readonly string[] _attendanceStatusOptions =
+    {
+        "Completo",
+        "Incompleto",
+        "Tardía",
+        "Ausente",
+        "Tiempo Extra"
+    };
+
     private string _terminationEmployeeSearch = string.Empty;
     private DateOnly? _terminationFromDate;
     private DateOnly? _terminationToDate;
+
+    private IEnumerable<AttendanceReportItemDTO> FilteredAttendanceData =>
+        string.IsNullOrWhiteSpace(_attendanceStatusFilter)
+            ? _attendanceData
+            : _attendanceData.Where(x => string.Equals(x.Status, _attendanceStatusFilter, StringComparison.OrdinalIgnoreCase));
 
     protected override async Task OnInitializedAsync()
     {
@@ -268,11 +286,6 @@ else
         }
     }
 
-    private async Task ApplyAttendanceFiltersAsync()
-    {
-        await LoadAttendanceAsync();
-    }
-
     private async Task LoadAttendanceAsync()
     {
         _isLoading = true;
@@ -295,21 +308,12 @@ else
             var generalResult = await ApiService.GetApiDataAsync<List<AttendanceReportItemDTO>>(
                 $"api/reports/attendance?fromDate={from}&toDate={to}{employeeQuery}");
 
-            var lateResult = await ApiService.GetApiDataAsync<List<LateEntriesByEmployeeReportDTO>>(
-                $"api/reports/attendance-late?fromDate={from}&toDate={to}{employeeQuery}");
-
             _attendanceData.Clear();
-            _lateAttendanceData.Clear();
 
             if (generalResult.IsSuccess && generalResult.Data is not null)
                 _attendanceData.AddRange(generalResult.Data);
             else
                 ToastService.Error(generalResult.ErrorMessage ?? "Error al cargar reporte de asistencia general.");
-
-            if (lateResult.IsSuccess && lateResult.Data is not null)
-                _lateAttendanceData.AddRange(lateResult.Data);
-            else
-                ToastService.Error(lateResult.ErrorMessage ?? "Error al cargar reporte de tardías.");
         }
         finally
         {
@@ -385,8 +389,9 @@ else
 
     private async Task ExportAttendanceAsync()
     {
+        var data = FilteredAttendanceData.ToList();
         var csv = GenerateCsv("AsistenciaGeneral", new[] { "Colaborador", "Departamento", "Fecha", "Horario", "Entrada", "Salida", "Horas", "Estado", "MinTardia" },
-            _attendanceData.Select(a => new object[]
+            data.Select(a => new object[]
             {
                 a.EmployeeName,
                 a.DepartmentName,
@@ -483,9 +488,15 @@ else
         await JSRuntime.InvokeVoidAsync("downloadFileFromBytes", filename, "text/csv", base64);
     }
 
-    private void OnAttendanceMonthChanged(ChangeEventArgs e)
+    private async Task OnAttendanceMonthChanged(ChangeEventArgs e)
     {
         _attendanceMonth = e.Value?.ToString() ?? DateTime.Now.ToString("yyyy-MM");
+        await LoadAttendanceAsync();
+    }
+
+    private async Task OnAttendanceFiltersChangedAsync()
+    {
+        await LoadAttendanceAsync();
     }
 
     private IEnumerable<TotalPaidByEmployeeItem> TotalPaidByEmployee => _payrollPayslipData
@@ -498,8 +509,7 @@ else
             TotalGrossEarnings = g.Sum(x => x.GrossEarnings),
             TotalDeductions = g.Sum(x => x.TotalDeductions),
             TotalEmployerContributions = g.Sum(x => x.EmployerContributions),
-            TotalEmployerCost = g.Sum(x => x.EmployerTotalCost),
-            PayslipCount = g.Count()
+            TotalEmployerCost = g.Sum(x => x.EmployerTotalCost)
         })
         .OrderByDescending(x => x.TotalNetPaid)
         .ThenBy(x => x.EmployeeName)
@@ -518,8 +528,7 @@ else
             TotalGrossEarnings = g.Sum(x => x.GrossEarnings),
             TotalDeductions = g.Sum(x => x.TotalDeductions),
             TotalEmployerContributions = g.Sum(x => x.EmployerContributions),
-            TotalEmployerCost = g.Sum(x => x.EmployerTotalCost),
-            PayslipCount = g.Count()
+            TotalEmployerCost = g.Sum(x => x.EmployerTotalCost)
         })
         .OrderByDescending(x => x.PeriodNo)
         .ThenBy(x => x.EmployeeName)
@@ -534,7 +543,6 @@ else
         public decimal TotalDeductions { get; set; }
         public decimal TotalEmployerContributions { get; set; }
         public decimal TotalEmployerCost { get; set; }
-        public int PayslipCount { get; set; }
     }
 
     private sealed class TotalPaidByEmployeePeriodItem
@@ -549,7 +557,6 @@ else
         public decimal TotalDeductions { get; set; }
         public decimal TotalEmployerContributions { get; set; }
         public decimal TotalEmployerCost { get; set; }
-        public int PayslipCount { get; set; }
     }
 
     private async Task LoadTotalPaidAsync()

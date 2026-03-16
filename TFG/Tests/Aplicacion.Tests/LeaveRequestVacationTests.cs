@@ -11,7 +11,7 @@ namespace Aplicacion.Tests;
 public class LeaveRequestVacationTests
 {
     [Fact]
-    public async Task RequestVacations_WithAvailableDays_ShouldCreatePendingRequest()
+    public async Task RequestVacations_WithAvailableDays_CreatePendingRequest()
     {
         await using var db = BuildContext();
 

@@ -85,6 +85,7 @@
                             <th>Duración</th>
                             <th>Motivo</th>
                             <th>Razón rechazo</th>
+                            <th>Gestionada por</th>
                             <th>Estado</th>
                             <th>Creada</th>
                             <th>Acciones</th>
@@ -111,6 +112,16 @@
                                     @if (string.Equals(request.Status, "REJECTED", StringComparison.OrdinalIgnoreCase))
                                     {
                                         @GetRejectionReason(request)
+                                    }
+                                    else
+                                    {
+                                        <span>-</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (string.Equals(request.Status, "REJECTED", StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        @GetRejectedByDisplay(request)
                                     }
                                     else
                                     {
@@ -163,7 +174,6 @@
                             <label class="form-label">Tipo de solicitud</label>
                             <select class="form-select @(IsInvalid("LeaveType") ? "is-invalid" : "")" 
                                     @onchange="HandleLeaveTypeChange" value="@_createModel.LeaveTypeUuid.ToString()">
-                                <option value="">Selecciona un tipo</option>
                                 @foreach (var leaveType in _leaveTypes)
                                 {
                                     <option value="@leaveType.Uuid.ToString()">@leaveType.Name</option>
@@ -351,6 +361,15 @@
         _createModel = new();
         _createModel.Attachments.Clear();
         _invalidFields.Clear();
+
+        var defaultLeaveType = _leaveTypes.FirstOrDefault(x => string.Equals(x.Code, "VAC", StringComparison.OrdinalIgnoreCase))
+            ?? _leaveTypes.FirstOrDefault();
+
+        if (defaultLeaveType is not null)
+        {
+            _createModel.LeaveTypeUuid = defaultLeaveType.Uuid;
+        }
+
         _showCreateModal = true;
     }
 
@@ -370,6 +389,10 @@
                 _createModel.DurationType = "DAYS";
                 _createModel.HoursRequested = null;
             }
+        }
+        else
+        {
+            _createModel.LeaveTypeUuid = Guid.Empty;
         }
     }
 
@@ -666,6 +689,21 @@
 
         // Compatibilidad con rechazos históricos donde solo se guardó el texto en Reason
         return request.Reason;
+    }
+
+    private static string GetRejectedByDisplay(LeaveRequestListItemDTO request)
+    {
+        if (!string.Equals(request.Status, "REJECTED", StringComparison.OrdinalIgnoreCase))
+            return "-";
+
+        var approvedByName = request.ApprovedByName?.Trim();
+        if (!string.IsNullOrWhiteSpace(approvedByName))
+            return approvedByName;
+
+        if (request.LeaveTypeUuid == Guid.Empty)
+            return string.Empty;
+
+        return "-";
     }
 
     private bool IsInvalid(string field) => _invalidFields.Contains(field);

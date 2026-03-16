@@ -150,7 +150,16 @@ namespace Aplicacion.Pruebas
             await _leaveType.CreateIfNotExists("INC", "Incapacidad", true, "PAID");
             await _leaveType.CreateIfNotExists("PPAG", "Permiso con goce de salario", true, "PAID");
             await _leaveType.CreateIfNotExists("PNPAG", "Permiso sin goce de salario", false, "UNPAID");
-            await _leaveType.CreateIfNotExists("SUSP", "Suspensión disciplinaria", false, "UNPAID");
+
+            var suspension = await _db.LeaveTypes
+                .FirstOrDefaultAsync(x => x.Code == "SUSP" && x.DeletedAt == null);
+
+            if (suspension is not null)
+            {
+                suspension.DeletedAt = DateTime.UtcNow;
+                suspension.UpdatedAt = DateTime.UtcNow;
+                await _db.SaveChangesAsync();
+            }
         }
 
         private async Task SeedKaiCompanyAndAdmin()

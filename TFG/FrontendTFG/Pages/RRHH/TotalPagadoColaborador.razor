@@ -40,13 +40,12 @@ else
                         <th class="text-end">Deducciones acumuladas</th>
                         <th class="text-end">Aportes patronales</th>
                         <th class="text-end">Costo patrono</th>
-                        <th class="text-end">Cantidad colillas</th>
                     </tr>
                 </thead>
                 <tbody>
                     @if (!FilteredItems.Any())
                     {
-                        <tr><td colspan="7" class="text-center text-muted">Sin datos para mostrar.</td></tr>
+                        <tr><td colspan="6" class="text-center text-muted">Sin datos para mostrar.</td></tr>
                     }
                     else
                     {
@@ -59,7 +58,6 @@ else
                                 <td class="text-end">@Crc(item.TotalDeductions)</td>
                                 <td class="text-end">@Crc(item.TotalEmployerContributions)</td>
                                 <td class="text-end">@Crc(item.TotalEmployerCost)</td>
-                                <td class="text-end">@item.PayslipCount</td>
                             </tr>
                         }
                     }
@@ -89,8 +87,7 @@ else
             TotalGrossEarnings = g.Sum(x => x.GrossEarnings),
             TotalDeductions = g.Sum(x => x.TotalDeductions),
             TotalEmployerContributions = g.Sum(x => x.EmployerContributions),
-            TotalEmployerCost = g.Sum(x => x.EmployerTotalCost),
-            PayslipCount = g.Count()
+            TotalEmployerCost = g.Sum(x => x.EmployerTotalCost)
         })
         .Where(x => string.IsNullOrWhiteSpace(_search) || x.EmployeeName.Contains(_search, StringComparison.OrdinalIgnoreCase))
         .OrderByDescending(x => x.TotalNetPaid)
@@ -127,6 +124,5 @@ else
         public decimal TotalDeductions { get; set; }
         public decimal TotalEmployerContributions { get; set; }
         public decimal TotalEmployerCost { get; set; }
-        public int PayslipCount { get; set; }
     }
 }

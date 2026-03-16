@@ -366,7 +366,7 @@ public class ReportUseCase
 
         var localCheckOut = ToBusinessLocalTime(checkOut.Value);
         var expectedEndDateTime = workDate.ToDateTime(expectedEnd.Value);
-        return (localCheckOut - expectedEndDateTime).TotalMinutes > 30;
+        return (localCheckOut - expectedEndDateTime).TotalMinutes >= 30;
     }
 
     private static (bool IsLate, int MinutesLate) CalculateLate(DateTime? checkIn, TimeOnly? expectedStart)

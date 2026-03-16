@@ -92,41 +92,8 @@
     </div>
 </div>
 
-<div class="card">
-    <div class="card-header">Resumen de tardías por colaborador</div>
-    <div class="table-responsive">
-        <table class="table table-striped mb-0">
-            <thead>
-                <tr>
-                    <th>Colaborador</th>
-                    <th>Departamento</th>
-                    <th>Total tardías</th>
-                </tr>
-            </thead>
-            <tbody>
-                @if (!LateData.Any())
-                {
-                    <tr><td colspan="3" class="text-center text-muted">Sin tardías en el rango seleccionado.</td></tr>
-                }
-                else
-                {
-                    @foreach (var item in LateData)
-                    {
-                        <tr>
-                            <td>@item.EmployeeName</td>
-                            <td>@item.DepartmentName</td>
-                            <td>@item.TotalLateEntries</td>
-                        </tr>
-                    }
-                }
-            </tbody>
-        </table>
-    </div>
-</div>
-
 @code {
     [Parameter] public List<AttendanceReportItemDTO> Data { get; set; } = new();
-    [Parameter] public List<LateEntriesByEmployeeReportDTO> LateData { get; set; } = new();
     [Parameter] public EventCallback OnExport { get; set; }
     [Parameter] public EventCallback OnRefresh { get; set; }
     [Parameter] public bool IsLoading { get; set; }

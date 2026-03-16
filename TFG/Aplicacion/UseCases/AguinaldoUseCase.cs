@@ -29,7 +29,8 @@ public sealed class BonusUseCase
             .Include(e => e.PersonUu)
             .Where(e => e.CompanyUuid == req.CompanyUuid && 
                        e.DeletedAt == null &&
-                       e.PersonUu.Email != "admin@kaiconstrucciones.cr");
+                       e.PersonUu.Email != "admin@kaiconstrucciones.cr" &&
+                       e.HireDate <= periodEnd);
 
         if (req.OnlyActiveEmployees)
             employeesQuery = employeesQuery.Where(e => e.Status == "ACTIVE");
@@ -49,9 +50,7 @@ public sealed class BonusUseCase
             return new List<BonusRecordResponse>();
 
         var employeeNames = employees.ToDictionary(x => x.Uuid, x => x.Name);
-        var employeeHireDates = employees.ToDictionary(x => x.Uuid, x => x.HireDate);
 
-        // Con DateOnly -> DateTime para filtrar por CreatedAt del Payslip
         var startDt = periodStart.ToDateTime(TimeOnly.MinValue);
         var endDt = periodEnd.ToDateTime(TimeOnly.MaxValue);
 
@@ -138,11 +137,13 @@ public sealed class BonusUseCase
         if (companyUuid == Guid.Empty) throw new ArgumentException("CompanyUuid requerido");
         if (year < 1900 || year > 3000) throw new ArgumentException("Year inválido");
 
+        var periodEnd = new DateOnly(year, 11, 30);
+
         var records = await _db.BonusRecords
             .AsNoTracking()
             .Where(a => a.Year == year)
             .Join(
-                _db.Employees.AsNoTracking().Where(e => e.CompanyUuid == companyUuid),
+                _db.Employees.AsNoTracking().Where(e => e.CompanyUuid == companyUuid && e.HireDate <= periodEnd),
                 a => a.EmployeeUuid,
                 e => e.Uuid,
                 (a, e) => new { Record = a, e.PersonUuid })

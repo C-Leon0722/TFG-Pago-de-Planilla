@@ -65,7 +65,7 @@ public static class LeaveRequestEndpoints
         });
 
         // Ver mis solicitudes
-        group.MapGet("/mine", async (ClaimsPrincipal principal, Guid? leaveTypeUuid, LeaveRequestUseCase app) =>
+        group.MapGet("/mine", async (ClaimsPrincipal principal, Guid? leaveTypeUuid, LeaveRequestUseCase app, TFGContext db) =>
         {
             var employeeUuid = principal.GetEmployeeUuid();
 
@@ -80,7 +80,51 @@ public static class LeaveRequestEndpoints
                 data = await app.GetEmployeeRequests(employeeUuid, leaveTypeUuid.Value);
             }
 
-            return Results.Ok(data);
+            var approverPersonIds = data
+                .Select(x => x.ApprovedBy)
+                .Where(x => Guid.TryParse(x, out _))
+                .Select(Guid.Parse)
+                .Distinct()
+                .ToList();
+
+            var approverNamesById = approverPersonIds.Count == 0
+                ? new Dictionary<Guid, string>()
+                : await db.People
+                    .AsNoTracking()
+                    .Where(p => approverPersonIds.Contains(p.Uuid))
+                    .Select(p => new
+                    {
+                        p.Uuid,
+                        FullName = $"{p.FirstName} {p.LastName}".Trim()
+                    })
+                    .ToDictionaryAsync(x => x.Uuid, x => x.FullName);
+
+            var response = data.Select(x =>
+            {
+                var approvedByName = string.Empty;
+                if (Guid.TryParse(x.ApprovedBy, out var approverUuid) && approverNamesById.TryGetValue(approverUuid, out var fullName))
+                {
+                    approvedByName = fullName;
+                }
+
+                return new
+                {
+                    x.Uuid,
+                    x.EmployeeUuid,
+                    x.LeaveTypeUuid,
+                    x.StartDate,
+                    x.EndDate,
+                    x.TotalDays,
+                    x.Reason,
+                    x.Status,
+                    x.CreatedAt,
+                    x.ApprovedAt,
+                    x.ApprovedBy,
+                    ApprovedByName = approvedByName
+                };
+            });
+
+            return Results.Ok(response);
         })
         .WithName("GetMyLeaveRequests");
 

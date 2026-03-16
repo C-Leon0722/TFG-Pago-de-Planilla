@@ -301,7 +301,7 @@
         {
             var checkOutLocal = ToCostaRicaTime(attendance.CheckOut.Value);
             var expectedEnd = attendance.WorkDate.ToDateTime(attendance.ExpectedEndTime.Value);
-            if ((checkOutLocal - expectedEnd).TotalMinutes > 30)
+            if ((checkOutLocal - expectedEnd).TotalMinutes >= 30)
                 return "Tiempo Extra";
         }
 
