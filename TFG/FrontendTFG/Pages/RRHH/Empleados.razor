@@ -1087,8 +1087,7 @@ else
 
     private void OnPhoneInput(ChangeEventArgs e)
     {
-        var value = e.Value?.ToString() ?? string.Empty;
-        _phoneNumber = new string(value.Where(char.IsDigit).ToArray());
+        _phoneNumber = e.Value?.ToString() ?? string.Empty;
     }
 
     private bool IsInvalid(string fieldName) => _invalidFields.Contains(fieldName);

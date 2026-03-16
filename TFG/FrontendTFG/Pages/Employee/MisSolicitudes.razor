@@ -119,9 +119,10 @@
                                     }
                                 </td>
                                 <td>
-                                    @if (string.Equals(request.Status, "REJECTED", StringComparison.OrdinalIgnoreCase))
+                                    @if (string.Equals(request.Status, "APPROVED", StringComparison.OrdinalIgnoreCase) ||
+                                         string.Equals(request.Status, "REJECTED", StringComparison.OrdinalIgnoreCase))
                                     {
-                                        @GetRejectedByDisplay(request)
+                                        @GetManagedByDisplay(request)
                                     }
                                     else
                                     {
@@ -691,17 +692,14 @@
         return request.Reason;
     }
 
-    private static string GetRejectedByDisplay(LeaveRequestListItemDTO request)
+    private static string GetManagedByDisplay(LeaveRequestListItemDTO request)
     {
-        if (!string.Equals(request.Status, "REJECTED", StringComparison.OrdinalIgnoreCase))
-            return "-";
-
         var approvedByName = request.ApprovedByName?.Trim();
         if (!string.IsNullOrWhiteSpace(approvedByName))
             return approvedByName;
 
-        if (request.LeaveTypeUuid == Guid.Empty)
-            return string.Empty;
+        if (string.Equals(request.ApprovedBy, "SYSTEM_SEED", StringComparison.OrdinalIgnoreCase))
+            return "Sistema";
 
         return "-";
     }

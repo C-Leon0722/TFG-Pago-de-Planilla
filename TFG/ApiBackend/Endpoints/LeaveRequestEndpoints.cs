@@ -80,29 +80,60 @@ public static class LeaveRequestEndpoints
                 data = await app.GetEmployeeRequests(employeeUuid, leaveTypeUuid.Value);
             }
 
-            var approverPersonIds = data
+            var approverIds = data
                 .Select(x => x.ApprovedBy)
                 .Where(x => Guid.TryParse(x, out _))
                 .Select(Guid.Parse)
                 .Distinct()
                 .ToList();
 
-            var approverNamesById = approverPersonIds.Count == 0
-                ? new Dictionary<Guid, string>()
-                : await db.People
+            var approverNamesById = new Dictionary<Guid, string>();
+
+            if (approverIds.Count > 0)
+            {
+                var peopleNames = await db.People
                     .AsNoTracking()
-                    .Where(p => approverPersonIds.Contains(p.Uuid))
+                    .Where(p => approverIds.Contains(p.Uuid))
                     .Select(p => new
                     {
                         p.Uuid,
                         FullName = $"{p.FirstName} {p.LastName}".Trim()
                     })
-                    .ToDictionaryAsync(x => x.Uuid, x => x.FullName);
+                    .ToListAsync();
+
+                foreach (var item in peopleNames)
+                {
+                    approverNamesById[item.Uuid] = item.FullName;
+                }
+
+                var accountNames = await db.Accounts
+                    .AsNoTracking()
+                    .Where(a => approverIds.Contains(a.Uuid))
+                    .Select(a => new
+                    {
+                        a.Uuid,
+                        FullName = $"{a.PersonUu!.FirstName} {a.PersonUu.LastName}".Trim()
+                    })
+                    .ToListAsync();
+
+                foreach (var item in accountNames)
+                {
+                    if (!approverNamesById.ContainsKey(item.Uuid))
+                    {
+                        approverNamesById[item.Uuid] = item.FullName;
+                    }
+                }
+            }
 
             var response = data.Select(x =>
             {
                 var approvedByName = string.Empty;
-                if (Guid.TryParse(x.ApprovedBy, out var approverUuid) && approverNamesById.TryGetValue(approverUuid, out var fullName))
+
+                if (string.Equals(x.ApprovedBy, "SYSTEM_SEED", StringComparison.OrdinalIgnoreCase))
+                {
+                    approvedByName = "Sistema";
+                }
+                else if (Guid.TryParse(x.ApprovedBy, out var approverUuid) && approverNamesById.TryGetValue(approverUuid, out var fullName))
                 {
                     approvedByName = fullName;
                 }

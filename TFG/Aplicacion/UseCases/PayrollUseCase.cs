@@ -915,26 +915,79 @@ namespace Aplicacion.UseCases
             _options = await _runtimeSettingsService.GetAsync();
 
             var period = await _db.PayrollPeriods
+                .AsNoTracking()
                 .FirstOrDefaultAsync(p =>
                     p.Uuid == payrollPeriodUuid &&
-                    p.Status == EntitiesStatus.Pending &&
                     p.DeletedAt == null);
 
             if (period is null)
                 return null;
 
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
-            if (today < period.StartDate || today > period.EndDate)
+            var isCurrentPeriod = today >= period.StartDate && today <= period.EndDate;
+
+            if (isCurrentPeriod && period.Status == EntitiesStatus.Pending)
+            {
+                var employees = await _db.Employees
+                    .Include(e => e.PersonUu)
+                    .Include(e => e.DepartmentUu)
+                    .Where(e =>
+                        e.Status == EntitiesStatus.Active &&
+                        e.DeletedAt == null &&
+                        e.HireDate <= period.EndDate &&
+                        e.PersonUu.Email != "admin@kaiconstrucciones.cr")
+                    .ToListAsync();
+
+                var preview = new PayrollPreviewDTO
+                {
+                    PeriodUuid = period.Uuid,
+                    PeriodNo = period.PeriodNo,
+                    StartDate = period.StartDate,
+                    EndDate = period.EndDate,
+                    Payslips = new List<PayslipPreviewDTO>()
+                };
+
+                foreach (var employee in employees)
+                {
+                    var payslipPreview = await CalculatePayslipPreview(period, employee);
+                    preview.Payslips.Add(payslipPreview);
+                }
+
+                preview.TotalGrossEarnings = preview.Payslips.Sum(p => p.GrossEarnings);
+                preview.TotalDeductions = preview.Payslips.Sum(p => p.TotalDeductions);
+                preview.TotalNetPay = preview.Payslips.Sum(p => p.NetPay);
+
+                return preview;
+            }
+
+            return await BuildPreviewFromExecutedRun(period);
+        }
+
+        private async Task<PayrollPreviewDTO?> BuildPreviewFromExecutedRun(PayrollPeriod period)
+        {
+            var latestRun = await _db.PayrollRuns
+                .AsNoTracking()
+                .Where(r => r.PeriodUuid == period.Uuid && r.DeletedAt == null)
+                .OrderByDescending(r => r.RunNo)
+                .ThenByDescending(r => r.CreatedAt)
+                .FirstOrDefaultAsync();
+
+            if (latestRun is null)
                 return null;
 
-            var employees = await _db.Employees
-                .Include(e => e.PersonUu)
-                .Include(e => e.DepartmentUu)
-                .Where(e =>
-                    e.Status == EntitiesStatus.Active &&
-                    e.DeletedAt == null &&
-                    e.HireDate <= period.EndDate &&
-                    e.PersonUu.Email != "admin@kaiconstrucciones.cr")
+            var payslips = await _db.Payslips
+                .AsNoTracking()
+                .Where(p => p.PayrollRunUuid == latestRun.Uuid && p.DeletedAt == null)
+                .Include(p => p.EmployeeUu)
+                    .ThenInclude(e => e.PersonUu)
+                .Include(p => p.EmployeeUu)
+                    .ThenInclude(e => e.DepartmentUu)
+                .Include(p => p.PayslipEarnings)
+                    .ThenInclude(e => e.EarningTypeUu)
+                .Include(p => p.PayslipDeductions)
+                    .ThenInclude(d => d.DeductionTypeUu)
+                .OrderBy(p => p.EmployeeUu.PersonUu.LastName)
+                .ThenBy(p => p.EmployeeUu.PersonUu.FirstName)
                 .ToListAsync();
 
             var preview = new PayrollPreviewDTO
@@ -943,14 +996,35 @@ namespace Aplicacion.UseCases
                 PeriodNo = period.PeriodNo,
                 StartDate = period.StartDate,
                 EndDate = period.EndDate,
-                Payslips = new List<PayslipPreviewDTO>()
+                Payslips = payslips.Select(p => new PayslipPreviewDTO
+                {
+                    EmployeeUuid = p.EmployeeUuid,
+                    EmployeeName = $"{p.EmployeeUu.PersonUu.FirstName} {p.EmployeeUu.PersonUu.LastName}",
+                    EmployeeEmail = p.EmployeeUu.PersonUu.Email,
+                    DepartmentName = p.EmployeeUu.DepartmentUu?.Name ?? "Sin departamento",
+                    GrossEarnings = p.GrossEarnings,
+                    TotalDeductions = p.TotalDeductions,
+                    NetPay = p.GrossEarnings - p.TotalDeductions,
+                    Earnings = p.PayslipEarnings
+                        .OrderBy(e => e.EarningTypeUu.Name)
+                        .Select(e => new EarningLineDTO
+                        {
+                            TypeName = e.EarningTypeUu.Name,
+                            Units = e.Units,
+                            Rate = e.Rate,
+                            Amount = e.Amount
+                        })
+                        .ToList(),
+                    Deductions = p.PayslipDeductions
+                        .OrderBy(d => d.DeductionTypeUu.Name)
+                        .Select(d => new DeductionLineDTO
+                        {
+                            TypeName = d.DeductionTypeUu.Name,
+                            Amount = d.Amount
+                        })
+                        .ToList()
+                }).ToList()
             };
-
-            foreach (var employee in employees)
-            {
-                var payslipPreview = await CalculatePayslipPreview(period, employee);
-                preview.Payslips.Add(payslipPreview);
-            }
 
             preview.TotalGrossEarnings = preview.Payslips.Sum(p => p.GrossEarnings);
             preview.TotalDeductions = preview.Payslips.Sum(p => p.TotalDeductions);

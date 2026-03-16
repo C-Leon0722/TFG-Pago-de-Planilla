@@ -314,6 +314,9 @@ public static class EmployeeAdminEndpoints
         if (!request.WorkScheduleUuid.HasValue || request.WorkScheduleUuid == Guid.Empty)
             return "Debe seleccionar un horario de trabajo.";
 
+        if (!string.IsNullOrWhiteSpace(request.Phone) && !request.Phone.All(char.IsDigit))
+            return "El teléfono solo puede contener números.";
+
         if (request.BaseSalary <= 0)
             return "El salario base debe ser mayor a 0.";
 

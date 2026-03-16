@@ -53,7 +53,7 @@
                     </div>
                     <div class="col-md-5 d-flex gap-2 justify-content-md-end">
                         <button class="btn btn-outline-secondary" @onclick="RefreshAllAsync" disabled="@_isLoading">Refrescar</button>
-                        <button class="btn btn-outline-info" @onclick="PreviewPayrollAsync" disabled="@(!_canExecute || _isExecuting)">
+                        <button class="btn btn-outline-info" @onclick="PreviewPayrollAsync" disabled="@(_selectedPeriod is null || _isExecuting)">
                             @if (_isExecuting)
                             {
                                 <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
@@ -114,7 +114,7 @@
                             }
                             else
                             {
-                                <text><Icon Name="@IconNames.InfoCircle" /> <strong>Período histórico</strong> - Ya finalizado.</text>
+                                <text><Icon Name="@IconNames.InfoCircle" /> <strong>Período histórico</strong> - Ya finalizado. Puedes consultar su vista previa con la información ejecutada.</text>
                             }
                         </div>
                     }
@@ -435,7 +435,7 @@
                 </div>
                 <div class="modal-body">
                     <div class="alert alert-info mb-3">
-                        <Icon Name="@IconNames.InfoCircle" /> <strong>Vista Previa</strong> - Este cálculo NO se guarda en la base de datos. Para confirmar la planilla, cierra esta ventana y presiona "Ejecutar planilla".
+                        <Icon Name="@IconNames.InfoCircle" /> <strong>Vista Previa</strong> - Si el período está pendiente y vigente, este cálculo NO se guarda en base de datos. Si el período ya fue ejecutado, se muestra la información registrada de planilla.
                         @if (_previewData.Payslips.Any(p => p.EmployeeEmail == "admin@kaiconstrucciones.cr"))
                         {
                             <br/>
