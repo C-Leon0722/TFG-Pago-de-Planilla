@@ -3,8 +3,6 @@
 @inject ApiService ApiService
 @inject IToastService ToastService
 @inject IJSRuntime JSRuntime
-@inject HttpClient HttpClient
-@inject IAccessTokenService AccessTokenService
 
 <PageTitle>Mis Colillas</PageTitle>
 
@@ -71,9 +69,9 @@
                     {
                         <tr>
                             <td>@item.CreatedAt.ToString("dd/MM/yyyy")</td>
-                            <td>@item.GrossEarnings.ToString("N2")</td>
-                            <td>@item.TotalDeductions.ToString("N2")</td>
-                            <td class="fw-semibold">@item.NetPay.ToString("N2")</td>
+                            <td>@CurrencyFormatter.Format(item.GrossEarnings)</td>
+                            <td>@CurrencyFormatter.Format(item.TotalDeductions)</td>
+                            <td class="fw-semibold">@CurrencyFormatter.Format(item.NetPay)</td>
                             <td>
                                 <button class="btn btn-sm btn-outline-info me-1" @onclick="() => OpenDetailModalAsync(item.Uuid)">Ver desglose</button>
                                 <button class="btn btn-sm btn-outline-primary" @onclick="() => DownloadPayslipAsync(item.Uuid)">Descargar</button>
@@ -195,7 +193,7 @@
                                             </tr>
                                         </thead>
                                         <tbody>
-                                            @foreach (var item in _selectedDetail.Deductions)
+                                            @foreach (var item in GetVisibleDeductions(_selectedDetail))
                                             {
                                                 <tr>
                                                     <td>
@@ -347,29 +345,20 @@
         _isDownloading = true;
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, $"api/payslips/mine/{payslipUuid}/download");
-            var token = await AccessTokenService.GetAccessTokenAsync();
-            if (!string.IsNullOrWhiteSpace(token))
+            var result = await ApiService.DownloadFileAsync($"api/payslips/mine/{payslipUuid}/download");
+            if (!result.IsSuccess || result.Data is null)
             {
-                request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-            }
-
-            var response = await HttpClient.SendAsync(request);
-            if (!response.IsSuccessStatusCode)
-            {
-                ToastService.Error("No se pudo descargar la colilla");
+                ToastService.Error(result.ErrorMessage ?? "No se pudo descargar la colilla");
                 return;
             }
 
-            var bytes = await response.Content.ReadAsByteArrayAsync();
-            var contentType = response.Content.Headers.ContentType?.MediaType ?? "application/octet-stream";
-            var base64 = Convert.ToBase64String(bytes);
-
-            var fileName = response.Content.Headers.ContentDisposition?.FileNameStar
-                           ?? response.Content.Headers.ContentDisposition?.FileName
-                           ?? $"colilla_{payslipUuid}.pdf";
-
-            fileName = fileName.Trim('"');
+            var base64 = Convert.ToBase64String(result.Data);
+            var fileName = string.IsNullOrWhiteSpace(result.FileName)
+                ? $"colilla_{payslipUuid}.pdf"
+                : result.FileName;
+            var contentType = string.IsNullOrWhiteSpace(result.ContentType)
+                ? "application/octet-stream"
+                : result.ContentType;
 
             await JSRuntime.InvokeVoidAsync("downloadFileFromBytes", fileName, contentType, base64);
             ToastService.Success("Colilla descargada correctamente");
@@ -395,4 +384,19 @@
 
     private static bool IsPercentageDeduction(string? code)
         => !string.IsNullOrWhiteSpace(code) && (code.Contains('%') || code.StartsWith("PCT_", StringComparison.OrdinalIgnoreCase) || code.StartsWith("PERCENT_", StringComparison.OrdinalIgnoreCase));
+
+    private static IEnumerable<PayslipDeductionItemDTO> GetVisibleDeductions(PayslipDetailDTO detail)
+    {
+        return detail.Deductions
+            .GroupBy(d => new { d.TypeCode, d.TypeName, d.PercentageRate })
+            .Select(g => new PayslipDeductionItemDTO
+            {
+                TypeCode = g.Key.TypeCode,
+                TypeName = g.Key.TypeName,
+                PercentageRate = g.Key.PercentageRate,
+                Amount = g.Sum(x => x.Amount)
+            })
+            .OrderByDescending(x => x.Amount)
+            .ToList();
+    }
 }

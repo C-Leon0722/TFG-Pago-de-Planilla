@@ -14,14 +14,16 @@
     <li class="nav-item" role="presentation">
         <button class="nav-link @(_activeTab == "ejecucion" ? "active" : "")" 
                 type="button" 
-                @onclick='() => _activeTab = "ejecucion"'>
+                @onclick='() => _activeTab = "ejecucion"'
+                style="white-space: nowrap;">
             Ejecución de Planilla
         </button>
     </li>
     <li class="nav-item" role="presentation">
         <button class="nav-link @(_activeTab == "colillas" ? "active" : "")" 
                 type="button" 
-                @onclick="OnColillasTabClickedAsync">
+                @onclick="OnColillasTabClickedAsync"
+                style="white-space: nowrap;">
             Colillas Generadas
         </button>
     </li>
@@ -32,9 +34,8 @@
     <!-- Tab: Ejecución de Planilla -->
     <div class="tab-pane fade @(_activeTab == "ejecucion" ? "show active" : "")">
         <div class="row g-3 mb-3">
-            <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted">Calendarios</div><div class="h4">@_calendars.Count</div></div></div></div>
-            <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted">Períodos</div><div class="h4">@_periods.Count</div></div></div></div>
-            <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted">Corridas Totales</div><div class="h4">@_allRuns.Count</div></div></div></div>
+            <div class="col-md-6"><div class="card"><div class="card-body"><div class="text-muted">Períodos</div><div class="h4">@_periods.Count</div></div></div></div>
+            <div class="col-md-6"><div class="card"><div class="card-body"><div class="text-muted">Ejecuciones de planilla</div><div class="h4">@_allRuns.Count</div></div></div></div>
         </div>
 
         <div class="card mb-3">
@@ -52,7 +53,7 @@
                     </div>
                     <div class="col-md-5 d-flex gap-2 justify-content-md-end">
                         <button class="btn btn-outline-secondary" @onclick="RefreshAllAsync" disabled="@_isLoading">Refrescar</button>
-                        <button class="btn btn-outline-info" @onclick="PreviewPayrollAsync" disabled="@(!_canExecute || _isExecuting)">
+                        <button class="btn btn-outline-info" @onclick="PreviewPayrollAsync" disabled="@(_selectedPeriod is null || _isExecuting)">
                             @if (_isExecuting)
                             {
                                 <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
@@ -113,7 +114,7 @@
                             }
                             else
                             {
-                                <text><Icon Name="@IconNames.InfoCircle" /> <strong>Período histórico</strong> - Ya finalizado.</text>
+                                <text><Icon Name="@IconNames.InfoCircle" /> <strong>Período histórico</strong> - Ya finalizado. Puedes consultar su vista previa con la información ejecutada.</text>
                             }
                         </div>
                     }
@@ -141,14 +142,14 @@
             </div>
 
             <div class="card">
-                <div class="card-header">Corridas del período seleccionado (@_periodRuns.Count)</div>
+                <div class="card-header">Ejecuciones de planilla del período seleccionado (@_periodRuns.Count)</div>
                 <div class="table-responsive">
                     <table class="table mb-0">
                         <thead><tr><th>Run #</th><th>Ejecutada</th><th>Estado</th><th>Creada</th></tr></thead>
                         <tbody>
                             @if (!_periodRuns.Any())
                             {
-                                <tr><td colspan="4" class="text-center text-muted">Selecciona un período para ver corridas.</td></tr>
+                                <tr><td colspan="4" class="text-center text-muted">Selecciona un período para ver ejecuciones de planilla.</td></tr>
                             }
                             else
                             {
@@ -175,9 +176,9 @@
             <div class="card-body">
                 <div class="row g-2 align-items-end">
                     <div class="col-md-4">
-                        <label class="form-label">Filtrar por Empleado</label>
+                        <label class="form-label">Filtrar por Colaborador</label>
                         <select class="form-select" @bind="_colillasEmployeeFilter">
-                            <option value="">Todos los empleados</option>
+                            <option value="">Todos los colaboradores</option>
                             @foreach (var emp in _employeesForFilter)
                             {
                                 <option value="@emp.Uuid">@emp.FullName</option>
@@ -218,13 +219,13 @@
             <div class="card">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <span>Colillas Generadas (@_colillas.Count)</span>
-                    <small class="text-muted">Incluye todos los empleados (Admin KAI puede ver todos)</small>
+                    <small class="text-muted">Incluye todos los colaboradores (Admin KAI puede ver todos)</small>
                 </div>
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
                         <thead>
                             <tr>
-                                <th>Empleado</th>
+                                <th>Colaborador</th>
                                 <th>Identificación</th>
                                 <th>Período</th>
                                 <th class="text-end">Ingresos</th>
@@ -282,7 +283,7 @@
                             <h6 class="card-title">Información General</h6>
                             <div class="row g-3">
                                 <div class="col-md-6">
-                                    <strong>Empleado:</strong> @_selectedColillaDetail.EmployeeName<br/>
+                                    <strong>Colaborador:</strong> @_selectedColillaDetail.EmployeeName<br/>
                                     <strong>Identificación:</strong> @_selectedColillaDetail.EmployeeIdentification<br/>
                                     <strong>Email:</strong> @_selectedColillaDetail.EmployeeEmail
                                 </div>
@@ -434,7 +435,7 @@
                 </div>
                 <div class="modal-body">
                     <div class="alert alert-info mb-3">
-                        <Icon Name="@IconNames.InfoCircle" /> <strong>Vista Previa</strong> - Este cálculo NO se guarda en la base de datos. Para confirmar la planilla, cierra esta ventana y presiona "Ejecutar planilla".
+                        <Icon Name="@IconNames.InfoCircle" /> <strong>Vista Previa</strong> - Si el período está pendiente y vigente, este cálculo NO se guarda en base de datos. Si el período ya fue ejecutado, se muestra la información registrada de planilla.
                         @if (_previewData.Payslips.Any(p => p.EmployeeEmail == "admin@kaiconstrucciones.cr"))
                         {
                             <br/>
@@ -480,7 +481,7 @@
                                 <div class="col-md-3">
                                     <div class="card border-info">
                                         <div class="card-body text-center">
-                                            <small class="text-muted d-block">Empleados Calculados</small>
+                                            <small class="text-muted d-block">Colaboradores Calculados</small>
                                             <h4 class="text-info mb-0">@_previewData.Payslips.Count</h4>
                                         </div>
                                     </div>
@@ -511,7 +512,7 @@
                                                     <div>
                                                         <strong>@dedSummary.TypeName</strong>
                                                         <br/>
-                                                        <small class="text-muted">@dedSummary.Count empleado(s)</small>
+                                                        <small class="text-muted">@dedSummary.Count colaborador(es)</small>
                                                     </div>
                                                     <div class="text-end">
                                                         <h5 class="mb-0 text-danger">@CurrencyFormatter.Format(dedSummary.Total)</h5>
@@ -558,7 +559,7 @@
                                                         }
                                                         else
                                                         {
-                                                            <small class="text-muted">@earnSummary.Count empleado(s)</small>
+                                                            <small class="text-muted">@earnSummary.Count colaborador(es)</small>
                                                         }
                                                     </div>
                                                     <div class="text-end">
@@ -575,14 +576,14 @@
 
                     <div class="card">
                         <div class="card-header d-flex justify-content-between align-items-center">
-                            <h6 class="mb-0">Detalle por Empleado (@_previewData.Payslips.Count colillas)</h6>
+                            <h6 class="mb-0">Detalle por Colaborador (@_previewData.Payslips.Count colillas)</h6>
                             <small class="text-muted">Click en "Detalle" para ver desglose completo</small>
                         </div>
                         <div class="table-responsive">
                             <table class="table table-sm table-hover mb-0">
                                 <thead>
                                     <tr>
-                                        <th>Empleado</th>
+                                        <th>Colaborador</th>
                                         <th>Departamento</th>
                                         <th class="text-end">Ingresos</th>
                                         <th class="text-end">Deducciones</th>
@@ -642,7 +643,7 @@
                 </div>
                 <div class="modal-footer">
                     <button class="btn btn-secondary" @onclick="ClosePreviewModal">Cerrar</button>
-                    <button class="btn btn-primary" @onclick="ExecutePayrollFromPreview">Ejecutar Planilla</button>
+                    <button class="btn btn.primary" @onclick="ExecutePayrollFromPreview">Ejecutar Planilla</button>
                 </div>
             </div>
         </div>
@@ -805,7 +806,8 @@
     {
         try
         {
-            var employees = await ApiService.GetApiDataAsync<List<EmployeeSummaryDTO>>("api/employees/");
+            _employeesForFilter.Clear();
+            var employees = await ApiService.GetApiDataAsync<List<EmployeeSummaryDTO>>("api/employee-admin/active-summary");
             if (employees.IsSuccess && employees.Data is not null)
             {
                 _employeesForFilter.AddRange(employees.Data.OrderBy(e => e.FullName));
@@ -813,7 +815,7 @@
         }
         catch (Exception ex)
         {
-            ToastService.Error($"Error al cargar empleados: {ex.Message}");
+            ToastService.Error($"Error al cargar colaboradores: {ex.Message}");
         }
     }
 

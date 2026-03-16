@@ -134,6 +134,13 @@ public class ReportUseCase
                     .Select(c => (TimeOnly?)c.WorkScheduleUu.DayStart)
                     .FirstOrDefault();
 
+                var expectedEnd = contracts
+                    .Where(c => c.EmployeeUuid == employee.Uuid)
+                    .Where(c => c.StartDate <= date && (c.EndDate == null || c.EndDate >= date))
+                    .OrderByDescending(c => c.StartDate)
+                    .Select(c => (TimeOnly?)c.WorkScheduleUu.DayEnd)
+                    .FirstOrDefault();
+
                 var isFutureDate = date > businessToday;
                 var (isLate, minutesLate) = isFutureDate ? (false, 0) : CalculateLate(attendance?.CheckIn, expectedStart);
 
@@ -141,11 +148,13 @@ public class ReportUseCase
                     ? string.Empty
                     : attendance is null
                         ? leaveLabel ?? (employeeUuid.HasValue && employeeUuid.Value != Guid.Empty ? "Ausente" : "Sin marca")
-                        : isLate
-                            ? "Tardía"
-                            : attendance.CheckOut.HasValue
-                                ? "Completo"
-                                : "Incompleto";
+                        : !attendance.CheckOut.HasValue
+                            ? "Incompleto"
+                            : IsOvertime(attendance.CheckOut, date, expectedEnd)
+                                ? "Tiempo Extra"
+                                : isLate
+                                    ? "Tardía"
+                                    : "Completo";
 
                 result.Add(new AttendanceReportItemDTO
                 {
@@ -154,8 +163,9 @@ public class ReportUseCase
                     DepartmentName = employee.DepartmentUu?.Name ?? "Sin departamento",
                     WorkDate = date,
                     ExpectedStartTime = expectedStart,
-                    CheckIn = attendance?.CheckIn,
-                    CheckOut = attendance?.CheckOut,
+                    ExpectedEndTime = expectedEnd,
+                    CheckIn = attendance?.CheckIn.HasValue == true ? NormalizeAsUtc(attendance.CheckIn.Value) : null,
+                    CheckOut = attendance?.CheckOut.HasValue == true ? NormalizeAsUtc(attendance.CheckOut.Value) : null,
                     HoursWorked = attendance?.HoursWorked,
                     Status = status,
                     MinutesLate = minutesLate
@@ -314,7 +324,7 @@ public class ReportUseCase
             settings.SocialSecurity.EmployerContributionsRates.CcssSem +
             settings.SocialSecurity.EmployerContributionsRates.CcssIvm +
             settings.SocialSecurity.EmployerContributionsRates.BancoPopularEmployerOther +
-            settings.SocialSecurity.EmployerContributionsRates.AsignacionesFamiliares +
+            settings.SocialSecurity. EmployerContributionsRates.AsignacionesFamiliares +
             settings.SocialSecurity.EmployerContributionsRates.Imas +
             settings.SocialSecurity.EmployerContributionsRates.Ina +
             settings.SocialSecurity.EmployerContributionsRates.BancoPopularEmployerLpt +
@@ -334,6 +344,9 @@ public class ReportUseCase
                 PayslipUuid = p.Uuid,
                 EmployeeUuid = p.EmployeeUuid,
                 EmployeeName = $"{p.EmployeeUu.PersonUu.FirstName} {p.EmployeeUu.PersonUu.LastName}",
+                PeriodNo = p.PayrollRunUu.PeriodUu.PeriodNo,
+                PeriodStart = p.PayrollRunUu.PeriodUu.StartDate,
+                PeriodEnd = p.PayrollRunUu.PeriodUu.EndDate,
                 CreatedAt = p.CreatedAt,
                 GrossEarnings = p.GrossEarnings,
                 TotalDeductions = p.TotalDeductions,
@@ -344,6 +357,16 @@ public class ReportUseCase
             .ToListAsync();
 
         return payslips;
+    }
+
+    private static bool IsOvertime(DateTime? checkOut, DateOnly workDate, TimeOnly? expectedEnd)
+    {
+        if (!checkOut.HasValue || !expectedEnd.HasValue)
+            return false;
+
+        var localCheckOut = ToBusinessLocalTime(checkOut.Value);
+        var expectedEndDateTime = workDate.ToDateTime(expectedEnd.Value);
+        return (localCheckOut - expectedEndDateTime).TotalMinutes >= 30;
     }
 
     private static (bool IsLate, int MinutesLate) CalculateLate(DateTime? checkIn, TimeOnly? expectedStart)
@@ -365,15 +388,20 @@ public class ReportUseCase
         return (true, (int)Math.Round(delay.TotalMinutes));
     }
 
+    private static DateTime NormalizeAsUtc(DateTime value)
+    {
+        if (value.Kind == DateTimeKind.Utc)
+            return value;
+
+        if (value.Kind == DateTimeKind.Local)
+            return value.ToUniversalTime();
+
+        return DateTime.SpecifyKind(value, DateTimeKind.Utc);
+    }
+
     private static DateTime ToBusinessLocalTime(DateTime value)
     {
-        var utc = value.Kind switch
-        {
-            DateTimeKind.Utc => value,
-            DateTimeKind.Local => value.ToUniversalTime(),
-            _ => DateTime.SpecifyKind(value, DateTimeKind.Utc)
-        };
-
+        var utc = NormalizeAsUtc(value);
         return TimeZoneInfo.ConvertTimeFromUtc(utc, BusinessTimeZone);
     }
 

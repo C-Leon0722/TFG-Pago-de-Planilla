@@ -95,7 +95,12 @@ namespace FrontendTFG.Services
         public async Task<bool> IsAccessTokenExpiredAsync()
         {
             var expiration = await GetAccessTokenExpirationAsync();
-            return !expiration.HasValue || DateTime.UtcNow >= expiration.Value;
+            if (!expiration.HasValue)
+                return true;
+
+            // Renovar con margen de seguridad para evitar fallos por desfase de reloj.
+            var refreshThreshold = expiration.Value.AddSeconds(-30);
+            return DateTime.UtcNow >= refreshThreshold;
         }
 
         public async Task RemoveAccessTokenAsync()
@@ -136,12 +141,12 @@ namespace FrontendTFG.Services
             await _localStorage.RemoveItemAsync(RefreshTokenKey);
         }
 
-        public async Task<bool> RefreshAccessTokenAsync(HttpClient httpClient)
+        public async Task<bool> RefreshAccessTokenAsync(HttpClient httpClient, bool forceRefresh = false)
         {
             await _refreshLock.WaitAsync();
             try
             {
-                if (!await IsAccessTokenExpiredAsync())
+                if (!forceRefresh && !await IsAccessTokenExpiredAsync())
                 {
                     return true;
                 }

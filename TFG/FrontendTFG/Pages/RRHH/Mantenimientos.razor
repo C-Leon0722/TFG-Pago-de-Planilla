@@ -10,6 +10,7 @@
 <div class="card mb-3">
     <div class="card-body">
         <div class="btn-group" role="group">
+            <button type="button" class="btn @(_activeTab == "deducciones" ? "btn-primary" : "btn-outline-primary")" @onclick="@(() => SwitchTab("deducciones"))">Deducciones</button>
             <button type="button" class="btn @(_activeTab == "ingresos" ? "btn-primary" : "btn-outline-primary")" @onclick="@(() => SwitchTab("ingresos"))">Ingresos</button>
             <button type="button" class="btn @(_activeTab == "departamentos" ? "btn-primary" : "btn-outline-primary")" @onclick="@(() => SwitchTab("departamentos"))">Departamentos</button>
             <button type="button" class="btn @(_activeTab == "puestos" ? "btn-primary" : "btn-outline-primary")" @onclick="@(() => SwitchTab("puestos"))">Puestos</button>
@@ -53,7 +54,6 @@ else
                                     <tr>
                                         <td>@item.Name</td>
                                         <td>@item.Code</td>
-                                        <td>@item.Scope</td>
                                         <td>
                                             @if (IsProtectedDeductionCode(item.Code))
                                             {
@@ -150,7 +150,6 @@ else
         <div class="card mt-4">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <span>Feriados</span>
-                <button class="btn btn-sm btn-success" @onclick="OpenHolidayModalForCreate">+ Agregar Feriado</button>
             </div>
             <div class="card-body">
 
@@ -227,19 +226,16 @@ else
                                 <label class="form-label">Monto @(_deductionValueMode == "PERCENTAGE" ? "(%)" : "(CRC)")</label>
                                 <input type="number" min="0.01" step="0.01" class="form-control" @bind="_deductionConfiguredValue" />
                             </div>
-                            <div class="mb-3">
-                                <label class="form-label">Scope</label>
-                                <select class="form-select" @bind="_deductionForm.Scope">
-                                    <option value="EMPLOYEE">Empleado</option>
-                                    <option value="EMPLOYER">Patrono</option>
-                                </select>
-                            </div>
                             break;
 
                         case "ingresos":
                             <div class="mb-3">
                                 <label class="form-label">Tipo de bono</label>
                                 <input type="text" class="form-control" @bind="_earningForm.Name" />
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Código</label>
+                                <input type="text" class="form-control" @bind="_earningForm.Code" placeholder="Ej: BONUS_PRODUCTIVIDAD" />
                             </div>
                             <div class="mb-3">
                                 <label class="form-label">Descripción (opcional)</label>
@@ -387,7 +383,7 @@ else
 }
 
 @code {
-    private string _activeTab = "ingresos";
+    private string _activeTab = "deducciones";
     private bool _isLoading;
     private bool _showCreateModal;
     private bool _isCreating;
@@ -563,12 +559,12 @@ else
                         ToastService.Warning("error, intentalo mas tarde");
                         return;
                     }
-                    if (_deductionValueMode == "PERCENTAGE" && _deductionConfiguredValue > 100m)
+                    if (_deductionValueMode == "PERCENTAGE" && _deductionConfiguredValue > 50m)
                     {
-                        ToastService.Warning("El porcentaje de la deducción no puede ser mayor a 100.");
+                        ToastService.Warning("El porcentaje de la deducción no puede ser mayor a 50.");
                         return;
                     }
-                    _deductionForm.Scope ??= "EMPLOYEE";
+                    _deductionForm.Scope = "EMPLOYEE";
                     _deductionForm.Name = _deductionForm.Name.Trim();
                     _deductionForm.Code = BuildDeductionCode(NormalizeCodeToken(_deductionForm.Name), _deductionConfiguredValue, _deductionValueMode == "PERCENTAGE");
                     var deductionResult = await ApiService.PostApiDataAsync<DeductionTypeDTO>("api/deduction-types/", _deductionForm);
@@ -584,7 +580,9 @@ else
                         return;
                     }
                     _earningForm.Name = _earningForm.Name.Trim();
-                    _earningForm.Code = BuildBonusCode(NormalizeCodeToken(_earningForm.Name));
+                    _earningForm.Code = string.IsNullOrWhiteSpace(_earningForm.Code)
+                        ? BuildBonusCode(NormalizeCodeToken(_earningForm.Name))
+                        : NormalizeCodeToken(_earningForm.Code);
                     var earningResult = await ApiService.PostApiDataAsync<EarningTypeDTO>("api/earning-types/", _earningForm);
                     if (!earningResult.IsSuccess) { ToastService.Error(earningResult.ErrorMessage ?? "error, intentalo mas tarde"); return; }
                     await LoadEarningsAsync();
@@ -661,6 +659,7 @@ else
 
     private string GetTabTitle() => _activeTab switch
     {
+        "deducciones" => "Tipos de Deducción",
         "ingresos" => "Tipos de Ingreso",
         "departamentos" => "Departamentos",
         "puestos" => "Puestos",
@@ -672,6 +671,7 @@ else
 
     private string[] GetHeaders() => _activeTab switch
     {
+        "deducciones" => new[] { "Nombre", "Código" },
         "ingresos" => new[] { "Nombre", "Código", "Descripción" },
         "departamentos" => new[] { "Nombre", "Estado", "" },
         "puestos" => new[] { "Nombre", "Estado", "" },
@@ -717,7 +717,8 @@ else
     {
         var result = await ApiService.GetApiDataAsync<List<DeductionTypeDTO>>("api/deduction-types/");
         _deductions.Clear();
-        if (result.IsSuccess && result.Data is not null) _deductions.AddRange(result.Data);
+        if (result.IsSuccess && result.Data is not null)
+            _deductions.AddRange(result.Data.Where(x => string.Equals(x.Scope, "EMPLOYEE", StringComparison.OrdinalIgnoreCase)));
     }
 
     private async Task LoadEarningsAsync()

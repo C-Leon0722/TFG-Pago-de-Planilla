@@ -1,6 +1,7 @@
 @page "/aprobaciones"
 @attribute [Authorize(Roles = $"{RoleConstants.Director},{RoleConstants.RRHH},{RoleConstants.Admin}")]
 @using FrontendTFG.DTOs.LeaveRequests
+@using System.Globalization
 @inject ApiService ApiService
 @inject IToastService ToastService
 @inject IJSRuntime JSRuntime
@@ -56,6 +57,7 @@
                         <th>Colaborador</th>
                         <th>Departamento</th>
                         <th>Tipo</th>
+                        <th>Motivo</th>
                         <th>Período</th>
                         <th>Días</th>
                         <th>Estado</th>
@@ -69,6 +71,7 @@
                             <td>@item.EmployeeName</td>
                             <td>@item.DepartmentName</td>
                             <td>@item.LeaveTypeName</td>
+                            <td>@GetRequestReason(item)</td>
                             <td>
                                 @if (item.TotalDays < 1)
                                 {
@@ -90,11 +93,14 @@
                             <td>
                                 @if (_activeTab == "pending")
                                 {
-                                    <button class="btn btn-sm btn-outline-primary me-1" @onclick="() => OpenAttachmentsModalAsync(item)">Adjuntos</button>
+                                    @if (!IsOvertimeRequest(item))
+                                    {
+                                        <button class="btn btn-sm btn-outline-primary me-1" @onclick="() => OpenAttachmentsModalAsync(item)">Adjuntos</button>
+                                    }
                                     <button class="btn btn-sm btn-outline-success me-1" @onclick="() => OpenApproveModal(item)">Aprobar</button>
                                     <button class="btn btn-sm btn-outline-danger" @onclick="() => OpenRejectModal(item)">Rechazar</button>
                                 }
-                                else
+                                else if (!IsOvertimeRequest(item))
                                 {
                                     <button class="btn btn-sm btn-outline-primary" @onclick="() => OpenAttachmentsModalAsync(item)">Adjuntos</button>
                                 }
@@ -215,6 +221,8 @@
     private DirectorApprovalItemDTO? _selectedItem;
     private string _rejectReason = string.Empty;
 
+    private const string RejectionReasonSeparator = "||REJECTION_REASON||";
+
     protected override async Task OnInitializedAsync()
     {
         await LoadDataAsync();
@@ -310,10 +318,26 @@
         _isActing = true;
         try
         {
-            var result = await ApiService.PatchApiDataAsync<object>($"api/leave-requests/{_selectedItem.RequestUuid}/approve");
-            if (!result.IsSuccess)
+            bool isSuccess;
+            string? errorMessage;
+
+            if (IsOvertimeRequest(_selectedItem))
             {
-                ToastService.Error(result.ErrorMessage ?? "No se pudo aprobar la solicitud");
+                var approvedHours = Math.Round(_selectedItem.TotalDays * 8m, 2).ToString(CultureInfo.InvariantCulture);
+                var result = await ApiService.PatchApiDataAsync<object>($"api/overtime/{_selectedItem.RequestUuid}/approve/{approvedHours}");
+                isSuccess = result.IsSuccess;
+                errorMessage = result.ErrorMessage;
+            }
+            else
+            {
+                var result = await ApiService.PatchApiDataAsync<object>($"api/leave-requests/{_selectedItem.RequestUuid}/approve");
+                isSuccess = result.IsSuccess;
+                errorMessage = result.ErrorMessage;
+            }
+
+            if (!isSuccess)
+            {
+                ToastService.Error(errorMessage ?? "No se pudo aprobar la solicitud");
                 return;
             }
 
@@ -348,7 +372,7 @@
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(_rejectReason))
+        if (!IsOvertimeRequest(_selectedItem) && string.IsNullOrWhiteSpace(_rejectReason))
         {
             ToastService.Warning("Debes indicar el motivo del rechazo");
             return;
@@ -357,12 +381,26 @@
         _isActing = true;
         try
         {
-            var encoded = Uri.EscapeDataString(_rejectReason);
-            var result = await ApiService.PatchApiDataAsync<object>($"api/leave-requests/{_selectedItem.RequestUuid}/reject?dto={encoded}");
+            bool isSuccess;
+            string? errorMessage;
 
-            if (!result.IsSuccess)
+            if (IsOvertimeRequest(_selectedItem))
             {
-                ToastService.Error(result.ErrorMessage ?? "No se pudo rechazar la solicitud");
+                var result = await ApiService.PatchApiDataAsync<object>($"api/overtime/{_selectedItem.RequestUuid}/reject");
+                isSuccess = result.IsSuccess;
+                errorMessage = result.ErrorMessage;
+            }
+            else
+            {
+                var encoded = Uri.EscapeDataString(_rejectReason);
+                var result = await ApiService.PatchApiDataAsync<object>($"api/leave-requests/{_selectedItem.RequestUuid}/reject?dto={encoded}");
+                isSuccess = result.IsSuccess;
+                errorMessage = result.ErrorMessage;
+            }
+
+            if (!isSuccess)
+            {
+                ToastService.Error(errorMessage ?? "No se pudo rechazar la solicitud");
                 return;
             }
 
@@ -378,6 +416,11 @@
 
     private async Task OpenAttachmentsModalAsync(DirectorApprovalItemDTO item)
     {
+        if (IsOvertimeRequest(item))
+        {
+            return;
+        }
+
         _selectedItem = item;
         _showAttachmentsModal = true;
         _attachments.Clear();
@@ -424,4 +467,16 @@
         "REJECTED" => "bg-danger",
         _ => "bg-secondary"
     };
+
+    private static string GetRequestReason(DirectorApprovalItemDTO item)
+    {
+        if (string.IsNullOrWhiteSpace(item.Reason))
+            return "-";
+
+        var parts = item.Reason.Split(RejectionReasonSeparator, StringSplitOptions.None);
+        return string.IsNullOrWhiteSpace(parts[0]) ? "-" : parts[0];
+    }
+
+    private static bool IsOvertimeRequest(DirectorApprovalItemDTO item)
+        => string.Equals(item.LeaveTypeName, "Horas extra", StringComparison.OrdinalIgnoreCase);
 }

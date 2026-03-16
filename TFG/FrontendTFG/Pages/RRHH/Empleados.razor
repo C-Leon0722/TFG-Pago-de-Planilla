@@ -7,12 +7,12 @@
 @inject IToastService ToastService
 @inject IJSRuntime JSRuntime
 
-<h1>Gestión de Empleados</h1>
+<h1>Gestión de Colaboradores</h1>
 
 <div class="card mb-3">
     <div class="card-body">
         <button class="btn btn-success" @onclick="OpenCreateModalAsync">
-            + Agregar Nuevo Empleado
+            + Agregar Nuevo Colaborador
         </button>
     </div>
 </div>
@@ -23,12 +23,12 @@
 }
 else if (!_employees.Any())
 {
-    <div class="alert alert-info">No hay empleados registrados.</div>
+    <div class="alert alert-info">No hay colaboradores registrados.</div>
 }
 else
 {
     <div class="card">
-        <div class="card-header">Empleados</div>
+        <div class="card-header">Colaboradores</div>
         <div class="table-responsive">
             <table class="table mb-0">
                 <thead>
@@ -57,9 +57,6 @@ else
                                 <button class="btn btn-sm btn-outline-secondary me-1" @onclick="@(() => OpenAdjustmentsModalAsync(employee))">
                                     Ajustes
                                 </button>
-                                <button class="btn btn-sm btn-outline-danger" @onclick="@(() => DeleteEmployeeAsync(employee))">
-                                    Eliminar
-                                </button>
                             </td>
                         </tr>
                     }
@@ -76,7 +73,7 @@ else
         <div class="modal-dialog modal-dialog-centered modal-lg">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title">@(_isEditMode ? "Editar Empleado" : "Agregar Nuevo Empleado")</h5>
+                    <h5 class="modal-title">@(_isEditMode ? "Editar Colaborador" : "Agregar Nuevo Colaborador")</h5>
                     <button type="button" class="btn-close" @onclick="CloseCreateModal"></button>
                 </div>
                 <div class="modal-body">
@@ -101,7 +98,7 @@ else
 
                         <div class="col-12 col-md-6">
                             <label class="form-label">Teléfono</label>
-                            <input type="tel" class="form-control" @bind="_phoneNumber" placeholder="Teléfono" />
+                            <input type="text" inputmode="numeric" pattern="[0-9]*" class="form-control @(IsInvalid("Phone") ? "is-invalid" : "")" value="@_phoneNumber" @oninput="OnPhoneInput" placeholder="Teléfono" />
                         </div>
                         <div class="col-12 col-md-6">
                             <label class="form-label">Fecha de nacimiento</label>
@@ -191,7 +188,11 @@ else
 
                         <div class="col-12 col-md-6">
                             <label class="form-label">Salario base</label>
-                            <input type="number" min="0" step="0.01" class="form-control @(IsInvalid("BaseSalary") ? "is-invalid" : "")" @bind="_baseSalary" />
+                            <div class="input-group">
+                                <span class="input-group-text">&#8353;</span>
+                                <input type="number" min="250000" max="2500000" step="1000" class="form-control @(IsInvalid("BaseSalary") ? "is-invalid" : "")" @bind="_baseSalary" />
+                            </div>
+                            <small class="text-muted">Rango permitido: 250,000 a 2,500,000</small>
                         </div>
 
                         <div class="col-12">
@@ -319,8 +320,8 @@ else
 
                                     <div class="mb-2">
                                         <label class="form-label">Monto del bono</label>
-                                        <input type="number" min="0.01" max="4000000" step="0.01" class="form-control @(_adjBonusAmount <= 0 ? "is-invalid" : "")" @bind="_adjBonusAmount" />
-                                        <small class="text-muted">Máximo permitido: 4,000,000</small>
+                                        <input type="number" min="1000" max="4000000" step="500" class="form-control @(_adjBonusAmount < 1000 ? "is-invalid" : "")" @bind="_adjBonusAmount" />
+                                        <small class="text-muted">Rango permitido: 1,000 a 4,000,000 en incrementos de 500.</small>
                                     </div>
 
                                     <div class="mb-2">
@@ -690,7 +691,7 @@ else
                 return;
             }
 
-            ToastService.Success("Empleado creado exitosamente");
+            ToastService.Success("Colaborador creado exitosamente");
             CloseCreateModal();
             await LoadEmployeesAsync();
         }
@@ -739,7 +740,7 @@ else
                 return;
             }
 
-            ToastService.Success("Empleado actualizado exitosamente");
+            ToastService.Success("Colaborador actualizado exitosamente");
             CloseCreateModal();
             await LoadEmployeesAsync();
         }
@@ -747,23 +748,6 @@ else
         {
             _isCreating = false;
         }
-    }
-
-    private async Task DeleteEmployeeAsync(EmployeeSummaryDTO employee)
-    {
-        var ok = await JSRuntime.InvokeAsync<bool>("confirm", $"¿Eliminar a {employee.FullName}?");
-        if (!ok)
-            return;
-
-        var (isSuccess, errorMessage) = await ApiService.DeleteApiDataAsync($"api/employee-admin/{employee.Uuid}");
-        if (!isSuccess)
-        {
-            ToastService.Error(string.IsNullOrWhiteSpace(errorMessage) ? "error, intentalo mas tarde" : errorMessage);
-            return;
-        }
-
-        ToastService.Success("Empleado eliminado");
-        await LoadEmployeesAsync();
     }
 
     private async Task LoadAdjustmentDataAsync(Guid employeeUuid)
@@ -907,9 +891,33 @@ else
 
     private async Task AddBonusToPayslipAsync()
     {
-        if (_adjBonusTypeUuid == Guid.Empty || _adjPayslipUuid == Guid.Empty || _adjBonusAmount <= 0 || _adjBonusAmount > 4_000_000m || _adjBonusUnits <= 0)
+        if (_adjBonusTypeUuid == Guid.Empty)
         {
-            ToastService.Warning("error, intentalo mas tarde");
+            ToastService.Warning("Selecciona el tipo de bono.");
+            return;
+        }
+
+        if (_adjPayslipUuid == Guid.Empty)
+        {
+            ToastService.Warning("Selecciona un período válido para aplicar el bono.");
+            return;
+        }
+
+        if (_adjBonusAmount < 1000 || _adjBonusAmount > 4_000_000m)
+        {
+            ToastService.Warning("El monto del bono debe estar entre 1,000 y 4,000,000.");
+            return;
+        }
+
+        if (_adjBonusAmount % 500m != 0)
+        {
+            ToastService.Warning("El monto del bono debe ir en incrementos de 500.");
+            return;
+        }
+
+        if (_adjBonusUnits <= 0)
+        {
+            ToastService.Warning("Las unidades del bono deben ser mayores a 0.");
             return;
         }
 
@@ -920,7 +928,7 @@ else
             var result = await ApiService.PostApiDataAsync<object>($"api/payslips/{_adjPayslipUuid}/earnings/bonus", payload);
             if (!result.IsSuccess)
             {
-                ToastService.Error(result.ErrorMessage ?? "error, intentalo mas tarde");
+                ToastService.Error(result.ErrorMessage ?? "No se pudo aplicar el bono.");
                 return;
             }
 
@@ -1036,12 +1044,14 @@ else
         _lastName = _lastName.Trim();
         _identification = _identification.Trim();
         _email = _email.Trim();
+        _phoneNumber = _phoneNumber.Trim();
 
         if (string.IsNullOrWhiteSpace(_firstName) || !IsLettersOnly(_firstName)) _invalidFields.Add("FirstName");
         if (string.IsNullOrWhiteSpace(_lastName) || !IsLettersOnly(_lastName)) _invalidFields.Add("LastName");
         if (string.IsNullOrWhiteSpace(_identification) || _identification.Length < 9 ||
         _identification.Length > 12 || !_identification.All(char.IsDigit)) _invalidFields.Add("NationalId");
         if (string.IsNullOrWhiteSpace(_email) || !_email.Contains('@')) _invalidFields.Add("Email");
+        if (!string.IsNullOrWhiteSpace(_phoneNumber) && !_phoneNumber.All(char.IsDigit)) _invalidFields.Add("Phone");
         if (string.IsNullOrWhiteSpace(_roleUuid)) _invalidFields.Add("Role");
         if (_baseSalary < 250000 || _baseSalary > 2500000) _invalidFields.Add("BaseSalary");
         if (string.IsNullOrWhiteSpace(_workScheduleUuid)) _invalidFields.Add("WorkSchedule");
@@ -1055,11 +1065,29 @@ else
 
         if (_invalidFields.Any())
         {
-            ToastService.Warning("error, intentalo mas tarde");
+            var errors = new List<string>();
+            if (_invalidFields.Contains("FirstName")) errors.Add("Nombre inválido (solo letras).");
+            if (_invalidFields.Contains("LastName")) errors.Add("Apellido inválido (solo letras).");
+            if (_invalidFields.Contains("NationalId")) errors.Add("Cédula inválida (9 a 12 dígitos numéricos).");
+            if (_invalidFields.Contains("Email")) errors.Add("Correo electrónico inválido.");
+            if (_invalidFields.Contains("Phone")) errors.Add("Teléfono inválido (solo números).");
+            if (_invalidFields.Contains("Role")) errors.Add("Debe seleccionar un rol.");
+            if (_invalidFields.Contains("BaseSalary")) errors.Add("Salario base fuera de rango (250,000 a 2,500,000).");
+            if (_invalidFields.Contains("WorkSchedule")) errors.Add("Debe seleccionar un horario de trabajo.");
+            if (_invalidFields.Contains("Password")) errors.Add("Debe ingresar una contraseña inicial.");
+            if (_invalidFields.Contains("HireDate")) errors.Add("La fecha de ingreso no puede ser anterior a hoy.");
+            if (_invalidFields.Contains("ContractStart")) errors.Add("La fecha de inicio de contrato no puede ser anterior a hoy.");
+
+            ToastService.Warning(string.Join(" ", errors));
             return false;
         }
 
         return true;
+    }
+
+    private void OnPhoneInput(ChangeEventArgs e)
+    {
+        _phoneNumber = e.Value?.ToString() ?? string.Empty;
     }
 
     private bool IsInvalid(string fieldName) => _invalidFields.Contains(fieldName);

@@ -84,6 +84,8 @@
                             <th>Desde</th>
                             <th>Duración</th>
                             <th>Motivo</th>
+                            <th>Razón rechazo</th>
+                            <th>Gestionada por</th>
                             <th>Estado</th>
                             <th>Creada</th>
                             <th>Acciones</th>
@@ -105,7 +107,28 @@
                                         @request.EndDate.ToString("dd/MM/yyyy")
                                     }
                                 </td>
-                                <td>@request.Reason</td>
+                                <td>@GetRequestReason(request)</td>
+                                <td>
+                                    @if (string.Equals(request.Status, "REJECTED", StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        @GetRejectionReason(request)
+                                    }
+                                    else
+                                    {
+                                        <span>-</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (string.Equals(request.Status, "APPROVED", StringComparison.OrdinalIgnoreCase) ||
+                                         string.Equals(request.Status, "REJECTED", StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        @GetManagedByDisplay(request)
+                                    }
+                                    else
+                                    {
+                                        <span>-</span>
+                                    }
+                                </td>
                                 <td>
                                     <span class="badge @GetStatusBadge(request.Status)">
                                         @GetStatusText(request.Status)
@@ -152,7 +175,6 @@
                             <label class="form-label">Tipo de solicitud</label>
                             <select class="form-select @(IsInvalid("LeaveType") ? "is-invalid" : "")" 
                                     @onchange="HandleLeaveTypeChange" value="@_createModel.LeaveTypeUuid.ToString()">
-                                <option value="">Selecciona un tipo</option>
                                 @foreach (var leaveType in _leaveTypes)
                                 {
                                     <option value="@leaveType.Uuid.ToString()">@leaveType.Name</option>
@@ -340,6 +362,15 @@
         _createModel = new();
         _createModel.Attachments.Clear();
         _invalidFields.Clear();
+
+        var defaultLeaveType = _leaveTypes.FirstOrDefault(x => string.Equals(x.Code, "VAC", StringComparison.OrdinalIgnoreCase))
+            ?? _leaveTypes.FirstOrDefault();
+
+        if (defaultLeaveType is not null)
+        {
+            _createModel.LeaveTypeUuid = defaultLeaveType.Uuid;
+        }
+
         _showCreateModal = true;
     }
 
@@ -359,6 +390,10 @@
                 _createModel.DurationType = "DAYS";
                 _createModel.HoursRequested = null;
             }
+        }
+        else
+        {
+            _createModel.LeaveTypeUuid = Guid.Empty;
         }
     }
 
@@ -626,6 +661,47 @@
         public decimal AvailableDays { get; set; }
         public decimal UsedDays { get; set; }
         public decimal EarnedDays { get; set; }
+    }
+
+    private const string RejectionReasonSeparator = "||REJECTION_REASON||";
+
+    private static string GetRequestReason(LeaveRequestListItemDTO request)
+    {
+        if (string.IsNullOrWhiteSpace(request.Reason))
+            return "-";
+
+        var parts = request.Reason.Split(RejectionReasonSeparator, StringSplitOptions.None);
+
+        if (string.Equals(request.Status, "REJECTED", StringComparison.OrdinalIgnoreCase) && parts.Length == 1)
+            return "-";
+
+        return string.IsNullOrWhiteSpace(parts[0]) ? "-" : parts[0];
+    }
+
+    private static string GetRejectionReason(LeaveRequestListItemDTO request)
+    {
+        if (string.IsNullOrWhiteSpace(request.Reason))
+            return "-";
+
+        var parts = request.Reason.Split(RejectionReasonSeparator, StringSplitOptions.None);
+
+        if (parts.Length > 1)
+            return string.IsNullOrWhiteSpace(parts[1]) ? "-" : parts[1];
+
+        // Compatibilidad con rechazos históricos donde solo se guardó el texto en Reason
+        return request.Reason;
+    }
+
+    private static string GetManagedByDisplay(LeaveRequestListItemDTO request)
+    {
+        var approvedByName = request.ApprovedByName?.Trim();
+        if (!string.IsNullOrWhiteSpace(approvedByName))
+            return approvedByName;
+
+        if (string.Equals(request.ApprovedBy, "SYSTEM_SEED", StringComparison.OrdinalIgnoreCase))
+            return "Sistema";
+
+        return "-";
     }
 
     private bool IsInvalid(string field) => _invalidFields.Contains(field);

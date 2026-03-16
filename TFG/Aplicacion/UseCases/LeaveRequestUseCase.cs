@@ -36,7 +36,7 @@ namespace Aplicacion.UseCases
             var todayStart = DateTime.Today;
             var tomorrowStart = DateTime.Today.AddDays(1);
             
-            // 🔴 VALIDACIÓN CRÍTICA: No puede ser para el día siguiente o posterior
+            // VALIDACIÓN CRÍTICA: No puede ser para el día siguiente o posterior
             if (dto.StartDate >= tomorrowStart)
                 throw new ArgumentException("La incapacidad no se puede solicitar para el día siguiente. Solo desde hoy en adelante.");
             
@@ -378,8 +378,9 @@ namespace Aplicacion.UseCases
             if (request is null)
                 return false;
 
+            var requestReason = request.Reason ?? string.Empty;
             request.Status = EntitiesStatus.Rejected;
-            request.Reason = reason;
+            request.Reason = $"{requestReason}||REJECTION_REASON||{reason}";
             request.ApprovedAt = DateTime.UtcNow;
             request.ApprovedBy = principal.GetPersonId();
 

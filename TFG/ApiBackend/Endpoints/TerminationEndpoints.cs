@@ -24,6 +24,14 @@ namespace ApiBackend.Endpoints
                     var result = await app.CalculateTermination(dto);
                     return Results.Ok(result);
                 }
+                catch (InvalidOperationException ex)
+                {
+                    return Results.BadRequest(ex.Message);
+                }
+                catch (ArgumentException ex)
+                {
+                    return Results.BadRequest(ex.Message);
+                }
                 catch
                 {
                     return Results.BadRequest("error, intentalo mas tarde");
@@ -50,6 +58,14 @@ namespace ApiBackend.Endpoints
                         TotalSettlement = result.NoticePaid + result.UnusedVacationPaid + result.SeverancePaid + proportionalBonus,
                         result.CreatedAt
                     });
+                }
+                catch (InvalidOperationException ex)
+                {
+                    return Results.BadRequest(ex.Message);
+                }
+                catch (ArgumentException ex)
+                {
+                    return Results.BadRequest(ex.Message);
                 }
                 catch
                 {

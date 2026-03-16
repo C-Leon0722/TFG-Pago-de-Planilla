@@ -39,8 +39,8 @@ public class JwtService
             new(JwtRegisteredClaimNames.Jti, Guid.CreateVersion7().ToString())
         };
 
-        var expiresMinutes = int.TryParse(jwt["AccessTokenMinutes"], out var m) ? m : 15;
-        var expires = DateTime.UtcNow.AddMinutes(expiresMinutes);
+        var durationSeconds = ResolveAccessTokenDurationSeconds(jwt);
+        var expires = DateTime.UtcNow.AddSeconds(durationSeconds);
         var token = new JwtSecurityToken(
             issuer: jwt["Issuer"],
             audience: jwt["Audience"],
@@ -57,5 +57,16 @@ public class JwtService
     public string GenerateRefreshToken()
     {
         return Guid.NewGuid().ToString("N");
+    }
+
+    private static int ResolveAccessTokenDurationSeconds(IConfigurationSection jwt)
+    {
+        if (int.TryParse(jwt["AccessTokenDurationInSeconds"], out var seconds) && seconds > 0)
+            return seconds;
+
+        if (int.TryParse(jwt["AccessTokenMinutes"], out var legacyMinutes) && legacyMinutes > 0)
+            return legacyMinutes * 60;
+
+        return 15 * 60;
     }
 }

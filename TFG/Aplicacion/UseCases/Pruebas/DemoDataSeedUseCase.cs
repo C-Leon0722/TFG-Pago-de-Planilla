@@ -7,6 +7,7 @@ using Dominio.Entidades;
 using Dominio.Enums;
 using Infrastructura.Contexto;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Cryptography;
 
 namespace Aplicacion.Pruebas
 {
@@ -159,6 +160,7 @@ namespace Aplicacion.Pruebas
             var roleDirector = await _db.Roles.AsNoTracking().FirstAsync(r => r.Name == "Director de Departamento" && r.DeletedAt == null);
             var roleRRHH = await _db.Roles.AsNoTracking().FirstAsync(r => r.Name == "RRHH" && r.DeletedAt == null);
             var roleColaborador = await _db.Roles.AsNoTracking().FirstAsync(r => r.Name == "Colaborador" && r.DeletedAt == null);
+            var roleAdmin = await _db.Roles.AsNoTracking().FirstAsync(r => r.Name == "Admin" && r.DeletedAt == null);
 
             var demoUsers = new List<DemoSeedUserAccessDTO>();
 
@@ -205,7 +207,7 @@ namespace Aplicacion.Pruebas
                 operationsDepartment.Uuid,
                 analystPosition.Uuid,
                 "Mario",
-                "Fanseca",
+                "Fonseca",
                 $"mario.colab@kai.cr",
                 "303450678",
                 24,
@@ -252,12 +254,80 @@ namespace Aplicacion.Pruebas
                 "Demo123!");
             demoUsers.Add(emp5.Access);
 
+            var emp6 = await CreateEmployeeWithContract(
+                company.Uuid,
+                hrDepartment.Uuid,
+                coordinatorPosition.Uuid,
+                "Alexander",
+                "Hidalgo",
+                "alexander.hidalgo@kai.cr",
+                "606780901",
+                28,
+                34,
+                2100000m,
+                diurna.Uuid,
+                roleAdmin.Uuid,
+                "Demo123!");
+            demoUsers.Add(emp6.Access);
+
+            var emp7 = await CreateEmployeeWithContract(
+                company.Uuid,
+                operationsDepartment.Uuid,
+                assistantPosition.Uuid,
+                "Bryan",
+                "Solis",
+                "bryan.solis@kai.cr",
+                "707890123",
+                14,
+                27,
+                850000m,
+                mixta.Uuid,
+                roleColaborador.Uuid,
+                "Demo123!");
+            demoUsers.Add(emp7.Access);
+
+            var emp8 = await CreateEmployeeWithContract(
+                company.Uuid,
+                operationsDepartment.Uuid,
+                analystPosition.Uuid,
+                "Giacarlo",
+                "Orozoco",
+                "giacarlo.orozoco@kai.cr",
+                "808901234",
+                18,
+                29,
+                920000m,
+                diurna.Uuid,
+                roleColaborador.Uuid,
+                "Demo123!");
+            demoUsers.Add(emp8.Access);
+
+            var emp9 = await CreateEmployeeWithContract(
+                company.Uuid,
+                financeDepartment.Uuid,
+                assistantPosition.Uuid,
+                "Josue",
+                "Sedo",
+                "josue.sedo@kai.cr",
+                "909012345",
+                10,
+                25,
+                780000m,
+                diurna.Uuid,
+                roleColaborador.Uuid,
+                "Demo123!");
+            demoUsers.Add(emp9.Access);
+
             // Seed asistencias para todos con perfiles variados
-            await SeedAttendance(emp1.Employee.Uuid, diurna.DayStart, missingEvery: 9999, incompleteEvery: 9999, lateEvery: 9999, daysBack: 1095); // muy puntual
-            await SeedAttendance(emp2.Employee.Uuid, diurna.DayStart, missingEvery: 40, incompleteEvery: 25, lateEvery: 20, daysBack: 900); // pocos retrasos
-            await SeedAttendance(emp3.Employee.Uuid, mixta.DayStart, missingEvery: 18, incompleteEvery: 15, lateEvery: 10, daysBack: 730); // variable
-            await SeedAttendance(emp4.Employee.Uuid, diurna.DayStart, missingEvery: 9999, incompleteEvery: 9999, lateEvery: 9999, daysBack: 180); // al pie de la letra
-            await SeedAttendance(emp5.Employee.Uuid, diurna.DayStart, missingEvery: 9999, incompleteEvery: 9999, lateEvery: 9999, daysBack: 1095); // puntual pero hace muchas horas extra
+            await SeedAttendance(emp1.Employee.Uuid, diurna.DayStart, missingEvery: 9999, incompleteEvery: 9999, lateEvery: 9999, daysBack: 1095);
+            await SeedAttendance(emp2.Employee.Uuid, diurna.DayStart, missingEvery: 40, incompleteEvery: 25, lateEvery: 20, daysBack: 900);
+            await SeedAttendance(emp3.Employee.Uuid, mixta.DayStart, missingEvery: 18, incompleteEvery: 15, lateEvery: 10, daysBack: 730);
+            await SeedAttendance(emp4.Employee.Uuid, diurna.DayStart, missingEvery: 9999, incompleteEvery: 9999, lateEvery: 9999, daysBack: 180);
+            await SeedAttendance(emp5.Employee.Uuid, diurna.DayStart, missingEvery: 9999, incompleteEvery: 9999, lateEvery: 9999, daysBack: 1095);
+            await SeedAttendance(emp6.Employee.Uuid, diurna.DayStart, missingEvery: 9999, incompleteEvery: 9999, lateEvery: 9999, daysBack: 820);
+            await SeedAttendance(emp7.Employee.Uuid, mixta.DayStart, missingEvery: 22, incompleteEvery: 18, lateEvery: 14, daysBack: 420);
+            await SeedAttendance(emp8.Employee.Uuid, diurna.DayStart, missingEvery: 24, incompleteEvery: 16, lateEvery: 12, daysBack: 540);
+            await SeedAttendance(emp9.Employee.Uuid, diurna.DayStart, missingEvery: 20, incompleteEvery: 17, lateEvery: 11, daysBack: 365);
 
             // Asistencia PERFECTA para período actual (para todos los empleados)
             await SeedPerfectAttendanceForCurrentPeriod(emp1.Employee.Uuid, diurna.DayStart);
@@ -265,16 +335,26 @@ namespace Aplicacion.Pruebas
             await SeedPerfectAttendanceForCurrentPeriod(emp3.Employee.Uuid, mixta.DayStart);
             await SeedPerfectAttendanceForCurrentPeriod(emp4.Employee.Uuid, diurna.DayStart);
             await SeedPerfectAttendanceForCurrentPeriod(emp5.Employee.Uuid, diurna.DayStart);
+            await SeedPerfectAttendanceForCurrentPeriod(emp6.Employee.Uuid, diurna.DayStart);
+            await SeedPerfectAttendanceForCurrentPeriod(emp7.Employee.Uuid, mixta.DayStart);
+            await SeedPerfectAttendanceForCurrentPeriod(emp8.Employee.Uuid, diurna.DayStart);
+            await SeedPerfectAttendanceForCurrentPeriod(emp9.Employee.Uuid, diurna.DayStart);
 
             // Horas extra mejoradas: más datos en períodos históricos
-            await SeedOvertimeHistorical(emp2.Employee.Uuid, periodCount: 10, avgHoursPerPeriod: 6); // RRHH hace horas extra ocasionales
-            await SeedOvertimeHistorical(emp3.Employee.Uuid, periodCount: 8, avgHoursPerPeriod: 4);  // Colaborador mixto hace algunas horas extra
-            await SeedOvertimeHistorical(emp5.Employee.Uuid, periodCount: 15, avgHoursPerPeriod: 10); // Luis hace MUCHAS horas extra (impacta RENTA)
+            await SeedOvertimeHistorical(emp2.Employee.Uuid, periodCount: 10, avgHoursPerPeriod: 6);
+            await SeedOvertimeHistorical(emp3.Employee.Uuid, periodCount: 8, avgHoursPerPeriod: 4);
+            await SeedOvertimeHistorical(emp5.Employee.Uuid, periodCount: 15, avgHoursPerPeriod: 10);
+            await SeedOvertimeHistorical(emp7.Employee.Uuid, periodCount: 9, avgHoursPerPeriod: 5);
+            await SeedOvertimeHistorical(emp8.Employee.Uuid, periodCount: 7, avgHoursPerPeriod: 4);
+            await SeedOvertimeHistorical(emp9.Employee.Uuid, periodCount: 8, avgHoursPerPeriod: 6);
 
             // Horas extra PENDIENTES del período current para simular aprobaciones
             await SeedOvertimeCurrentPeriodPending(emp1.Employee.Uuid); // Andrea tiene 2 solicitudes pendientes
             await SeedOvertimeCurrentPeriodPending(emp3.Employee.Uuid); // Maria tiene 3 solicitudes pendientes
             await SeedOvertimeCurrentPeriodPending(emp5.Employee.Uuid); // Luis tiene 4 solicitudes pendientes (hace muchas)
+            await SeedOvertimeCurrentPeriodPending(emp7.Employee.Uuid); // Bryan tiene 3 solicitudes pendientes
+            await SeedOvertimeCurrentPeriodPending(emp8.Employee.Uuid); // Giancarlo tiene 2 solicitudes pendientes
+            await SeedOvertimeCurrentPeriodPending(emp9.Employee.Uuid); // Josue tiene 1 solicitud pendiente
 
             // Deducciones voluntarias con variabilidad
             await SeedEmployeeDeductions(emp1.Employee.Uuid, salaryReference: 2500000m, includeAsoc: true, includeAhorro: true, includeToolLoss: false);
@@ -282,6 +362,10 @@ namespace Aplicacion.Pruebas
             await SeedEmployeeDeductions(emp3.Employee.Uuid, salaryReference: 980000m, includeAsoc: true, includeAhorro: false, includeToolLoss: true);
             await SeedEmployeeDeductions(emp4.Employee.Uuid, salaryReference: 650000m, includeAsoc: false, includeAhorro: false, includeToolLoss: false);
             await SeedEmployeeDeductions(emp5.Employee.Uuid, salaryReference: 1250000m, includeAsoc: true, includeAhorro: true, includeToolLoss: true);
+            await SeedEmployeeDeductions(emp6.Employee.Uuid, salaryReference: 2100000m, includeAsoc: true, includeAhorro: true, includeToolLoss: false);
+            await SeedEmployeeDeductions(emp7.Employee.Uuid, salaryReference: 850000m, includeAsoc: false, includeAhorro: true, includeToolLoss: true);
+            await SeedEmployeeDeductions(emp8.Employee.Uuid, salaryReference: 920000m, includeAsoc: true, includeAhorro: false, includeToolLoss: false);
+            await SeedEmployeeDeductions(emp9.Employee.Uuid, salaryReference: 780000m, includeAsoc: true, includeAhorro: true, includeToolLoss: true);
 
             // Solicitudes de permisos/vacaciones
             await SeedLeaveRequests(emp1.Employee.Uuid);
@@ -289,6 +373,9 @@ namespace Aplicacion.Pruebas
             await SeedLeaveRequests(emp3.Employee.Uuid);
             await SeedLeaveRequests(emp4.Employee.Uuid);
             await SeedLeaveRequests(emp5.Employee.Uuid);
+            await SeedLeaveRequests(emp7.Employee.Uuid);
+            await SeedLeaveRequests(emp8.Employee.Uuid);
+            await SeedLeaveRequests(emp9.Employee.Uuid);
 
             // Feriados
             await SeedHolidays(company.Uuid);
@@ -524,49 +611,115 @@ namespace Aplicacion.Pruebas
         {
             var dateOfBirth = DateOnly.FromDateTime(DateTime.UtcNow.AddYears(-ageYears).AddMonths(-3));
 
-            var person = await _person.CreatePerson(new()
+            var person = await _db.People
+                .FirstOrDefaultAsync(p => p.Email == email);
+
+            if (person == null)
             {
-                NationalId = $"{nationalIdPrefix}-{Guid.NewGuid():N}"[..18],
-                FirstName = firstName,
-                LastName = lastName,
-                Email = email,
-                Phone = "88888888",
-                DateOfBirth = dateOfBirth
-            });
+                person = await _person.CreatePerson(new()
+                {
+                    NationalId = nationalIdPrefix,
+                    FirstName = firstName,
+                    LastName = lastName,
+                    Email = email,
+                    Phone = "88888888",
+                    DateOfBirth = dateOfBirth
+                });
+            }
+            else
+            {
+                person.NationalId = nationalIdPrefix;
+                person.FirstName = firstName;
+                person.LastName = lastName;
+                person.Phone = "88888888";
+                person.DateOfBirth = dateOfBirth;
+                person.DeletedAt = null;
+                person.DeletedBy = null;
+                person.UpdatedAt = DateTime.UtcNow;
+                await _db.SaveChangesAsync();
+            }
 
             var hireDate = DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(-hireMonthsAgo));
 
-            var employee = await _employee.CreateEmployee(new()
-            {
-                CompanyUuid = companyUuid,
-                PersonUuid = person.Uuid,
-                DepartmentUuid = departmentUuid,
-                JobPositionUuid = jobPositionUuid,
-                HireDate = hireDate,
-                Status = EntitiesStatus.Active
-            });
+            var employee = await _db.Employees
+                .FirstOrDefaultAsync(e => e.CompanyUuid == companyUuid && e.PersonUuid == person.Uuid);
 
-            await _contract.Create(new()
+            if (employee == null)
             {
-                EmployeeUuid = employee.Uuid,
-                SalaryType = "MONTHLY",
-                BaseSalary = salary,
-                PayFrequency = "BIWEEKLY",
-                Currency = "CRC",
-                StartDate = hireDate,
-                EndDate = null,
-                WorkScheduleUuid = scheduleUuid
-            });
+                employee = await _employee.CreateEmployee(new()
+                {
+                    CompanyUuid = companyUuid,
+                    PersonUuid = person.Uuid,
+                    DepartmentUuid = departmentUuid,
+                    JobPositionUuid = jobPositionUuid,
+                    HireDate = hireDate,
+                    Status = EntitiesStatus.Active
+                });
+            }
+            else
+            {
+                employee.DepartmentUuid = departmentUuid;
+                employee.JobPositionUuid = jobPositionUuid;
+                employee.HireDate = hireDate;
+                employee.Status = EntitiesStatus.Active;
+                employee.DeletedAt = null;
+                employee.DeletedBy = null;
+                employee.UpdatedAt = DateTime.UtcNow;
+                await _db.SaveChangesAsync();
+            }
 
-            await _account.CreateAccount(new()
+            var activeContract = await _db.EmploymentContracts
+                .AsNoTracking()
+                .FirstOrDefaultAsync(c =>
+                    c.EmployeeUuid == employee.Uuid &&
+                    c.DeletedAt == null &&
+                    c.Status == EntitiesStatus.Active &&
+                    (c.EndDate == null || c.EndDate >= DateOnly.FromDateTime(DateTime.UtcNow)));
+
+            if (activeContract == null)
             {
-                CompanyUuid = companyUuid,
-                PersonUuid = person.Uuid,
-                EmployeeUuid = employee.Uuid,
-                RoleUuid = roleUuid,
-                Password = password,
-                Status = EntitiesStatus.Active
-            });
+                await _contract.Create(new()
+                {
+                    EmployeeUuid = employee.Uuid,
+                    SalaryType = "MONTHLY",
+                    BaseSalary = salary,
+                    PayFrequency = "BIWEEKLY",
+                    Currency = "CRC",
+                    StartDate = hireDate,
+                    EndDate = null,
+                    WorkScheduleUuid = scheduleUuid
+                });
+            }
+
+            var account = await _db.Accounts
+                .AsNoTracking()
+                .FirstOrDefaultAsync(a => a.EmployeeUuid == employee.Uuid);
+
+            if (account == null)
+            {
+                await _account.CreateAccount(new()
+                {
+                    CompanyUuid = companyUuid,
+                    PersonUuid = person.Uuid,
+                    EmployeeUuid = employee.Uuid,
+                    RoleUuid = roleUuid,
+                    Password = password,
+                    Status = EntitiesStatus.Active
+                });
+            }
+            else
+            {
+                await _account.UpdateAccount(account.Uuid, new()
+                {
+                    CompanyUuid = companyUuid,
+                    PersonUuid = person.Uuid,
+                    EmployeeUuid = employee.Uuid,
+                    RoleUuid = roleUuid,
+                    Status = EntitiesStatus.Active
+                });
+
+                await _account.UpdatePassword(account.Uuid, password);
+            }
 
             return new DemoSeedEmployeeContext
             {
@@ -1269,11 +1422,15 @@ namespace Aplicacion.Pruebas
 
         private async Task SeedCollaboratorBonuses(IEnumerable<Guid> employeeUuids)
         {
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
             foreach (var employeeUuid in employeeUuids)
             {
                 var recentPayslips = await _db.Payslips
                     .AsNoTracking()
                     .Where(p => p.EmployeeUuid == employeeUuid && p.DeletedAt == null)
+                    .Where(p => p.PayrollRunUu != null && p.PayrollRunUu.PeriodUu != null)
+                    .Where(p => p.PayrollRunUu.PeriodUu.EndDate >= today)
                     .OrderByDescending(p => p.CreatedAt)
                     .Take(2)
                     .ToListAsync();

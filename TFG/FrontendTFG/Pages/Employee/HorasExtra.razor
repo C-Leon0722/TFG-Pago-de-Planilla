@@ -22,7 +22,7 @@
                 </div>
                 <div class="col-md-4">
                     <label class="form-label">Horas (máx 4)</label>
-                    <InputNumber class='@($"form-control {(IsInvalid("HoursRequested") ? "is-invalid" : string.Empty)}")' @bind-Value="_request.HoursRequested" />
+                    <InputNumber class='@($"form-control {(IsInvalid("HoursRequested") ? "is-invalid" : string.Empty)}")' @bind-Value="_request.HoursRequested" min="1" max="4" step="0.5" />
                 </div>
                 <div class="col-md-4 d-flex justify-content-md-end">
                     <button class="btn btn-primary" @onclick="CreateAsync" disabled="@_isSaving">Solicitar</button>
@@ -42,12 +42,13 @@
                         <th>Horas</th>
                         <th>Estado</th>
                         <th>Creada</th>
+                        <th>Acciones</th>
                     </tr>
                 </thead>
                 <tbody>
                     @if (!_items.Any())
                     {
-                        <tr><td colspan="4" class="text-center text-muted">Sin solicitudes.</td></tr>
+                        <tr><td colspan="5" class="text-center text-muted">Sin solicitudes.</td></tr>
                     }
                     else
                     {
@@ -58,6 +59,14 @@
                                 <td>@item.HoursRequested.ToString("N2")</td>
                                 <td>@item.Status</td>
                                 <td>@item.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                                <td>
+                                    @if (item.Status == "PENDING")
+                                    {
+                                        <button class="btn btn-sm btn-outline-danger" @onclick="() => CancelPendingAsync(item.Uuid)" disabled="@_isSaving">
+                                            Cancelar
+                                        </button>
+                                    }
+                                </td>
                             </tr>
                         }
                     }
@@ -112,8 +121,7 @@
         _invalidFields.Clear();
         var today = DateOnly.FromDateTime(DateTime.Today);
         var oneWeekAgo = today.AddDays(-7);
-        
-        // Validar que la fecha esté entre hace una semana y hoy
+
         if (_request.WorkDate < oneWeekAgo || _request.WorkDate > today)
         {
             _invalidFields.Add("WorkDate");
@@ -121,10 +129,17 @@
             return;
         }
 
-        if (_request.HoursRequested <= 0 || _request.HoursRequested > 4)
+        if (!_request.HoursRequested.HasValue)
         {
             _invalidFields.Add("HoursRequested");
-            ToastService.Warning("Las horas extra deben ser mayores a 0 y máximo 4.");
+            ToastService.Warning("Debes ingresar la cantidad de horas extra.");
+            return;
+        }
+
+        if (!IsValidOvertimeHours(_request.HoursRequested.Value))
+        {
+            _invalidFields.Add("HoursRequested");
+            ToastService.Warning("Las horas extra deben ser entre 1 y 4, en múltiplos de 0.5 y con un decimal máximo.");
             return;
         }
 
@@ -134,7 +149,6 @@
             var result = await ApiService.PostApiDataAsync<object>("api/overtime/", _request);
             if (!result.IsSuccess)
             {
-                // Mostrar mensaje específico del servidor
                 ToastService.Error(result.ErrorMessage ?? "No se pudo registrar la solicitud de horas extra");
                 return;
             }
@@ -153,6 +167,38 @@
         {
             _isSaving = false;
         }
+    }
+
+    private async Task CancelPendingAsync(Guid requestUuid)
+    {
+        _isSaving = true;
+        try
+        {
+            var result = await ApiService.DeleteApiDataAsync($"api/overtime/{requestUuid}");
+            if (!result.Item1)
+            {
+                ToastService.Error(result.Item2 ?? "No se pudo cancelar la solicitud.");
+                return;
+            }
+
+            ToastService.Success("Solicitud cancelada correctamente.");
+            await LoadAsync();
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private static bool IsValidOvertimeHours(decimal hours)
+    {
+        if (hours < 1m || hours > 4m)
+            return false;
+
+        if ((hours * 10m) % 1m != 0m)
+            return false;
+
+        return (hours * 2m) % 1m == 0m;
     }
 
     private bool IsInvalid(string field) => _invalidFields.Contains(field);

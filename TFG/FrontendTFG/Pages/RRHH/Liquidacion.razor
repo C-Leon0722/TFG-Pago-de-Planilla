@@ -27,7 +27,7 @@
                 <label class="form-label">Fecha de salida</label>
                 <InputDate class='@($"form-control {(IsInvalid("TerminationDate") ? "is-invalid" : string.Empty)}")' @bind-Value="_model.TerminationDate" />
                 <div class="invalid-feedback">
-                    La fecha de liquidación no puede estar en el futuro.
+                    La fecha permitida para liquidación es hoy o ayer.
                 </div>
             </div>
             <div class="col-md-3">
@@ -77,101 +77,18 @@
     </div>
 }
 
-<div class="card mb-3">
-    <div class="card-header">Historial de liquidaciones</div>
-    <div class="card-body">
-        <div class="row g-2">
-            <div class="col-md-6">
-                <label class="form-label">Buscar colaborador</label>
-                <InputText class="form-control" @bind-Value="_employeeSearch" />
-            </div>
-            <div class="col-md-3">
-                <label class="form-label">Desde</label>
-                <InputDate class="form-control" @bind-Value="_fromDate" />
-            </div>
-            <div class="col-md-3">
-                <label class="form-label">Hasta</label>
-                <InputDate class="form-control" @bind-Value="_toDate" />
-            </div>
-        </div>
-    </div>
-    <div class="table-responsive">
-        <table class="table mb-0">
-            <thead>
-                <tr>
-                    <th>Colaborador</th>
-                    <th>Fecha salida</th>
-                    <th>Motivo</th>
-                    <th>Preaviso</th>
-                    <th>Vacaciones</th>
-                    <th>Cesantía</th>
-                    <th>Aguinaldo prop.</th>
-                    <th>Total</th>
-                </tr>
-            </thead>
-            <tbody>
-                @if (!FilteredHistory.Any())
-                {
-                    <tr><td colspan="8" class="text-center text-muted">No hay liquidaciones para los filtros aplicados.</td></tr>
-                }
-                else
-                {
-                    @foreach (var item in FilteredHistory)
-                    {
-                        <tr>
-                            <td>@item.EmployeeName</td>
-                            <td>@item.TerminationDate.ToString("dd/MM/yyyy")</td>
-                            <td>@item.Reason</td>
-                            <td>@Crc(item.NoticePaid)</td>
-                            <td>@Crc(item.UnusedVacationPaid)</td>
-                            <td>@Crc(item.SeverancePaid)</td>
-                            <td>@Crc(item.ProportionalBonusPaid)</td>
-                            <td class="fw-semibold">@Crc(item.TotalSettlement)</td>
-                        </tr>
-                    }
-                }
-            </tbody>
-        </table>
-    </div>
-</div>
-
 @code {
     private bool _isLoading;
     private readonly List<EmployeeSummaryDTO> _employees = new();
-    private readonly List<TerminationListItemDTO> _history = new();
 
     private CreateTerminationDTO _model = new() { TerminationDate = DateOnly.FromDateTime(DateTime.Today) };
     private TerminationDTO? _lastTermination;
     private TerminationCalculationDTO? _calculationPreview;
     private readonly HashSet<string> _invalidFields = new();
 
-    private string _employeeSearch = string.Empty;
-    private DateOnly? _fromDate;
-    private DateOnly? _toDate;
-
-    private IEnumerable<TerminationListItemDTO> FilteredHistory
-    {
-        get
-        {
-            var query = _history.AsEnumerable();
-
-            if (!string.IsNullOrWhiteSpace(_employeeSearch))
-                query = query.Where(x => x.EmployeeName.Contains(_employeeSearch, StringComparison.OrdinalIgnoreCase));
-
-            if (_fromDate.HasValue)
-                query = query.Where(x => x.TerminationDate >= _fromDate.Value);
-
-            if (_toDate.HasValue)
-                query = query.Where(x => x.TerminationDate <= _toDate.Value);
-
-            return query.OrderByDescending(x => x.TerminationDate).ToList();
-        }
-    }
-
     protected override async Task OnInitializedAsync()
     {
         await LoadEmployeesAsync();
-        await LoadHistoryAsync();
     }
 
     private async Task LoadEmployeesAsync()
@@ -184,16 +101,6 @@
             ToastService.Error(result.ErrorMessage ?? "No se pudo cargar colaboradores.");
     }
 
-    private async Task LoadHistoryAsync()
-    {
-        var result = await ApiService.GetApiDataAsync<List<TerminationListItemDTO>>("api/terminations/company/mine");
-        _history.Clear();
-        if (result.IsSuccess && result.Data is not null)
-            _history.AddRange(result.Data);
-        else
-            ToastService.Error(result.ErrorMessage ?? "No se pudo cargar historial de liquidaciones.");
-    }
-
     private async Task CalculateOnlyAsync()
     {
         _invalidFields.Clear();
@@ -204,24 +111,26 @@
             return;
         }
 
-        if (_model.TerminationDate > DateOnly.FromDateTime(DateTime.Today))
+        if (!IsAllowedTerminationDate(_model.TerminationDate))
         {
             _invalidFields.Add("TerminationDate");
-            ToastService.Warning("La fecha de liquidación no puede estar en el futuro.");
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(_model.Reason))
-        {
-            _invalidFields.Add("Reason");
-            ToastService.Warning("El motivo de liquidación es requerido.");
+            ToastService.Warning("La fecha permitida para liquidación es hoy o ayer.");
             return;
         }
 
         _isLoading = true;
         try
         {
-            var calc = await ApiService.PostApiDataAsync<TerminationCalculationDTO>("api/terminations/calculate", _model);
+            var previewRequest = new CreateTerminationDTO
+            {
+                EmployeeUuid = _model.EmployeeUuid,
+                TerminationDate = _model.TerminationDate,
+                Reason = string.IsNullOrWhiteSpace(_model.Reason) ? "SIMULACION" : _model.Reason.Trim(),
+                IsWithEmployerLiability = _model.IsWithEmployerLiability,
+                PayNotice = _model.PayNotice
+            };
+
+            var calc = await ApiService.PostApiDataAsync<TerminationCalculationDTO>("api/terminations/calculate", previewRequest);
             if (!calc.IsSuccess || calc.Data is null)
             {
                 ToastService.Error(calc.ErrorMessage ?? "error, intentalo mas tarde");
@@ -247,10 +156,10 @@
             return;
         }
 
-        if (_model.TerminationDate > DateOnly.FromDateTime(DateTime.Today))
+        if (!IsAllowedTerminationDate(_model.TerminationDate))
         {
             _invalidFields.Add("TerminationDate");
-            ToastService.Warning("La fecha de liquidación no puede estar en el futuro.");
+            ToastService.Warning("La fecha permitida para liquidación es hoy o ayer.");
             return;
         }
 
@@ -275,7 +184,6 @@
             _calculationPreview = null;
             ToastService.Success("Liquidación registrada correctamente.");
             await LoadEmployeesAsync();
-            await LoadHistoryAsync();
         }
         finally
         {
@@ -283,7 +191,14 @@
         }
     }
 
+    private bool IsAllowedTerminationDate(DateOnly date)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var yesterday = today.AddDays(-1);
+        return date == today || date == yesterday;
+    }
+
     private bool IsInvalid(string field) => _invalidFields.Contains(field);
 
-    private static string Crc(decimal amount) => $"? {amount:N2}";
+    private static string Crc(decimal amount) => CurrencyFormatter.Format(amount);
 }

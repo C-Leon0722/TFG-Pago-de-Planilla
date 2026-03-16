@@ -1,4 +1,5 @@
-﻿using Aplicacion.Services;
+﻿using Aplicacion.DTOs.Employee.LeaveRequested;
+using Aplicacion.Services;
 using Dominio.Entidades;
 using Dominio.Enums;
 using Infrastructura.Contexto;
@@ -14,6 +15,7 @@ namespace Aplicacion.UseCases
     {
         private readonly TFGContext _db;
         private readonly IPayrollRuntimeSettingsService _runtimeSettingsService;
+        private static readonly TimeZoneInfo BusinessTimeZone = ResolveBusinessTimeZone();
 
         public OvertimeUseCase(TFGContext db, IPayrollRuntimeSettingsService runtimeSettingsService)
         {
@@ -23,21 +25,18 @@ namespace Aplicacion.UseCases
 
         public async Task<bool> RequestOvertime(Guid employeeUuid, DateOnly workDate, decimal hoursRequested, string rateType)
         {
-            // Validar rango de horas
-            if (hoursRequested <= 0 || hoursRequested > 4)
-                throw new ArgumentException(UserFriendlyErrorMessages.InvalidOvertimeHours);
+            if (!IsValidRequestedOvertimeHours(hoursRequested))
+                throw new ArgumentException("Las horas extra deben ser entre 1 y 4, en múltiplos de 0.5 y con un decimal máximo.");
 
             if (!IsValidRateType(rateType))
                 throw new ArgumentException(UserFriendlyErrorMessages.InvalidRateType);
 
             var today = DateOnly.FromDateTime(DateTime.Today);
-            
-            // Permitir solicitudes desde hace 7 días hasta hoy
+
             var oneWeekAgo = today.AddDays(-7);
             if (workDate < oneWeekAgo || workDate > today)
                 throw new ArgumentException(UserFriendlyErrorMessages.OvertimeDateInvalid);
 
-            // Validar que el empleado sea válido y activo
             var employee = await _db.Employees
                 .AsNoTracking()
                 .FirstOrDefaultAsync(e =>
@@ -48,7 +47,6 @@ namespace Aplicacion.UseCases
             if (employee is null)
                 throw new ArgumentException(UserFriendlyErrorMessages.EmployeeNotFound);
 
-            // Validar que el día haya asistencia (trabajó ese día con check-in y check-out)
             var attendance = await _db.Attendances
                 .AsNoTracking()
                 .FirstOrDefaultAsync(a =>
@@ -59,15 +57,23 @@ namespace Aplicacion.UseCases
             if (attendance is null)
                 throw new ArgumentException(UserFriendlyErrorMessages.NoAttendanceForOvertimeDay);
 
-            // Validar que haya registro completo (check-in y check-out)
             if (attendance.CheckIn is null || attendance.CheckOut is null)
                 throw new ArgumentException("No tiene check-out registrado para ese día. No puedes solicitar horas extra sin completar la asistencia.");
 
-            // Validar que haya trabajado (horas trabajadas registradas)
             if (!attendance.HoursWorked.HasValue || attendance.HoursWorked <= 0)
                 throw new ArgumentException("No hay horas de trabajo registradas para ese día.");
 
-            // Validar tope diario total (ordinaria + extra)
+            var activeContract = await GetActiveContractForDate(employeeUuid, workDate);
+            if (activeContract?.WorkScheduleUu?.DayEnd is null)
+                throw new ArgumentException("No se encontró horario activo para validar horas extra.");
+
+            var actualOvertimeHours = CalculateActualOvertimeHours(workDate, attendance.CheckOut.Value, activeContract.WorkScheduleUu.DayEnd);
+            if (actualOvertimeHours < 0.5m)
+                throw new ArgumentException("Debe tener al menos 30 minutos de tiempo extra en el día para solicitar horas extra.");
+
+            if (hoursRequested > actualOvertimeHours)
+                throw new ArgumentException("Las horas solicitadas no pueden superar las horas extra reales trabajadas en el día.");
+
             var settings = await _runtimeSettingsService.GetAsync();
             var maxTotalPerDay = settings.WorktimeRules.Overtime.MaxTotalHoursPerDayIncludingOvertime;
             var projectedTotal = (attendance.HoursWorked ?? 0m) + hoursRequested;
@@ -75,7 +81,6 @@ namespace Aplicacion.UseCases
             if (projectedTotal > maxTotalPerDay)
                 throw new ArgumentException($"Las horas totales del día no pueden superar {maxTotalPerDay} horas.");
 
-            // Validar que no exista una solicitud pendiente o aprobada para ese día
             var hasRequestSameDay = await _db.OvertimeRequests
                 .AnyAsync(o =>
                     o.EmployeeUuid == employeeUuid &&
@@ -124,6 +129,162 @@ namespace Aplicacion.UseCases
                     o.EmployeeUu.CompanyUuid == companyUuid &&
                     o.DeletedAt == null)
                 .OrderByDescending(o => o.CreatedAt)
+                .ToListAsync();
+        }
+
+        public async Task<List<DirectorApprovalItemDTO>> GetPendingForDirector(Guid directorEmployeeUuid)
+        {
+            var director = await _db.Employees
+                .AsNoTracking()
+                .FirstOrDefaultAsync(e => e.Uuid == directorEmployeeUuid && e.DeletedAt == null);
+
+            if (director is null)
+                return [];
+
+            var query = _db.OvertimeRequests
+                .AsNoTracking()
+                .Include(o => o.EmployeeUu)
+                    .ThenInclude(e => e.PersonUu)
+                .Include(o => o.EmployeeUu)
+                    .ThenInclude(e => e.DepartmentUu)
+                .Where(o => o.DeletedAt == null)
+                .Where(o => o.Status == EntitiesStatus.Pending)
+                .Where(o => o.EmployeeUuid != directorEmployeeUuid);
+
+            if (director.DepartmentUuid.HasValue)
+            {
+                query = query.Where(o => o.EmployeeUu.DepartmentUuid == director.DepartmentUuid);
+            }
+            else
+            {
+                query = query.Where(o => o.EmployeeUu.CompanyUuid == director.CompanyUuid);
+            }
+
+            return await query
+                .OrderByDescending(o => o.CreatedAt)
+                .Select(o => new DirectorApprovalItemDTO
+                {
+                    RequestUuid = o.Uuid,
+                    EmployeeUuid = o.EmployeeUuid,
+                    EmployeeName = $"{o.EmployeeUu.PersonUu.FirstName} {o.EmployeeUu.PersonUu.LastName}",
+                    DepartmentName = o.EmployeeUu.DepartmentUu != null ? o.EmployeeUu.DepartmentUu.Name : "Sin departamento",
+                    LeaveTypeName = "Horas extra",
+                    Reason = $"Horas extra solicitadas: {o.HoursRequested:N2} h",
+                    StartDate = o.RequestDate.ToDateTime(TimeOnly.MinValue),
+                    EndDate = o.RequestDate.ToDateTime(TimeOnly.MinValue),
+                    TotalDays = Math.Round(o.HoursRequested / 8m, 2),
+                    Status = o.Status,
+                    CreatedAt = o.CreatedAt,
+                    ApprovedAt = o.UpdatedAt
+                })
+                .ToListAsync();
+        }
+
+        public async Task<List<DirectorApprovalItemDTO>> GetHistoryForDirector(Guid directorEmployeeUuid)
+        {
+            var director = await _db.Employees
+                .AsNoTracking()
+                .FirstOrDefaultAsync(e => e.Uuid == directorEmployeeUuid && e.DeletedAt == null);
+
+            if (director is null)
+                return [];
+
+            var query = _db.OvertimeRequests
+                .AsNoTracking()
+                .Include(o => o.EmployeeUu)
+                    .ThenInclude(e => e.PersonUu)
+                .Include(o => o.EmployeeUu)
+                    .ThenInclude(e => e.DepartmentUu)
+                .Where(o => o.DeletedAt == null)
+                .Where(o => o.Status == EntitiesStatus.Approved || o.Status == EntitiesStatus.Rejected)
+                .Where(o => o.EmployeeUuid != directorEmployeeUuid);
+
+            if (director.DepartmentUuid.HasValue)
+            {
+                query = query.Where(o => o.EmployeeUu.DepartmentUuid == director.DepartmentUuid);
+            }
+            else
+            {
+                query = query.Where(o => o.EmployeeUu.CompanyUuid == director.CompanyUuid);
+            }
+
+            return await query
+                .OrderByDescending(o => o.UpdatedAt ?? o.CreatedAt)
+                .Select(o => new DirectorApprovalItemDTO
+                {
+                    RequestUuid = o.Uuid,
+                    EmployeeUuid = o.EmployeeUuid,
+                    EmployeeName = $"{o.EmployeeUu.PersonUu.FirstName} {o.EmployeeUu.PersonUu.LastName}",
+                    DepartmentName = o.EmployeeUu.DepartmentUu != null ? o.EmployeeUu.DepartmentUu.Name : "Sin departamento",
+                    LeaveTypeName = "Horas extra",
+                    Reason = $"Horas extra solicitadas: {o.HoursRequested:N2} h",
+                    StartDate = o.RequestDate.ToDateTime(TimeOnly.MinValue),
+                    EndDate = o.RequestDate.ToDateTime(TimeOnly.MinValue),
+                    TotalDays = Math.Round(o.HoursRequested / 8m, 2),
+                    Status = o.Status,
+                    CreatedAt = o.CreatedAt,
+                    ApprovedAt = o.UpdatedAt
+                })
+                .ToListAsync();
+        }
+
+        public async Task<List<DirectorApprovalItemDTO>> GetPendingByCompany(Guid companyUuid)
+        {
+            return await _db.OvertimeRequests
+                .AsNoTracking()
+                .Include(o => o.EmployeeUu)
+                    .ThenInclude(e => e.PersonUu)
+                .Include(o => o.EmployeeUu)
+                    .ThenInclude(e => e.DepartmentUu)
+                .Where(o => o.DeletedAt == null)
+                .Where(o => o.Status == EntitiesStatus.Pending)
+                .Where(o => o.EmployeeUu.CompanyUuid == companyUuid)
+                .OrderByDescending(o => o.CreatedAt)
+                .Select(o => new DirectorApprovalItemDTO
+                {
+                    RequestUuid = o.Uuid,
+                    EmployeeUuid = o.EmployeeUuid,
+                    EmployeeName = $"{o.EmployeeUu.PersonUu.FirstName} {o.EmployeeUu.PersonUu.LastName}",
+                    DepartmentName = o.EmployeeUu.DepartmentUu != null ? o.EmployeeUu.DepartmentUu.Name : "Sin departamento",
+                    LeaveTypeName = "Horas extra",
+                    Reason = $"Horas extra solicitadas: {o.HoursRequested:N2} h",
+                    StartDate = o.RequestDate.ToDateTime(TimeOnly.MinValue),
+                    EndDate = o.RequestDate.ToDateTime(TimeOnly.MinValue),
+                    TotalDays = Math.Round(o.HoursRequested / 8m, 2),
+                    Status = o.Status,
+                    CreatedAt = o.CreatedAt,
+                    ApprovedAt = o.UpdatedAt
+                })
+                .ToListAsync();
+        }
+
+        public async Task<List<DirectorApprovalItemDTO>> GetHistoryByCompany(Guid companyUuid)
+        {
+            return await _db.OvertimeRequests
+                .AsNoTracking()
+                .Include(o => o.EmployeeUu)
+                    .ThenInclude(e => e.PersonUu)
+                .Include(o => o.EmployeeUu)
+                    .ThenInclude(e => e.DepartmentUu)
+                .Where(o => o.DeletedAt == null)
+                .Where(o => o.Status == EntitiesStatus.Approved || o.Status == EntitiesStatus.Rejected)
+                .Where(o => o.EmployeeUu.CompanyUuid == companyUuid)
+                .OrderByDescending(o => o.UpdatedAt ?? o.CreatedAt)
+                .Select(o => new DirectorApprovalItemDTO
+                {
+                    RequestUuid = o.Uuid,
+                    EmployeeUuid = o.EmployeeUuid,
+                    EmployeeName = $"{o.EmployeeUu.PersonUu.FirstName} {o.EmployeeUu.PersonUu.LastName}",
+                    DepartmentName = o.EmployeeUu.DepartmentUu != null ? o.EmployeeUu.DepartmentUu.Name : "Sin departamento",
+                    LeaveTypeName = "Horas extra",
+                    Reason = $"Horas extra solicitadas: {o.HoursRequested:N2} h",
+                    StartDate = o.RequestDate.ToDateTime(TimeOnly.MinValue),
+                    EndDate = o.RequestDate.ToDateTime(TimeOnly.MinValue),
+                    TotalDays = Math.Round(o.HoursRequested / 8m, 2),
+                    Status = o.Status,
+                    CreatedAt = o.CreatedAt,
+                    ApprovedAt = o.UpdatedAt
+                })
                 .ToListAsync();
         }
 
@@ -198,6 +359,25 @@ namespace Aplicacion.UseCases
             return true;
         }
 
+        public async Task<bool> CancelPending(Guid overtimeRequestUuid, Guid employeeUuid)
+        {
+            var request = await _db.OvertimeRequests
+                .FirstOrDefaultAsync(o =>
+                    o.Uuid == overtimeRequestUuid &&
+                    o.EmployeeUuid == employeeUuid &&
+                    o.Status == EntitiesStatus.Pending &&
+                    o.DeletedAt == null);
+
+            if (request is null)
+                return false;
+
+            request.DeletedAt = DateTime.UtcNow;
+            request.UpdatedAt = DateTime.UtcNow;
+
+            await _db.SaveChangesAsync();
+            return true;
+        }
+
         #endregion
 
         #region Validaciones
@@ -207,6 +387,65 @@ namespace Aplicacion.UseCases
             return rateType == OvertimeRateType.Extra15 ||
                    rateType == OvertimeRateType.Double ||
                    rateType == OvertimeRateType.Triple;
+        }
+
+        private static bool IsValidRequestedOvertimeHours(decimal hoursRequested)
+        {
+            if (hoursRequested < 1m || hoursRequested > 4m)
+                return false;
+
+            if ((hoursRequested * 10m) % 1m != 0m)
+                return false;
+
+            return (hoursRequested * 2m) % 1m == 0m;
+        }
+
+        private static decimal CalculateActualOvertimeHours(DateOnly workDate, DateTime checkOutUtc, TimeOnly expectedEnd)
+        {
+            var checkOutLocal = ToBusinessLocalTime(checkOutUtc);
+            var expectedEndDateTime = workDate.ToDateTime(expectedEnd);
+            var minutes = (decimal)(checkOutLocal - expectedEndDateTime).TotalMinutes;
+
+            if (minutes < 30m)
+                return 0m;
+
+            return Math.Floor((minutes / 30m)) / 2m;
+        }
+
+        private static DateTime NormalizeAsUtc(DateTime value)
+        {
+            if (value.Kind == DateTimeKind.Utc)
+                return value;
+
+            if (value.Kind == DateTimeKind.Local)
+                return value.ToUniversalTime();
+
+            return DateTime.SpecifyKind(value, DateTimeKind.Utc);
+        }
+
+        private static DateTime ToBusinessLocalTime(DateTime value)
+        {
+            var utc = NormalizeAsUtc(value);
+            return TimeZoneInfo.ConvertTimeFromUtc(utc, BusinessTimeZone);
+        }
+
+        private static TimeZoneInfo ResolveBusinessTimeZone()
+        {
+            try
+            {
+                return TimeZoneInfo.FindSystemTimeZoneById("Central America Standard Time");
+            }
+            catch
+            {
+                try
+                {
+                    return TimeZoneInfo.FindSystemTimeZoneById("America/Costa_Rica");
+                }
+                catch
+                {
+                    return TimeZoneInfo.Utc;
+                }
+            }
         }
 
         private async Task<EmploymentContract?> GetActiveContractForDate(Guid employeeUuid, DateOnly workDate)

@@ -47,20 +47,24 @@
         <div class="list-group">
             @foreach (var item in FilteredItems)
             {
-                <button class="list-group-item list-group-item-action @(NotificationService.IsRead(item.Id) ? string.Empty : "notification-unread")"
-                        @onclick="() => OpenNotificationAsync(item)">
-                    <div class="d-flex justify-content-between align-items-start">
-                        <div>
-                            <div class="fw-semibold">@item.Title</div>
-                            <div class="small text-muted">@item.Message</div>
-                            <div class="small text-muted">@item.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</div>
+                <div class="list-group-item @(NotificationService.IsRead(item.Id) ? string.Empty : "notification-unread")">
+                    <div class="d-flex justify-content-between align-items-start gap-2">
+                        <button class="btn btn-link text-start p-0 text-decoration-none flex-grow-1" @onclick="() => OpenNotificationAsync(item)">
+                            <div>
+                                <div class="fw-semibold">@item.Title</div>
+                                <div class="small text-muted">@item.Message</div>
+                                <div class="small text-muted">@item.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</div>
+                            </div>
+                        </button>
+                        <div class="d-flex align-items-start gap-2">
+                            @if (!NotificationService.IsRead(item.Id))
+                            {
+                                <span class="badge bg-primary">Nueva</span>
+                            }
+                            <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteNotificationAsync(item.Id)">Eliminar</button>
                         </div>
-                        @if (!NotificationService.IsRead(item.Id))
-                        {
-                            <span class="badge bg-primary">Nueva</span>
-                        }
                     </div>
-                </button>
+                </div>
             }
         </div>
     }
@@ -110,6 +114,11 @@
         {
             NavigationManager.NavigateTo(item.Link);
         }
+    }
+
+    private async Task DeleteNotificationAsync(string id)
+    {
+        await NotificationService.DeleteAsync(id);
     }
 
     private async Task MarkAllAsReadAsync()

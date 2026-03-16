@@ -45,7 +45,7 @@ namespace ApiBackend.Endpoints
                 var preview = await app.PreviewPayroll(periodUuid);
                 return preview is not null
                     ? Results.Ok(preview)
-                    : Results.NotFound("Período no encontrado o ya ejecutado");
+                    : Results.NotFound("No se pudo generar la vista previa para el período seleccionado.");
             });
         }
     }

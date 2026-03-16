@@ -7,6 +7,7 @@ public class AttendanceReportItemDTO
     public string DepartmentName { get; set; } = string.Empty;
     public DateOnly WorkDate { get; set; }
     public TimeOnly? ExpectedStartTime { get; set; }
+    public TimeOnly? ExpectedEndTime { get; set; }
     public DateTime? CheckIn { get; set; }
     public DateTime? CheckOut { get; set; }
     public decimal? HoursWorked { get; set; }
@@ -67,6 +68,9 @@ public class PayrollPayslipReportItemDTO
     public Guid PayslipUuid { get; set; }
     public Guid EmployeeUuid { get; set; }
     public string EmployeeName { get; set; } = string.Empty;
+    public int PeriodNo { get; set; }
+    public DateOnly PeriodStart { get; set; }
+    public DateOnly PeriodEnd { get; set; }
     public DateTime CreatedAt { get; set; }
     public decimal GrossEarnings { get; set; }
     public decimal TotalDeductions { get; set; }
