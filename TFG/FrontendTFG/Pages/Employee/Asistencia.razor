@@ -52,11 +52,7 @@
                             Jornada cerrada. Entrada: @FormatCostaRicaTime(_todayRecord.CheckIn) -
                             Salida: @FormatCostaRicaTime(_todayRecord.CheckOut)
                             @{ var closedStatus = GetAttendanceStatus(_todayRecord); }
-                            @if (closedStatus == "Tiempo Extra")
-                            {
-                                <span class="ms-2 badge bg-info text-dark">Tiempo Extra</span>
-                            }
-                            else if (closedStatus == "Tardia")
+                            @if (closedStatus == "Tardia")
                             {
                                 <span class="ms-2 badge bg-danger">Tardia (@_todayRecord.MinutesLate min)</span>
                             }
@@ -297,14 +293,6 @@
         if (!attendance.CheckOut.HasValue)
             return "Incompleto";
 
-        if (attendance.ExpectedEndTime.HasValue)
-        {
-            var checkOutLocal = ToCostaRicaTime(attendance.CheckOut.Value);
-            var expectedEnd = attendance.WorkDate.ToDateTime(attendance.ExpectedEndTime.Value);
-            if ((checkOutLocal - expectedEnd).TotalMinutes >= 30)
-                return "Tiempo Extra";
-        }
-
         if (attendance.IsLate)
             return "Tardia";
 
@@ -336,7 +324,6 @@
         "Incompleto" => "bg-warning text-dark",
         "Ausente" => "bg-secondary",
         "Tardia" => "bg-danger",
-        "Tiempo Extra" => "bg-info text-dark",
         "Completo" => "bg-success",
         _ => "bg-secondary"
     };

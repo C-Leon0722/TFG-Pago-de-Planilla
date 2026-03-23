@@ -29,6 +29,19 @@ else
 {
     <div class="card">
         <div class="card-header">Colaboradores</div>
+        <div class="card-body pb-0 pt-2">
+            <div class="row g-2">
+                <div class="col-12 col-md-4">
+                    <select class="form-select form-select-sm" @bind="_filterDepartmentUuid">
+                        <option value="">Todos los departamentos</option>
+                        @foreach (var dept in _departments)
+                        {
+                            <option value="@dept.Uuid">@dept.Name</option>
+                        }
+                    </select>
+                </div>
+            </div>
+        </div>
         <div class="table-responsive">
             <table class="table mb-0">
                 <thead>
@@ -40,7 +53,7 @@ else
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var employee in _employees)
+                    @foreach (var employee in FilteredEmployees)
                     {
                         <tr>
                             <td>@employee.FullName</td>
@@ -429,6 +442,12 @@ else
     private bool _isCreating;
     private bool _isEditMode;
     private Guid? _editingEmployeeUuid;
+    private string _filterDepartmentUuid = string.Empty;
+
+    private IEnumerable<EmployeeSummaryDTO> FilteredEmployees =>
+        string.IsNullOrEmpty(_filterDepartmentUuid)
+            ? _employees
+            : _employees.Where(e => e.DepartmentUuid.HasValue && e.DepartmentUuid.Value.ToString() == _filterDepartmentUuid);
 
     private readonly List<EmployeeSummaryDTO> _employees = new();
     private readonly List<DepartmentDTO> _departments = new();
