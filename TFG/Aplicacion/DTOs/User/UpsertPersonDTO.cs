@@ -18,5 +18,11 @@ namespace Aplicacion.DTOs.User
         public DateOnly DateOfBirth { get; set; }
 
         public string? Address { get; set; }
+
+        public Guid? DistrictUuid { get; set; }
+
+        public int? ValidChildrenCount { get; set; }
+
+        public bool? SpouseCredit { get; set; }
     }
 }

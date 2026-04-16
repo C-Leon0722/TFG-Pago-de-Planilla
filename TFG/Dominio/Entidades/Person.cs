@@ -23,6 +23,12 @@ public partial class Person
 
     public string? Address { get; set; }
 
+    public Guid? DistrictUuid { get; set; }
+
+    public int? ValidChildrenCount { get; set; }
+
+    public bool? SpouseCredit { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public DateTime? UpdatedAt { get; set; }
@@ -33,6 +39,9 @@ public partial class Person
 
     [JsonIgnore]
     public virtual ICollection<Account> Accounts { get; set; } = new List<Account>();
+
+    [JsonIgnore]
+    public virtual District? DistrictUu { get; set; }
 
     [JsonIgnore]
     public virtual ICollection<Employee> Employees { get; set; } = new List<Employee>();

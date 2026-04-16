@@ -21,6 +21,7 @@ namespace Aplicacion.Pruebas
         private readonly PersonUseCase _person;
         private readonly EmployeeUseCase _employee;
         private readonly AccountUseCase _account;
+        private readonly LocationSeedUseCase _locationSeed;
 
         public SystemSeedUseCase(
             TFGContext db,
@@ -32,7 +33,8 @@ namespace Aplicacion.Pruebas
             CompanyUseCase company,
             PersonUseCase person,
             EmployeeUseCase employee,
-            AccountUseCase account)
+            AccountUseCase account,
+            LocationSeedUseCase locationSeed)
         {
             _db = db;
             _leaveType = leaveType;
@@ -44,6 +46,7 @@ namespace Aplicacion.Pruebas
             _person = person;
             _employee = employee;
             _account = account;
+            _locationSeed = locationSeed;
         }
 
         public async Task SeedAll()
@@ -53,6 +56,7 @@ namespace Aplicacion.Pruebas
             await SeedDeductionTypes();
             await SeedWorkSchedules();
             await SeedLeaveTypes();
+            await _locationSeed.SeedLocations();
             await SeedKaiCompanyAndAdmin();
         }
 

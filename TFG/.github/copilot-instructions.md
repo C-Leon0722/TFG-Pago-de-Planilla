@@ -27,6 +27,7 @@
 - En validaciones de formularios se deben resaltar visualmente los campos inválidos con borde rojo para guiar al usuario.
 - Al validar fechas/horas, considerar que la base de datos guarda UTC pero el sistema opera en zona horaria de Costa Rica.
 - En colaboradores, el teléfono solo debe permitir números y bloquear guardado si contiene letras.
+- La jerarquía de ubicación es Province ? Canton ? District. District solo tiene CantonUuid (no ProvinceUuid). Canton tiene ProvinceUuid. Person tiene DistrictUuid. Desde District se puede navegar al Canton y de ahí a la Provincia.
 
 ## Language Preference
 - Todas las respuestas en esta consola deben ser en español.

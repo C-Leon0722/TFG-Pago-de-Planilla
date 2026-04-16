@@ -142,4 +142,110 @@ public class PayrollCalculationServiceTests
         Assert.Equal(65_850m, renta);
         Assert.Equal(228_300m, total);
     }
+
+    [Fact]
+    public void CalculateMonthlyIncomeTax_WithFamilyCredits_ShouldSubtractCredits()
+    {
+        // Arrange: tramos mensuales de renta CR 2026
+        var brackets = new List<IncomeTaxBracketOptions>
+        {
+            new() { UpTo = 918000m, Rate = 0m },
+            new() { UpTo = 1347000m, Rate = 0.10m },
+            new() { UpTo = 2364000m, Rate = 0.15m },
+            new() { UpTo = 4727000m, Rate = 0.20m },
+            new() { UpTo = 0m, Rate = 0.25m }
+        };
+
+        // Salario bruto de 1,500,000 => impuesto base = 65,850
+        // 2 hijos * 1710 = 3420
+        // cónyuge = 2590
+        // crédito total = 6010
+        // impuesto final = 65,850 - 6,010 = 59,840
+        var result = PayrollCalculationService.CalculateMonthlyIncomeTax(1_500_000m, brackets, 2, true);
+
+        Assert.Equal(59_840m, result);
+    }
+
+    [Fact]
+    public void CalculateMonthlyIncomeTax_WithOnlyChildrenCredit_ShouldSubtractChildrenOnly()
+    {
+        var brackets = new List<IncomeTaxBracketOptions>
+        {
+            new() { UpTo = 918000m, Rate = 0m },
+            new() { UpTo = 1347000m, Rate = 0.10m },
+            new() { UpTo = 2364000m, Rate = 0.15m },
+            new() { UpTo = 4727000m, Rate = 0.20m },
+            new() { UpTo = 0m, Rate = 0.25m }
+        };
+
+        // Salario 1,000,000 => impuesto base = 8,200
+        // 3 hijos * 1710 = 5130
+        // sin cónyuge
+        // impuesto final = 8,200 - 5,130 = 3,070
+        var result = PayrollCalculationService.CalculateMonthlyIncomeTax(1_000_000m, brackets, 3, false);
+
+        Assert.Equal(3_070m, result);
+    }
+
+    [Fact]
+    public void CalculateMonthlyIncomeTax_WithSpouseCreditOnly_ShouldSubtractSpouseOnly()
+    {
+        var brackets = new List<IncomeTaxBracketOptions>
+        {
+            new() { UpTo = 918000m, Rate = 0m },
+            new() { UpTo = 1347000m, Rate = 0.10m },
+            new() { UpTo = 2364000m, Rate = 0.15m },
+            new() { UpTo = 4727000m, Rate = 0.20m },
+            new() { UpTo = 0m, Rate = 0.25m }
+        };
+
+        // Salario 1,000,000 => impuesto base = 8,200
+        // 0 hijos
+        // cónyuge = 2590
+        // impuesto final = 8,200 - 2,590 = 5,610
+        var result = PayrollCalculationService.CalculateMonthlyIncomeTax(1_000_000m, brackets, 0, true);
+
+        Assert.Equal(5_610m, result);
+    }
+
+    [Fact]
+    public void CalculateMonthlyIncomeTax_FamilyCreditExceedsTax_ShouldReturnZero()
+    {
+        var brackets = new List<IncomeTaxBracketOptions>
+        {
+            new() { UpTo = 918000m, Rate = 0m },
+            new() { UpTo = 1347000m, Rate = 0.10m },
+            new() { UpTo = 2364000m, Rate = 0.15m },
+            new() { UpTo = 4727000m, Rate = 0.20m },
+            new() { UpTo = 0m, Rate = 0.25m }
+        };
+
+        // Salario 1,000,000 => impuesto base = 8,200
+        // 5 hijos * 1710 = 8,550
+        // cónyuge = 2590
+        // crédito total = 11,140 > 8,200 => devuelve 0
+        var result = PayrollCalculationService.CalculateMonthlyIncomeTax(1_000_000m, brackets, 5, true);
+
+        Assert.Equal(0m, result);
+    }
+
+    [Fact]
+    public void CalculateMonthlyIncomeTax_WithoutFamilyCredits_BackwardsCompatible()
+    {
+        var brackets = new List<IncomeTaxBracketOptions>
+        {
+            new() { UpTo = 918000m, Rate = 0m },
+            new() { UpTo = 1347000m, Rate = 0.10m },
+            new() { UpTo = 2364000m, Rate = 0.15m },
+            new() { UpTo = 4727000m, Rate = 0.20m },
+            new() { UpTo = 0m, Rate = 0.25m }
+        };
+
+        // La sobrecarga sin créditos familiares debe dar el mismo resultado que antes
+        var resultOld = PayrollCalculationService.CalculateMonthlyIncomeTax(1_500_000m, brackets);
+        var resultNew = PayrollCalculationService.CalculateMonthlyIncomeTax(1_500_000m, brackets, 0, false);
+
+        Assert.Equal(65_850m, resultOld);
+        Assert.Equal(resultOld, resultNew);
+    }
 }

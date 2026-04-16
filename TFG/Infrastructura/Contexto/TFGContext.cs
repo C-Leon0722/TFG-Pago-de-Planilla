@@ -25,11 +25,15 @@ public partial class TFGContext : DbContext
 
     public virtual DbSet<Attendance> Attendances { get; set; }
 
+    public virtual DbSet<Canton> Cantons { get; set; }
+
     public virtual DbSet<Company> Companies { get; set; }
 
     public virtual DbSet<DeductionType> DeductionTypes { get; set; }
 
     public virtual DbSet<Department> Departments { get; set; }
+
+    public virtual DbSet<District> Districts { get; set; }
 
     public virtual DbSet<EarningType> EarningTypes { get; set; }
 
@@ -66,6 +70,8 @@ public partial class TFGContext : DbContext
     public virtual DbSet<PayslipEarning> PayslipEarnings { get; set; }
 
     public virtual DbSet<Person> People { get; set; }
+
+    public virtual DbSet<Province> Provinces { get; set; }
 
     public virtual DbSet<Role> Roles { get; set; }
 
@@ -673,6 +679,56 @@ public partial class TFGContext : DbContext
             entity.Property(e => e.DateOfBirth).IsRequired(false);
 
             entity.Property(e => e.Address).HasMaxLength(350);
+
+            entity.HasOne(d => d.DistrictUu).WithMany(p => p.People)
+                .HasForeignKey(d => d.DistrictUuid)
+                .HasConstraintName("FK_Person_District");
+        });
+
+        modelBuilder.Entity<Province>(entity =>
+        {
+            entity.HasKey(e => e.Uuid);
+
+            entity.ToTable("Province");
+
+            entity.Property(e => e.Uuid).ValueGeneratedNever();
+            entity.Property(e => e.Name)
+                .IsRequired()
+                .HasMaxLength(100);
+        });
+
+        modelBuilder.Entity<Canton>(entity =>
+        {
+            entity.HasKey(e => e.Uuid);
+
+            entity.ToTable("Canton");
+
+            entity.Property(e => e.Uuid).ValueGeneratedNever();
+            entity.Property(e => e.Name)
+                .IsRequired()
+                .HasMaxLength(100);
+
+            entity.HasOne(d => d.Province).WithMany(p => p.Cantons)
+                .HasForeignKey(d => d.ProvinceUuid)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_Canton_Province");
+        });
+
+        modelBuilder.Entity<District>(entity =>
+        {
+            entity.HasKey(e => e.Uuid);
+
+            entity.ToTable("District");
+
+            entity.Property(e => e.Uuid).ValueGeneratedNever();
+            entity.Property(e => e.Name)
+                .IsRequired()
+                .HasMaxLength(100);
+
+            entity.HasOne(d => d.Canton).WithMany(p => p.Districts)
+                .HasForeignKey(d => d.CantonUuid)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_District_Canton");
         });
 
         modelBuilder.Entity<Role>(entity =>

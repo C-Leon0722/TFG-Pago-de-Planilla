@@ -118,9 +118,52 @@ else
                             <input type="date" class="form-control @(IsInvalid("DateOfBirth") ? "is-invalid" : "")" @bind="_dateOfBirth" />
                         </div>
                         <div class="col-12">
-                            <label class="form-label">Dirección</label>
-                            <input type="text" class="form-control" @bind="_address" placeholder="Dirección" />
+                            <label class="form-label">Dirección exacta</label>
+                            <input type="text" class="form-control" @bind="_address" placeholder="Dirección exacta" />
                         </div>
+
+                        <div class="col-12 col-md-4">
+                            <label class="form-label">Provincia</label>
+                            <select class="form-select" value="@_provinceUuid" @onchange="OnProvinceChanged">
+                                <option value="">Seleccionar provincia</option>
+                                @foreach (var prov in _provinces)
+                                {
+                                    <option value="@prov.Uuid">@prov.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label class="form-label">Cantón</label>
+                            <select class="form-select" value="@_cantonUuid" @onchange="OnCantonChanged">
+                                <option value="">Seleccionar cantón</option>
+                                @foreach (var canton in _cantons)
+                                {
+                                    <option value="@canton.Uuid">@canton.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label class="form-label">Distrito</label>
+                            <select class="form-select" value="@_districtUuid" @onchange="OnDistrictChanged">
+                                <option value="">Seleccionar distrito</option>
+                                @foreach (var dist in _districts)
+                                {
+                                    <option value="@dist.Uuid">@dist.Name</option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="col-12 col-md-6">
+                            <div class="form-check mt-3">
+                                <input class="form-check-input" type="checkbox" id="spouseCreditCheck" @bind="_spouseCredit" />
+                                <label class="form-check-label" for="spouseCreditCheck">¿Tiene pareja?</label>
+                            </div>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label">Cantidad de hijos</label>
+                            <input type="number" min="0" max="20" class="form-control" @bind="_validChildrenCount" />
+                        </div>
+
                         <div class="col-12 col-md-6">
                             <label class="form-label">Departamento</label>
                             <select class="form-select @(IsInvalid("Department") ? "is-invalid" : "")" @bind="_departmentUuid">
@@ -454,6 +497,9 @@ else
     private readonly List<JobPositionDTO> _jobPositions = new();
     private readonly List<RoleDTO> _roles = new();
     private readonly List<WorkScheduleItemDTO> _workSchedules = new();
+    private readonly List<LocationItemDTO> _provinces = new();
+    private readonly List<LocationItemDTO> _cantons = new();
+    private readonly List<LocationItemDTO> _districts = new();
 
     // Campos del formulario
     private string _firstName = string.Empty;
@@ -467,6 +513,11 @@ else
     private string _password = string.Empty;
     private DateTime _dateOfBirth = DateTime.Today.AddYears(-18);
     private string _address = string.Empty;
+    private string _provinceUuid = string.Empty;
+    private string _cantonUuid = string.Empty;
+    private string _districtUuid = string.Empty;
+    private bool _spouseCredit;
+    private int _validChildrenCount;
     private DateTime _hireDate = DateTime.Today;
     private DateTime _contractStartDate = DateTime.Today;
     private decimal _baseSalary;
@@ -542,7 +593,14 @@ else
         _password = string.Empty;
         _dateOfBirth = detail.DateOfBirth.ToDateTime(TimeOnly.MinValue);
         _address = detail.Address ?? string.Empty;
+        _validChildrenCount = detail.ValidChildrenCount ?? 0;
+        _spouseCredit = detail.SpouseCredit ?? false;
         _hireDate = detail.HireDate.ToDateTime(TimeOnly.MinValue);
+
+        if (detail.DistrictUuid.HasValue && detail.DistrictUuid.Value != Guid.Empty)
+        {
+            await LoadLocationFromDistrict(detail.DistrictUuid.Value);
+        }
 
         if (detail.Contract is not null)
         {
@@ -592,6 +650,14 @@ else
         _password = string.Empty;
         _dateOfBirth = DateTime.Today.AddYears(-18);
         _address = string.Empty;
+        _provinceUuid = string.Empty;
+        _cantonUuid = string.Empty;
+        _districtUuid = string.Empty;
+        _spouseCredit = false;
+        _validChildrenCount = 0;
+        _provinces.Clear();
+        _cantons.Clear();
+        _districts.Clear();
         _hireDate = DateTime.Today;
         _contractStartDate = DateTime.Today;
         _baseSalary = 0;
@@ -652,6 +718,11 @@ else
         _workSchedules.Clear();
         if (workScheduleResult.IsSuccess && workScheduleResult.Data is not null)
             _workSchedules.AddRange(workScheduleResult.Data);
+
+        var provincesResult = await ApiService.GetApiDataAsync<List<LocationItemDTO>>("api/location/provinces");
+        _provinces.Clear();
+        if (provincesResult.IsSuccess && provincesResult.Data is not null)
+            _provinces.AddRange(provincesResult.Data);
     }
 
     private async Task LoadEmployeesAsync()
@@ -690,6 +761,9 @@ else
                 Phone = string.IsNullOrWhiteSpace(_phoneNumber) ? null : _phoneNumber.Trim(),
                 DateOfBirth = DateOnly.FromDateTime(_dateOfBirth),
                 Address = string.IsNullOrWhiteSpace(_address) ? null : _address.Trim(),
+                DistrictUuid = string.IsNullOrEmpty(_districtUuid) ? (Guid?)null : Guid.Parse(_districtUuid),
+                ValidChildrenCount = _validChildrenCount,
+                SpouseCredit = _spouseCredit,
                 DepartmentUuid = string.IsNullOrEmpty(_departmentUuid) ? (Guid?)null : Guid.Parse(_departmentUuid),
                 JobPositionUuid = string.IsNullOrEmpty(_jobPositionUuid) ? (Guid?)null : Guid.Parse(_jobPositionUuid),
                 RoleUuid = string.IsNullOrEmpty(_roleUuid) ? (Guid?)null : Guid.Parse(_roleUuid),
@@ -740,6 +814,9 @@ else
                 Phone = string.IsNullOrWhiteSpace(_phoneNumber) ? null : _phoneNumber.Trim(),
                 DateOfBirth = DateOnly.FromDateTime(_dateOfBirth),
                 Address = string.IsNullOrWhiteSpace(_address) ? null : _address.Trim(),
+                DistrictUuid = string.IsNullOrEmpty(_districtUuid) ? (Guid?)null : Guid.Parse(_districtUuid),
+                ValidChildrenCount = _validChildrenCount,
+                SpouseCredit = _spouseCredit,
                 DepartmentUuid = string.IsNullOrEmpty(_departmentUuid) ? (Guid?)null : Guid.Parse(_departmentUuid),
                 JobPositionUuid = string.IsNullOrEmpty(_jobPositionUuid) ? (Guid?)null : Guid.Parse(_jobPositionUuid),
                 RoleUuid = string.IsNullOrEmpty(_roleUuid) ? (Guid?)null : Guid.Parse(_roleUuid),
@@ -1154,6 +1231,9 @@ else
         public string? Phone { get; set; }
         public DateOnly DateOfBirth { get; set; }
         public string? Address { get; set; }
+        public Guid? DistrictUuid { get; set; }
+        public int? ValidChildrenCount { get; set; }
+        public bool? SpouseCredit { get; set; }
         public Guid? DepartmentUuid { get; set; }
         public Guid? JobPositionUuid { get; set; }
         public Guid? RoleUuid { get; set; }
@@ -1177,5 +1257,113 @@ else
         public string Name { get; set; } = string.Empty;
         public TimeOnly? DayStart { get; set; }
         public TimeOnly? DayEnd { get; set; }
+    }
+
+    private sealed class LocationItemDTO
+    {
+        public Guid Uuid { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public Guid? ProvinceUuid { get; set; }
+        public Guid? CantonUuid { get; set; }
+    }
+
+    private sealed class DistrictDetailDTO
+    {
+        public Guid Uuid { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public Guid CantonUuid { get; set; }
+        public Guid ProvinceUuid { get; set; }
+        public string CantonName { get; set; } = string.Empty;
+        public string ProvinceName { get; set; } = string.Empty;
+    }
+
+    private async Task OnProvinceChanged(ChangeEventArgs e)
+    {
+        _provinceUuid = e.Value?.ToString() ?? string.Empty;
+        _cantonUuid = string.Empty;
+        _districtUuid = string.Empty;
+        _cantons.Clear();
+        _districts.Clear();
+
+        if (Guid.TryParse(_provinceUuid, out var provinceGuid))
+        {
+            var result = await ApiService.GetApiDataAsync<List<LocationItemDTO>>($"api/location/cantons/{provinceGuid}");
+            if (result.IsSuccess && result.Data is not null)
+                _cantons.AddRange(result.Data);
+        }
+    }
+
+    private async Task OnCantonChanged(ChangeEventArgs e)
+    {
+        _cantonUuid = e.Value?.ToString() ?? string.Empty;
+        _districtUuid = string.Empty;
+        _districts.Clear();
+
+        if (Guid.TryParse(_cantonUuid, out var cantonGuid))
+        {
+            var result = await ApiService.GetApiDataAsync<List<LocationItemDTO>>($"api/location/districts/{cantonGuid}");
+            if (result.IsSuccess && result.Data is not null)
+                _districts.AddRange(result.Data);
+
+            // auto-set province if not already set
+            if (string.IsNullOrEmpty(_provinceUuid))
+            {
+                var canton = _cantons.FirstOrDefault(c => c.Uuid == cantonGuid);
+                if (canton?.ProvinceUuid.HasValue == true)
+                    _provinceUuid = canton.ProvinceUuid.Value.ToString();
+            }
+        }
+    }
+
+    private async Task OnDistrictChanged(ChangeEventArgs e)
+    {
+        _districtUuid = e.Value?.ToString() ?? string.Empty;
+
+        if (Guid.TryParse(_districtUuid, out var districtGuid))
+        {
+            var detailResult = await ApiService.GetApiDataAsync<DistrictDetailDTO>($"api/location/district/{districtGuid}");
+            if (detailResult.IsSuccess && detailResult.Data is not null)
+            {
+                var detail = detailResult.Data;
+
+                // auto-fill province and canton
+                _provinceUuid = detail.ProvinceUuid.ToString();
+                _cantonUuid = detail.CantonUuid.ToString();
+
+                // reload cantons for the province
+                _cantons.Clear();
+                var cantonsResult = await ApiService.GetApiDataAsync<List<LocationItemDTO>>($"api/location/cantons/{detail.ProvinceUuid}");
+                if (cantonsResult.IsSuccess && cantonsResult.Data is not null)
+                    _cantons.AddRange(cantonsResult.Data);
+
+                // reload districts for the canton
+                _districts.Clear();
+                var districtsResult = await ApiService.GetApiDataAsync<List<LocationItemDTO>>($"api/location/districts/{detail.CantonUuid}");
+                if (districtsResult.IsSuccess && districtsResult.Data is not null)
+                    _districts.AddRange(districtsResult.Data);
+            }
+        }
+    }
+
+    private async Task LoadLocationFromDistrict(Guid districtUuid)
+    {
+        var detailResult = await ApiService.GetApiDataAsync<DistrictDetailDTO>($"api/location/district/{districtUuid}");
+        if (!detailResult.IsSuccess || detailResult.Data is null)
+            return;
+
+        var detail = detailResult.Data;
+        _provinceUuid = detail.ProvinceUuid.ToString();
+        _cantonUuid = detail.CantonUuid.ToString();
+        _districtUuid = districtUuid.ToString();
+
+        _cantons.Clear();
+        var cantonsResult = await ApiService.GetApiDataAsync<List<LocationItemDTO>>($"api/location/cantons/{detail.ProvinceUuid}");
+        if (cantonsResult.IsSuccess && cantonsResult.Data is not null)
+            _cantons.AddRange(cantonsResult.Data);
+
+        _districts.Clear();
+        var districtsResult = await ApiService.GetApiDataAsync<List<LocationItemDTO>>($"api/location/districts/{detail.CantonUuid}");
+        if (districtsResult.IsSuccess && districtsResult.Data is not null)
+            _districts.AddRange(districtsResult.Data);
     }
 }

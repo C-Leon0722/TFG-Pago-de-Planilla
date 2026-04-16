@@ -208,29 +208,24 @@ namespace Aplicacion.UseCases
                 if (await HasOverlap(employeeUuid, normalizedStartDate, normalizedEndDate))
                     throw new ArgumentException("Ya tienes una solicitud de permiso/vacaciones en esas fechas.");
 
-                // Validar feriados solo para vacaciones
+                totalDays = CalculateDays(normalizedStartDate, normalizedEndDate);
+
+                // Excluir feriados del conteo de días para vacaciones
                 if (leaveType.Code == "VAC")
                 {
-                    var holidays = await _db.Holidays
+                    var holidayCount = await _db.Holidays
                         .AsNoTracking()
                         .Where(h =>
                             h.DeletedAt == null &&
                             h.Date >= DateOnly.FromDateTime(normalizedStartDate) &&
                             h.Date <= DateOnly.FromDateTime(normalizedEndDate))
-                        .ToListAsync();
+                        .CountAsync();
 
-                    if (holidays.Any())
-                    {
-                        var holidayDates = string.Join(", ", holidays.Select(h => h.Date.ToString("dd/MM/yyyy")));
-                        throw new ArgumentException($"No puedes solicitar vacaciones en días feriados. Feriados encontrados: {holidayDates}");
-                    }
-                }
+                    totalDays -= holidayCount;
 
-                totalDays = CalculateDays(normalizedStartDate, normalizedEndDate);
+                    if (totalDays <= 0)
+                        throw new ArgumentException("Todos los días seleccionados son feriados. No se requiere solicitar vacaciones.");
 
-                // Validar disponibilidad solo para vacaciones
-                if (leaveType.Code == "VAC")
-                {
                     var balance = await GetVacationBalance(employeeUuid);
                     if (totalDays > balance.AvailableDays)
                         throw new ArgumentException($"No tienes suficientes días de vacaciones disponibles. Solicitas {totalDays} días pero solo tienes {balance.AvailableDays} disponibles.");

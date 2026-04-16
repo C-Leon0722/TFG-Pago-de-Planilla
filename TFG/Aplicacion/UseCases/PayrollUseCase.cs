@@ -459,7 +459,16 @@ namespace Aplicacion.UseCases
                 remainingPeriodsCount = 1;
 
             var estimatedMonthlyGross = previousGross + (currentGross * remainingPeriodsCount);
-            var monthlyTax = CalculateMonthlyIncomeTax(estimatedMonthlyGross);
+
+            var person = await _db.Employees
+                .AsNoTracking()
+                .Where(e => e.Uuid == employeeUuid)
+                .Select(e => new { e.PersonUu!.ValidChildrenCount, e.PersonUu!.SpouseCredit })
+                .FirstOrDefaultAsync();
+
+            var monthlyTax = CalculateMonthlyIncomeTax(estimatedMonthlyGross,
+                person?.ValidChildrenCount ?? 0,
+                person?.SpouseCredit ?? false);
 
             var rentaTypeUuid = await _db.DeductionTypes
                 .AsNoTracking()
@@ -490,9 +499,9 @@ namespace Aplicacion.UseCases
             return assignedNow;
         }
 
-        private decimal CalculateMonthlyIncomeTax(decimal monthlyGross)
+        private decimal CalculateMonthlyIncomeTax(decimal monthlyGross, int validChildrenCount, bool spouseCredit)
         {
-            return PayrollCalculationService.CalculateMonthlyIncomeTax(monthlyGross, _options.IncomeTax.MonthlyBrackets);
+            return PayrollCalculationService.CalculateMonthlyIncomeTax(monthlyGross, _options.IncomeTax.MonthlyBrackets, validChildrenCount, spouseCredit);
         }
 
         private async Task<decimal> ApplyEmployeeDeductions(Guid payslipUuid, Guid employeeUuid, PayrollPeriod period, decimal gross)

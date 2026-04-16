@@ -526,7 +526,16 @@ namespace Aplicacion.UseCases
                 remainingPeriodsCount = 1;
 
             var estimatedMonthlyGross = previousGross + (currentGross * remainingPeriodsCount);
-            var monthlyTax = CalculateMonthlyIncomeTax(estimatedMonthlyGross);
+
+            var person = await _db.Employees
+                .AsNoTracking()
+                .Where(e => e.Uuid == employeeUuid)
+                .Select(e => new { e.PersonUu!.ValidChildrenCount, e.PersonUu!.SpouseCredit })
+                .FirstOrDefaultAsync();
+
+            var monthlyTax = CalculateMonthlyIncomeTax(estimatedMonthlyGross,
+                person?.ValidChildrenCount ?? 0,
+                person?.SpouseCredit ?? false);
 
             var rentaTypeUuid = await _db.DeductionTypes
                 .AsNoTracking()
@@ -554,7 +563,7 @@ namespace Aplicacion.UseCases
             return Math.Max(assignedNow, 0m);
         }
 
-        private decimal CalculateMonthlyIncomeTax(decimal monthlyGross)
+        private decimal CalculateMonthlyIncomeTax(decimal monthlyGross, int validChildrenCount, bool spouseCredit)
         {
             if (monthlyGross <= 0)
                 return 0m;
@@ -578,6 +587,12 @@ namespace Aplicacion.UseCases
 
                 lowerLimit = upperLimit;
             }
+
+            decimal familyCredit = validChildrenCount * 1710m;
+            if (spouseCredit)
+                familyCredit += 2590m;
+
+            tax -= familyCredit;
 
             return RoundMoney(Math.Max(tax, 0m));
         }

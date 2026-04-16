@@ -68,6 +68,9 @@ public static class EmployeeAdminEndpoints
                     Phone = e.PersonUu.Phone,
                     e.PersonUu.DateOfBirth,
                     e.PersonUu.Address,
+                    e.PersonUu.DistrictUuid,
+                    e.PersonUu.ValidChildrenCount,
+                    e.PersonUu.SpouseCredit,
                     RoleUuid = db.Accounts
                         .Where(a => a.EmployeeUuid == e.Uuid && a.DeletedAt == null)
                         .Select(a => (Guid?)a.RoleUuid)
@@ -121,7 +124,10 @@ public static class EmployeeAdminEndpoints
                     Email = request.Email.Trim().ToLowerInvariant(),
                     Phone = request.Phone?.Trim(),
                     DateOfBirth = request.DateOfBirth!.Value,
-                    Address = request.Address?.Trim()
+                    Address = request.Address?.Trim(),
+                    DistrictUuid = request.DistrictUuid,
+                    ValidChildrenCount = request.ValidChildrenCount,
+                    SpouseCredit = request.SpouseCredit
                 });
 
                 var employee = await employeeUseCase.CreateEmployee(new UpsertEmployeeDTO
@@ -208,6 +214,9 @@ public static class EmployeeAdminEndpoints
                 Password = "",
                 DateOfBirth = request.DateOfBirth,
                 Address = request.Address,
+                DistrictUuid = request.DistrictUuid,
+                ValidChildrenCount = request.ValidChildrenCount,
+                SpouseCredit = request.SpouseCredit,
                 HireDate = request.HireDate,
                 ContractStartDate = request.ContractStartDate,
                 BaseSalary = request.BaseSalary,
@@ -234,7 +243,10 @@ public static class EmployeeAdminEndpoints
                     Email = request.Email.Trim().ToLowerInvariant(),
                     Phone = request.Phone?.Trim(),
                     DateOfBirth = request.DateOfBirth!.Value,
-                    Address = request.Address?.Trim()
+                    Address = request.Address?.Trim(),
+                    DistrictUuid = request.DistrictUuid,
+                    ValidChildrenCount = request.ValidChildrenCount,
+                    SpouseCredit = request.SpouseCredit
                 });
 
                 await employeeUseCase.UpdateEmployee(employeeUuid, new UpsertEmployeeDTO
@@ -358,6 +370,9 @@ public static class EmployeeAdminEndpoints
         public string? Phone { get; set; }
         public DateOnly? DateOfBirth { get; set; }
         public string? Address { get; set; }
+        public Guid? DistrictUuid { get; set; }
+        public int? ValidChildrenCount { get; set; }
+        public bool? SpouseCredit { get; set; }
         public Guid? DepartmentUuid { get; set; }
         public Guid? JobPositionUuid { get; set; }
         public Guid? RoleUuid { get; set; }
@@ -380,6 +395,9 @@ public static class EmployeeAdminEndpoints
         public string? Phone { get; set; }
         public DateOnly? DateOfBirth { get; set; }
         public string? Address { get; set; }
+        public Guid? DistrictUuid { get; set; }
+        public int? ValidChildrenCount { get; set; }
+        public bool? SpouseCredit { get; set; }
         public Guid? DepartmentUuid { get; set; }
         public Guid? JobPositionUuid { get; set; }
         public Guid? RoleUuid { get; set; }

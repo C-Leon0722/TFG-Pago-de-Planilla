@@ -47,6 +47,9 @@ namespace Aplicacion.UseCases
                 Phone = personDTO.Phone,
                 DateOfBirth = personDTO.DateOfBirth,
                 Address = personDTO.Address,
+                DistrictUuid = personDTO.DistrictUuid,
+                ValidChildrenCount = personDTO.ValidChildrenCount,
+                SpouseCredit = personDTO.SpouseCredit,
                 CreatedAt = DateTime.UtcNow,
             };
 
@@ -68,6 +71,9 @@ namespace Aplicacion.UseCases
                     .SetProperty(m => m.Phone, personDTO.Phone)
                     .SetProperty(m => m.DateOfBirth, personDTO.DateOfBirth)
                     .SetProperty(m => m.Address, personDTO.Address)
+                    .SetProperty(m => m.DistrictUuid, personDTO.DistrictUuid)
+                    .SetProperty(m => m.ValidChildrenCount, personDTO.ValidChildrenCount)
+                    .SetProperty(m => m.SpouseCredit, personDTO.SpouseCredit)
                     .SetProperty(m => m.UpdatedAt, DateTime.UtcNow)
                     );
 

@@ -327,6 +327,7 @@ builder.Services.AddScoped<SystemSeedUseCase>();
 builder.Services.AddScoped<ValidationService>();
 builder.Services.AddScoped<WorkScheduleUseCase>();
 builder.Services.AddScoped<NotificationUseCase>();
+builder.Services.AddScoped<LocationSeedUseCase>();
 
 #endregion
 
@@ -426,6 +427,7 @@ app.MapHolidayEndpoints();
 app.MapJobPositionEndpoints();
 app.MapLeaveRequestEndpoints();
 app.MapLeaveTypeEndpoints();
+app.MapLocationEndpoints();
 app.MapNotificationEndpoints();
 app.MapOvertimeEndpoints();
 app.MapPayrollCalendarEndpoints();
