@@ -38,11 +38,11 @@
                             }
                             @if (_todayRecord.IsLate)
                             {
-                                <span class="ms-2 badge bg-danger">Tardia (@_todayRecord.MinutesLate min)</span>
+                                <span class="ms-2 badge bg-danger">Tardía (@_todayRecord.MinutesLate min)</span>
                             }
                             else
                             {
-                                <span class="ms-2 badge bg-warning text-dark">Incompleto</span>
+                                <span class="ms-2 badge bg-info">A tiempo</span>
                             }
                         </div>
                     }
@@ -52,14 +52,13 @@
                             Jornada cerrada. Entrada: @FormatCostaRicaTime(_todayRecord.CheckIn) -
                             Salida: @FormatCostaRicaTime(_todayRecord.CheckOut)
                             @{ var closedStatus = GetAttendanceStatus(_todayRecord); }
-                            @if (closedStatus == "Tardia")
-                            {
-                                <span class="ms-2 badge bg-danger">Tardia (@_todayRecord.MinutesLate min)</span>
-                            }
-                            else if (closedStatus == "Completo")
-                            {
-                                <span class="ms-2 badge bg-success">Completo</span>
-                            }
+                            <span class="ms-2 badge @GetStatusBadge(closedStatus)">
+                                @closedStatus
+                                @if (closedStatus == "Tardía")
+                                {
+                                    @($" ({_todayRecord.MinutesLate} min)")
+                                }
+                            </span>
                         </div>
                     }
                 </div>
@@ -184,6 +183,8 @@
                         HoursWorked = attendance.HoursWorked,
                         IsLate = attendance.IsLate,
                         MinutesLate = attendance.MinutesLate,
+                        IsScheduledWorkDay = attendance.IsScheduledWorkDay,
+                        IsOvertime = attendance.IsOvertime,
                         Status = GetAttendanceStatus(attendance)
                     };
                 }
@@ -291,10 +292,16 @@
             return "Ausente";
 
         if (!attendance.CheckOut.HasValue)
-            return "Incompleto";
+            return attendance.IsLate ? "Tardía" : "A tiempo";
+
+        if (!attendance.IsScheduledWorkDay)
+            return "Tiempo Extra";
 
         if (attendance.IsLate)
-            return "Tardia";
+            return "Tardía";
+
+        if (attendance.IsOvertime)
+            return "Tiempo Extra";
 
         return "Completo";
     }
@@ -321,10 +328,12 @@
 
     private static string GetStatusBadge(string status) => status switch
     {
+        "A tiempo" => "bg-info",
         "Incompleto" => "bg-warning text-dark",
         "Ausente" => "bg-secondary",
-        "Tardia" => "bg-danger",
+        "Tardía" => "bg-danger",
         "Completo" => "bg-success",
+        "Tiempo Extra" => "bg-primary",
         _ => "bg-secondary"
     };
 
@@ -357,6 +366,8 @@
         public decimal? HoursWorked { get; set; }
         public bool IsLate { get; set; }
         public int MinutesLate { get; set; }
+        public bool IsScheduledWorkDay { get; set; } = true;
+        public bool IsOvertime { get; set; }
         public string Status { get; set; } = "Ausente";
     }
 }

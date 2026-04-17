@@ -680,6 +680,11 @@ public partial class TFGContext : DbContext
 
             entity.Property(e => e.Address).HasMaxLength(350);
 
+            entity.Property(e => e.SpouseCredit)
+                .HasConversion(
+                    v => v.HasValue ? (v.Value ? 1 : 0) : (int?)null,
+                    v => v.HasValue ? v.Value == 1 : (bool?)null);
+
             entity.HasOne(d => d.DistrictUu).WithMany(p => p.People)
                 .HasForeignKey(d => d.DistrictUuid)
                 .HasConstraintName("FK_Person_District");

@@ -403,6 +403,53 @@
                         </div>
                     </div>
 
+                    @if (_selectedColillaDetail.SpouseCreditAmount > 0 || _selectedColillaDetail.ChildrenCreditAmount > 0)
+                    {
+                        <div class="card mb-3 border-info">
+                            <div class="card-header bg-info text-white">
+                                <h6 class="mb-0">Créditos Fiscales Familiares</h6>
+                            </div>
+                            <div class="card-body">
+                                <table class="table table-sm mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th>Concepto</th>
+                                            <th class="text-end">Monto mensual</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @if (_selectedColillaDetail.SpouseCreditAmount > 0)
+                                        {
+                                            <tr>
+                                                <td>
+                                                    Crédito por cónyuge
+                                                    <br/><small class="text-muted">Rebajo aplicado al impuesto de renta</small>
+                                                </td>
+                                                <td class="text-end fw-semibold text-success">-@CurrencyFormatter.Format(_selectedColillaDetail.SpouseCreditAmount)</td>
+                                            </tr>
+                                        }
+                                        @if (_selectedColillaDetail.ChildrenCreditAmount > 0)
+                                        {
+                                            <tr>
+                                                <td>
+                                                    Crédito por hijos (@_selectedColillaDetail.ValidChildrenCount)
+                                                    <br/><small class="text-muted">?1.710 por hijo — Rebajo aplicado al impuesto de renta</small>
+                                                </td>
+                                                <td class="text-end fw-semibold text-success">-@CurrencyFormatter.Format(_selectedColillaDetail.ChildrenCreditAmount)</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                    <tfoot>
+                                        <tr class="table-info">
+                                            <td class="fw-bold">Total créditos familiares</td>
+                                            <td class="text-end fw-bold text-success">-@CurrencyFormatter.Format(_selectedColillaDetail.SpouseCreditAmount + _selectedColillaDetail.ChildrenCreditAmount)</td>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+                        </div>
+                    }
+
                     <!-- Neto a Pagar -->
                     <div class="alert alert-primary mb-0">
                         <div class="row align-items-center">
@@ -630,6 +677,22 @@
                                                                     }
                                                                 </tbody>
                                                             </table>
+                                                            @if (payslip.SpouseCreditAmount > 0 || payslip.ChildrenCreditAmount > 0)
+                                                            {
+                                                                <strong class="text-info">Créditos Fiscales Familiares</strong>
+                                                                <table class="table table-sm mt-2">
+                                                                    <tbody>
+                                                                        @if (payslip.SpouseCreditAmount > 0)
+                                                                        {
+                                                                            <tr><td>Crédito por cónyuge</td><td class="text-end text-success">-@CurrencyFormatter.Format(payslip.SpouseCreditAmount)</td></tr>
+                                                                        }
+                                                                        @if (payslip.ChildrenCreditAmount > 0)
+                                                                        {
+                                                                            <tr><td>Crédito por hijos (@payslip.ValidChildrenCount)</td><td class="text-end text-success">-@CurrencyFormatter.Format(payslip.ChildrenCreditAmount)</td></tr>
+                                                                        }
+                                                                    </tbody>
+                                                                </table>
+                                                            }
                                                         </div>
                                                     </div>
                                                 </td>

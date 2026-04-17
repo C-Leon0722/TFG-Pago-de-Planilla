@@ -57,7 +57,7 @@
                             <tr>
                                 <td>@item.RequestDate.ToString("dd/MM/yyyy")</td>
                                 <td>@item.HoursRequested.ToString("N2")</td>
-                                <td>@item.Status</td>
+                                <td><span class="badge @GetOvertimeStatusBadge(item.Status)">@TranslateOvertimeStatus(item.Status)</span></td>
                                 <td>@item.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
                                 <td>
                                     @if (item.Status == "PENDING")
@@ -202,4 +202,20 @@
     }
 
     private bool IsInvalid(string field) => _invalidFields.Contains(field);
+
+    private static string TranslateOvertimeStatus(string status) => status switch
+    {
+        "PENDING" => "Pendiente",
+        "APPROVED" => "Aprobado",
+        "REJECTED" => "Rechazado",
+        _ => status
+    };
+
+    private static string GetOvertimeStatusBadge(string status) => status switch
+    {
+        "PENDING" => "bg-warning text-dark",
+        "APPROVED" => "bg-success",
+        "REJECTED" => "bg-danger",
+        _ => "bg-secondary"
+    };
 }

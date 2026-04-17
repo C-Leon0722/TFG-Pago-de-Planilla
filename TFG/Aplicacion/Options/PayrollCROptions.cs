@@ -104,6 +104,13 @@ public class IncomeTaxOptions
         new() { UpTo = 4727000m, Rate = 0.20m },
         new() { UpTo = 0m, Rate = 0.25m }
     ];
+    public FamilyCreditsOptions FamilyCredits { get; set; } = new();
+}
+
+public class FamilyCreditsOptions
+{
+    public decimal PerChildCredit { get; set; } = 1710m;
+    public decimal SpouseCredit { get; set; } = 2590m;
 }
 
 public class IncomeTaxBracketOptions

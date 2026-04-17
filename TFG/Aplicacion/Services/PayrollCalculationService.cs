@@ -18,7 +18,7 @@ public static class PayrollCalculationService
         return CalculateMonthlyIncomeTax(monthlyGross, brackets, 0, false);
     }
 
-    public static decimal CalculateMonthlyIncomeTax(decimal monthlyGross, List<IncomeTaxBracketOptions> brackets, int validChildrenCount, bool spouseCredit)
+    public static decimal CalculateMonthlyIncomeTax(decimal monthlyGross, List<IncomeTaxBracketOptions> brackets, int validChildrenCount, bool spouseCredit, FamilyCreditsOptions? familyCreditsConfig = null)
     {
         if (monthlyGross <= 0 || brackets is null || brackets.Count == 0)
             return 0m;
@@ -44,9 +44,12 @@ public static class PayrollCalculationService
             lowerLimit = upperLimit;
         }
 
-        decimal familyCredit = validChildrenCount * 1710m;
+        var perChild = familyCreditsConfig?.PerChildCredit ?? 1710m;
+        var spouseCreditAmount = familyCreditsConfig?.SpouseCredit ?? 2590m;
+
+        decimal familyCredit = validChildrenCount * perChild;
         if (spouseCredit)
-            familyCredit += 2590m;
+            familyCredit += spouseCreditAmount;
 
         tax -= familyCredit;
 

@@ -99,10 +99,16 @@ public class ReportUseCase
 
             if (employeeUuid.HasValue && employeeUuid.Value != Guid.Empty)
             {
+                var empContract = contracts
+                    .Where(c => c.EmployeeUuid == employeeUuid.Value)
+                    .OrderByDescending(c => c.StartDate)
+                    .FirstOrDefault();
+                var empDaysOfWeek = empContract?.WorkScheduleUu?.DaysOfWeek;
+
                 var totalDays = toDate.DayNumber - fromDate.DayNumber + 1;
                 relevantDates = Enumerable.Range(0, totalDays)
                     .Select(i => fromDate.AddDays(i))
-                    .Where(d => d.DayOfWeek is not DayOfWeek.Saturday and not DayOfWeek.Sunday)
+                    .Where(d => IsScheduledDay(d.DayOfWeek, empDaysOfWeek))
                     .ToList();
             }
             else
@@ -127,34 +133,50 @@ public class ReportUseCase
                 attendanceByEmployeeDate.TryGetValue((employee.Uuid, date), out var attendance);
                 leaveByEmployeeDate.TryGetValue((employee.Uuid, date), out var leaveLabel);
 
-                var expectedStart = contracts
+                var matchingContract = contracts
                     .Where(c => c.EmployeeUuid == employee.Uuid)
                     .Where(c => c.StartDate <= date && (c.EndDate == null || c.EndDate >= date))
                     .OrderByDescending(c => c.StartDate)
-                    .Select(c => (TimeOnly?)c.WorkScheduleUu.DayStart)
                     .FirstOrDefault();
 
-                var expectedEnd = contracts
-                    .Where(c => c.EmployeeUuid == employee.Uuid)
-                    .Where(c => c.StartDate <= date && (c.EndDate == null || c.EndDate >= date))
-                    .OrderByDescending(c => c.StartDate)
-                    .Select(c => (TimeOnly?)c.WorkScheduleUu.DayEnd)
-                    .FirstOrDefault();
+                var expectedStart = matchingContract?.WorkScheduleUu != null ? (TimeOnly?)matchingContract.WorkScheduleUu.DayStart : null;
+                var expectedEnd = matchingContract?.WorkScheduleUu != null ? (TimeOnly?)matchingContract.WorkScheduleUu.DayEnd : null;
+                var daysOfWeek = matchingContract?.WorkScheduleUu?.DaysOfWeek;
 
+                var isScheduledDay = IsScheduledDay(date.DayOfWeek, daysOfWeek);
                 var isFutureDate = date > businessToday;
-                var (isLate, minutesLate) = isFutureDate ? (false, 0) : CalculateLate(attendance?.CheckIn, expectedStart);
+                var (isLate, minutesLate) = isFutureDate ? (false, 0) : CalculateLate(attendance?.CheckIn, expectedStart, daysOfWeek);
+                var isOvertime = !isFutureDate && IsOvertimeMethod(attendance?.CheckOut, date, expectedEnd);
 
-                var status = isFutureDate
-                    ? string.Empty
-                    : attendance is null
-                        ? leaveLabel ?? (employeeUuid.HasValue && employeeUuid.Value != Guid.Empty ? "Ausente" : "Sin marca")
-                        : !attendance.CheckOut.HasValue
-                            ? "Incompleto"
-                            : IsOvertime(attendance.CheckOut, date, expectedEnd)
-                                ? "Tiempo Extra"
-                                : isLate
-                                    ? "Tardía"
-                                    : "Completo";
+                string status;
+                if (isFutureDate)
+                {
+                    status = string.Empty;
+                }
+                else if (attendance is null)
+                {
+                    status = leaveLabel ?? (employeeUuid.HasValue && employeeUuid.Value != Guid.Empty ? "Ausente" : "Sin marca");
+                }
+                else if (!attendance.CheckOut.HasValue)
+                {
+                    status = isLate ? "Tardía" : "Incompleto";
+                }
+                else if (!isScheduledDay)
+                {
+                    status = "Tiempo Extra";
+                }
+                else if (isLate)
+                {
+                    status = "Tardía";
+                }
+                else if (isOvertime)
+                {
+                    status = "Tiempo Extra";
+                }
+                else
+                {
+                    status = "Completo";
+                }
 
                 result.Add(new AttendanceReportItemDTO
                 {
@@ -359,7 +381,7 @@ public class ReportUseCase
         return payslips;
     }
 
-    private static bool IsOvertime(DateTime? checkOut, DateOnly workDate, TimeOnly? expectedEnd)
+    private static bool IsOvertimeMethod(DateTime? checkOut, DateOnly workDate, TimeOnly? expectedEnd)
     {
         if (!checkOut.HasValue || !expectedEnd.HasValue)
             return false;
@@ -369,14 +391,14 @@ public class ReportUseCase
         return (localCheckOut - expectedEndDateTime).TotalMinutes >= 30;
     }
 
-    private static (bool IsLate, int MinutesLate) CalculateLate(DateTime? checkIn, TimeOnly? expectedStart)
+    private static (bool IsLate, int MinutesLate) CalculateLate(DateTime? checkIn, TimeOnly? expectedStart, string? daysOfWeek = null)
     {
         if (!checkIn.HasValue || !expectedStart.HasValue)
             return (false, 0);
 
         var localCheckIn = ToBusinessLocalTime(checkIn.Value);
 
-        if (localCheckIn.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+        if (!IsScheduledDay(localCheckIn.DayOfWeek, daysOfWeek))
             return (false, 0);
 
         var expectedDateTime = localCheckIn.Date + expectedStart.Value.ToTimeSpan();
@@ -386,6 +408,42 @@ public class ReportUseCase
             return (false, 0);
 
         return (true, (int)Math.Round(delay.TotalMinutes));
+    }
+
+    private static bool IsScheduledDay(DayOfWeek day, string? daysOfWeek)
+    {
+        if (string.IsNullOrWhiteSpace(daysOfWeek))
+            return day is not DayOfWeek.Saturday and not DayOfWeek.Sunday;
+
+        var workDays = ParseWorkDays(daysOfWeek);
+        return workDays.Contains(day);
+    }
+
+    private static HashSet<DayOfWeek> ParseWorkDays(string? daysOfWeek)
+    {
+        var result = new HashSet<DayOfWeek>();
+        if (string.IsNullOrWhiteSpace(daysOfWeek))
+            return result;
+
+        var days = daysOfWeek.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        foreach (var day in days)
+        {
+            var normalized = day.ToUpperInvariant();
+            var dayOfWeek = normalized switch
+            {
+                "L" or "LU" or "LUN" or "LUNES" => DayOfWeek.Monday,
+                "MA" or "MAR" or "MARTES" => DayOfWeek.Tuesday,
+                "MI" or "MIE" or "MIÉRCOLES" or "MIERCOLES" => DayOfWeek.Wednesday,
+                "J" or "JU" or "JUE" or "JUEVES" => DayOfWeek.Thursday,
+                "V" or "VI" or "VIE" or "VIERNES" => DayOfWeek.Friday,
+                "S" or "SA" or "SÁB" or "SAB" or "SÁBADO" or "SABADO" => DayOfWeek.Saturday,
+                "D" or "DO" or "DOM" or "DOMINGO" => DayOfWeek.Sunday,
+                _ => (DayOfWeek?)null
+            };
+            if (dayOfWeek.HasValue)
+                result.Add(dayOfWeek.Value);
+        }
+        return result;
     }
 
     private static DateTime NormalizeAsUtc(DateTime value)

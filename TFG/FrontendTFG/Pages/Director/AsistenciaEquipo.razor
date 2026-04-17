@@ -152,8 +152,11 @@
     private static string GetStatusBadge(string status) => status switch
     {
         "Completo" => "bg-success",
+        "A tiempo" => "bg-info",
         "Incompleto" => "bg-warning text-dark",
         "Tardía" => "bg-danger",
+        "Sin marca" => "bg-secondary",
+        "Tiempo Extra" => "bg-primary",
         _ => "bg-secondary"
     };
 }

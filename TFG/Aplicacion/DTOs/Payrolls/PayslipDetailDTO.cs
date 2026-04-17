@@ -23,9 +23,14 @@ namespace Aplicacion.DTOs.Payrolls
         public decimal HourlyRate { get; set; }
         public decimal RegularHoursWorked { get; set; }
 
-        public List<PayslipEarningItemDTO> Earnings { get; set; } = new();
-        public List<PayslipDeductionItemDTO> Deductions { get; set; } = new();
-    }
+        public decimal SpouseCreditAmount { get; set; }
+            public decimal ChildrenCreditAmount { get; set; }
+            public int ValidChildrenCount { get; set; }
+            public bool HasSpouseCredit { get; set; }
+
+            public List<PayslipEarningItemDTO> Earnings { get; set; } = new();
+            public List<PayslipDeductionItemDTO> Deductions { get; set; } = new();
+        }
 
     public class PayslipEarningItemDTO
     {

@@ -318,6 +318,15 @@ namespace Aplicacion.Pruebas
                 "Demo123!");
             demoUsers.Add(emp9.Access);
 
+            // Asignar hijos y pareja a algunos colaboradores para créditos fiscales
+            await AssignFamilyData(emp1.Employee.PersonUuid, validChildren: 2, spouseCredit: true);   // Andres: casado, 2 hijos
+            await AssignFamilyData(emp2.Employee.PersonUuid, validChildren: 1, spouseCredit: true);   // Carlos: casado, 1 hijo
+            await AssignFamilyData(emp3.Employee.PersonUuid, validChildren: 1, spouseCredit: false);  
+            await AssignFamilyData(emp5.Employee.PersonUuid, validChildren: 0, spouseCredit: true);   // Luis: casado, sin hijos
+            await AssignFamilyData(emp6.Employee.PersonUuid, validChildren: 0, spouseCredit: false);  // Alexander: soltero, 1 hijo
+            await AssignFamilyData(emp7.Employee.PersonUuid, validChildren: 4, spouseCredit: true);   // Bryan: casado, 4 hijos
+            // emp4 (Wilberth), emp8 (Giacarlo), emp9 (Josue) quedan sin datos familiares
+
             // Seed asistencias para todos con perfiles variados
             await SeedAttendance(emp1.Employee.Uuid, diurna.DayStart, missingEvery: 9999, incompleteEvery: 9999, lateEvery: 9999, daysBack: 1095);
             await SeedAttendance(emp2.Employee.Uuid, diurna.DayStart, missingEvery: 40, incompleteEvery: 25, lateEvery: 20, daysBack: 900);
@@ -367,7 +376,18 @@ namespace Aplicacion.Pruebas
             await SeedEmployeeDeductions(emp8.Employee.Uuid, salaryReference: 920000m, includeAsoc: true, includeAhorro: false, includeToolLoss: false);
             await SeedEmployeeDeductions(emp9.Employee.Uuid, salaryReference: 780000m, includeAsoc: true, includeAhorro: true, includeToolLoss: true);
 
-            // Solicitudes de permisos/vacaciones
+            // Feriados (antes de vacaciones para validación correcta)
+            await SeedHolidays(company.Uuid);
+
+            // Solicitudes históricas de permisos/vacaciones (pasadas, completadas)
+            await SeedHistoricalLeaveRequests(emp1.Employee.Uuid);
+            await SeedHistoricalLeaveRequests(emp2.Employee.Uuid);
+            await SeedHistoricalLeaveRequests(emp3.Employee.Uuid);
+            await SeedHistoricalLeaveRequests(emp5.Employee.Uuid);
+            await SeedHistoricalLeaveRequests(emp7.Employee.Uuid);
+            await SeedHistoricalLeaveRequests(emp8.Employee.Uuid);
+
+            // Solicitudes de permisos/vacaciones (futuras)
             await SeedLeaveRequests(emp1.Employee.Uuid);
             await SeedLeaveRequests(emp2.Employee.Uuid);
             await SeedLeaveRequests(emp3.Employee.Uuid);
@@ -376,9 +396,6 @@ namespace Aplicacion.Pruebas
             await SeedLeaveRequests(emp7.Employee.Uuid);
             await SeedLeaveRequests(emp8.Employee.Uuid);
             await SeedLeaveRequests(emp9.Employee.Uuid);
-
-            // Feriados
-            await SeedHolidays(company.Uuid);
 
             // Calendario de nómina y períodos históricos (últimos 2 años)
             await SeedPayrollData(company.Uuid);
@@ -1145,32 +1162,44 @@ namespace Aplicacion.Pruebas
             if (!vacLeaveType.HasValue || !permisoPagadoType.HasValue || !permisoNoPagadoType.HasValue)
                 return;
 
-            // Solicitud APROBADA (futura - próximas vacaciones)
-            await _leaveRequest.RequestVacations(employeeUuid, new CreateLeaveRequestDTO
+            // Solicitud APROBADA (futura - próximas vacaciones, 2 días)
+            try
             {
-                LeaveTypeUuid = vacLeaveType.Value,
-                StartDate = DateTime.UtcNow.AddDays(15),
-                EndDate = DateTime.UtcNow.AddDays(19),
-                Reason = "Vacaciones de verano"
-            });
+                await _leaveRequest.RequestVacations(employeeUuid, new CreateLeaveRequestDTO
+                {
+                    LeaveTypeUuid = vacLeaveType.Value,
+                    StartDate = DateTime.UtcNow.AddDays(45),
+                    EndDate = DateTime.UtcNow.AddDays(46),
+                    Reason = "Vacaciones de verano"
+                });
+            }
+            catch (ArgumentException) { /* saldo insuficiente o solapamiento — continuar */ }
 
             // Solicitud PENDIENTE (futura)
-            await _leaveRequest.RequestVacations(employeeUuid, new CreateLeaveRequestDTO
+            try
             {
-                LeaveTypeUuid = permisoPagadoType.Value,
-                StartDate = DateTime.UtcNow.AddDays(5),
-                EndDate = DateTime.UtcNow.AddDays(5),
-                Reason = "Cita médica importante"
-            });
+                await _leaveRequest.RequestVacations(employeeUuid, new CreateLeaveRequestDTO
+                {
+                    LeaveTypeUuid = permisoPagadoType.Value,
+                    StartDate = DateTime.UtcNow.AddDays(35),
+                    EndDate = DateTime.UtcNow.AddDays(35),
+                    Reason = "Cita médica importante"
+                });
+            }
+            catch (ArgumentException) { /* solapamiento — continuar */ }
 
             // Solicitud RECHAZADA (futura)
-            await _leaveRequest.RequestVacations(employeeUuid, new CreateLeaveRequestDTO
+            try
             {
-                LeaveTypeUuid = permisoNoPagadoType.Value,
-                StartDate = DateTime.UtcNow.AddDays(25),
-                EndDate = DateTime.UtcNow.AddDays(27),
-                Reason = "Asunto personal"
-            });
+                await _leaveRequest.RequestVacations(employeeUuid, new CreateLeaveRequestDTO
+                {
+                    LeaveTypeUuid = permisoNoPagadoType.Value,
+                    StartDate = DateTime.UtcNow.AddDays(55),
+                    EndDate = DateTime.UtcNow.AddDays(57),
+                    Reason = "Asunto personal"
+                });
+            }
+            catch (ArgumentException) { /* solapamiento — continuar */ }
 
             // Aprobar la primera solicitud
             var toApprove = await _db.LeaveRequests
@@ -1198,6 +1227,110 @@ namespace Aplicacion.Pruebas
                 await _db.SaveChangesAsync();
             }
         }
+
+        private async Task AssignFamilyData(Guid personUuid, int validChildren, bool spouseCredit)
+        {
+            var person = await _db.People.FirstOrDefaultAsync(p => p.Uuid == personUuid);
+            if (person is null) return;
+
+            person.ValidChildrenCount = validChildren;
+            person.SpouseCredit = spouseCredit;
+            person.UpdatedAt = DateTime.UtcNow;
+            await _db.SaveChangesAsync();
+        }
+
+        private async Task SeedHistoricalLeaveRequests(Guid employeeUuid)
+        {
+            var vacLeaveType = await _leaveRequest.GetLeaveTypeUuidByCode("VAC");
+            var permisoPagadoType = await _leaveRequest.GetLeaveTypeUuidByCode("PPAG");
+            var permisoNoPagadoType = await _leaveRequest.GetLeaveTypeUuidByCode("PNPAG");
+
+            if (!vacLeaveType.HasValue || !permisoPagadoType.HasValue || !permisoNoPagadoType.HasValue)
+                return;
+
+            var now = DateTime.UtcNow;
+
+            // Datos históricos variados: vacaciones y permisos en meses pasados
+            var historicalRequests = new[]
+            {
+                // Vacaciones aprobadas hace 10 meses (5 días)
+                new { LeaveTypeUuid = vacLeaveType.Value, DaysAgo = 300, Duration = 5, Reason = "Vacaciones familiares", Status = EntitiesStatus.Approved },
+                // Vacaciones aprobadas hace 6 meses (3 días)
+                new { LeaveTypeUuid = vacLeaveType.Value, DaysAgo = 180, Duration = 3, Reason = "Descanso personal", Status = EntitiesStatus.Approved },
+                // Vacaciones aprobadas hace 3 meses (2 días)
+                new { LeaveTypeUuid = vacLeaveType.Value, DaysAgo = 90, Duration = 2, Reason = "Viaje corto", Status = EntitiesStatus.Approved },
+                // Permiso pagado aprobado hace 5 meses (1 día)
+                new { LeaveTypeUuid = permisoPagadoType.Value, DaysAgo = 150, Duration = 1, Reason = "Cita médica", Status = EntitiesStatus.Approved },
+                // Permiso pagado aprobado hace 2 meses (1 día)
+                new { LeaveTypeUuid = permisoPagadoType.Value, DaysAgo = 60, Duration = 1, Reason = "Trámite legal", Status = EntitiesStatus.Approved },
+                // Permiso no pagado aprobado hace 4 meses (2 días)
+                new { LeaveTypeUuid = permisoNoPagadoType.Value, DaysAgo = 120, Duration = 2, Reason = "Asunto personal urgente", Status = EntitiesStatus.Approved },
+                // Vacaciones rechazadas hace 7 meses
+                new { LeaveTypeUuid = vacLeaveType.Value, DaysAgo = 210, Duration = 4, Reason = "Vacaciones denegadas por carga laboral", Status = EntitiesStatus.Rejected },
+            };
+
+            foreach (var req in historicalRequests)
+            {
+                var startDate = now.AddDays(-req.DaysAgo).Date;
+                // Ajustar a día laboral (lunes-viernes)
+                while (startDate.DayOfWeek == DayOfWeek.Saturday || startDate.DayOfWeek == DayOfWeek.Sunday)
+                    startDate = startDate.AddDays(1);
+
+                var endDate = startDate;
+                var daysAdded = 1;
+                while (daysAdded < req.Duration)
+                {
+                    endDate = endDate.AddDays(1);
+                    if (endDate.DayOfWeek != DayOfWeek.Saturday && endDate.DayOfWeek != DayOfWeek.Sunday)
+                        daysAdded++;
+                }
+
+                // Verificar solapamiento con solicitudes existentes
+                var hasOverlap = await _db.LeaveRequests.AnyAsync(lr =>
+                    lr.EmployeeUuid == employeeUuid &&
+                    lr.DeletedAt == null &&
+                    lr.StartDate <= endDate &&
+                    lr.EndDate >= startDate);
+
+                if (hasOverlap)
+                    continue;
+
+                // Contar feriados en el rango para no restarlos del saldo
+                var holidayCount = await _db.Holidays
+                    .AsNoTracking()
+                    .Where(h => h.DeletedAt == null &&
+                                h.Date >= DateOnly.FromDateTime(startDate) &&
+                                h.Date <= DateOnly.FromDateTime(endDate))
+                    .CountAsync();
+
+                var effectiveDays = req.Duration - holidayCount;
+                if (effectiveDays <= 0)
+                    continue;
+
+                var createdAt = startDate.AddDays(-RandomShared.Next(3, 15));
+
+                var leaveRequest = new LeaveRequest
+                {
+                    Uuid = Guid.CreateVersion7(),
+                    EmployeeUuid = employeeUuid,
+                    LeaveTypeUuid = req.LeaveTypeUuid,
+                    StartDate = startDate,
+                    EndDate = endDate,
+                    TotalDays = effectiveDays,
+                    Reason = req.Reason,
+                    Status = req.Status,
+                    CreatedAt = createdAt,
+                    ApprovedAt = req.Status == EntitiesStatus.Approved ? startDate.AddDays(-RandomShared.Next(1, 3)) : null,
+                    ApprovedBy = req.Status == EntitiesStatus.Approved ? "SYSTEM_SEED" : null
+                };
+
+                _db.LeaveRequests.Add(leaveRequest);
+            }
+
+            await _db.SaveChangesAsync();
+        }
+
+        private static readonly Random RandomShared = new(42);
 
         private async Task SeedHolidays(Guid companyUuid)
         {

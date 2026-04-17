@@ -19,6 +19,8 @@ namespace Aplicacion.DTOs.Employee.Attendances
         public TimeOnly? ExpectedEndTime { get; set; }
         public bool IsLate { get; set; }
         public int MinutesLate { get; set; }
+        public bool IsScheduledWorkDay { get; set; } = true;
+        public bool IsOvertime { get; set; }
     }
 
    

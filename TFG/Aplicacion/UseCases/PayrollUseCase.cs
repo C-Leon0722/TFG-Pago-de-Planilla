@@ -1005,20 +1005,27 @@ namespace Aplicacion.UseCases
                 PeriodNo = period.PeriodNo,
                 StartDate = period.StartDate,
                 EndDate = period.EndDate,
-                Payslips = payslips.Select(p => new PayslipPreviewDTO
-                {
-                    EmployeeUuid = p.EmployeeUuid,
-                    EmployeeName = $"{p.EmployeeUu.PersonUu.FirstName} {p.EmployeeUu.PersonUu.LastName}",
-                    EmployeeEmail = p.EmployeeUu.PersonUu.Email,
-                    DepartmentName = p.EmployeeUu.DepartmentUu?.Name ?? "Sin departamento",
-                    GrossEarnings = p.GrossEarnings,
-                    TotalDeductions = p.TotalDeductions,
-                    NetPay = p.GrossEarnings - p.TotalDeductions,
-                    Earnings = p.PayslipEarnings
-                        .OrderBy(e => e.EarningTypeUu.Name)
-                        .Select(e => new EarningLineDTO
-                        {
-                            TypeName = e.EarningTypeUu.Name,
+                Payslips = payslips.Select(p => {
+                    var childCount = p.EmployeeUu.PersonUu.ValidChildrenCount ?? 0;
+                    var hasSpouse = p.EmployeeUu.PersonUu.SpouseCredit == true;
+                    return new PayslipPreviewDTO
+                    {
+                        EmployeeUuid = p.EmployeeUuid,
+                        EmployeeName = $"{p.EmployeeUu.PersonUu.FirstName} {p.EmployeeUu.PersonUu.LastName}",
+                        EmployeeEmail = p.EmployeeUu.PersonUu.Email,
+                        DepartmentName = p.EmployeeUu.DepartmentUu?.Name ?? "Sin departamento",
+                        GrossEarnings = p.GrossEarnings,
+                        TotalDeductions = p.TotalDeductions,
+                        ValidChildrenCount = childCount,
+                        HasSpouseCredit = hasSpouse,
+                        ChildrenCreditAmount = childCount * _options.IncomeTax.FamilyCredits.PerChildCredit,
+                        SpouseCreditAmount = hasSpouse ? _options.IncomeTax.FamilyCredits.SpouseCredit : 0m,
+                        NetPay = p.GrossEarnings - p.TotalDeductions,
+                        Earnings = p.PayslipEarnings
+                            .OrderBy(e => e.EarningTypeUu.Name)
+                            .Select(e => new EarningLineDTO
+                            {
+                                TypeName = e.EarningTypeUu.Name,
                             Units = e.Units,
                             Rate = e.Rate,
                             Amount = e.Amount
@@ -1032,6 +1039,7 @@ namespace Aplicacion.UseCases
                             Amount = d.Amount
                         })
                         .ToList()
+                    };
                 }).ToList()
             };
 
@@ -1241,6 +1249,10 @@ namespace Aplicacion.UseCases
                 GrossEarnings = gross,
                 TotalDeductions = totalDeductions,
                 NetPay = netPay,
+                ValidChildrenCount = employee.PersonUu.ValidChildrenCount ?? 0,
+                HasSpouseCredit = employee.PersonUu.SpouseCredit == true,
+                ChildrenCreditAmount = (employee.PersonUu.ValidChildrenCount ?? 0) * _options.IncomeTax.FamilyCredits.PerChildCredit,
+                SpouseCreditAmount = employee.PersonUu.SpouseCredit == true ? _options.IncomeTax.FamilyCredits.SpouseCredit : 0m,
                 Earnings = earnings,
                 Deductions = deductions
             };

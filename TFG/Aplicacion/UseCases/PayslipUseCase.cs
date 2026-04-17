@@ -121,6 +121,8 @@ namespace Aplicacion.UseCases
                         .Where(e => e.EarningTypeUu.Code == "BASE")
                         .Select(e => e.Units)
                         .FirstOrDefault(),
+                    ValidChildrenCount = p.EmployeeUu.PersonUu.ValidChildrenCount ?? 0,
+                    HasSpouseCredit = p.EmployeeUu.PersonUu.SpouseCredit == true,
                     Earnings = p.PayslipEarnings.Select(e => new PayslipEarningItemDTO
                     {
                         TypeName = e.EarningTypeUu.Name,
@@ -140,6 +142,7 @@ namespace Aplicacion.UseCases
                 .FirstOrDefaultAsync();
 
             NormalizePayslipDeductions(detail);
+            ApplyFamilyCredits(detail);
             return detail;
         }
 
@@ -191,6 +194,8 @@ namespace Aplicacion.UseCases
                         .Where(e => e.EarningTypeUu.Code == "BASE")
                         .Select(e => e.Units)
                         .FirstOrDefault(),
+                    ValidChildrenCount = p.EmployeeUu.PersonUu.ValidChildrenCount ?? 0,
+                    HasSpouseCredit = p.EmployeeUu.PersonUu.SpouseCredit == true,
                     Earnings = p.PayslipEarnings.Select(e => new PayslipEarningItemDTO
                     {
                         TypeName = e.EarningTypeUu.Name,
@@ -210,6 +215,7 @@ namespace Aplicacion.UseCases
                 .FirstOrDefaultAsync();
 
             NormalizePayslipDeductions(detail);
+            ApplyFamilyCredits(detail);
             return detail;
         }
 
@@ -588,9 +594,10 @@ namespace Aplicacion.UseCases
                 lowerLimit = upperLimit;
             }
 
-            decimal familyCredit = validChildrenCount * 1710m;
+            var fc = _options.IncomeTax.FamilyCredits;
+            decimal familyCredit = validChildrenCount * fc.PerChildCredit;
             if (spouseCredit)
-                familyCredit += 2590m;
+                familyCredit += fc.SpouseCredit;
 
             tax -= familyCredit;
 
@@ -668,6 +675,14 @@ namespace Aplicacion.UseCases
                 .Where(d => !(string.Equals(d.TypeCode, "RENTA", StringComparison.OrdinalIgnoreCase) && d.Amount <= 1m))
                 .OrderByDescending(d => d.Amount)
                 .ToList();
+        }
+
+        private void ApplyFamilyCredits(PayslipDetailDTO? detail)
+        {
+            if (detail is null) return;
+            var fc = _options.IncomeTax.FamilyCredits;
+            detail.ChildrenCreditAmount = detail.ValidChildrenCount * fc.PerChildCredit;
+            detail.SpouseCreditAmount = detail.HasSpouseCredit ? fc.SpouseCredit : 0m;
         }
     }
 }

@@ -21,6 +21,10 @@ namespace FrontendTFG.DTOs.Payrolls
         public decimal GrossEarnings { get; set; }
         public decimal TotalDeductions { get; set; }
         public decimal NetPay { get; set; }
+        public decimal SpouseCreditAmount { get; set; }
+        public decimal ChildrenCreditAmount { get; set; }
+        public int ValidChildrenCount { get; set; }
+        public bool HasSpouseCredit { get; set; }
         public List<EarningLineDTO> Earnings { get; set; } = new();
         public List<DeductionLineDTO> Deductions { get; set; } = new();
     }

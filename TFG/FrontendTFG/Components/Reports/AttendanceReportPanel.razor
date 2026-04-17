@@ -83,7 +83,7 @@
                             <td>@FormatCostaRicaTime(item.CheckIn)</td>
                             <td>@FormatCostaRicaTime(item.CheckOut)</td>
                             <td>@(item.HoursWorked?.ToString("N2") ?? "-")</td>
-                            <td>@item.Status</td>
+                            <td><span class="badge @GetStatusBadge(item.Status)">@item.Status</span></td>
                         </tr>
                     }
                 }
@@ -123,4 +123,19 @@
 
         return utc.AddHours(-6).ToString("HH:mm");
     }
+
+    private static string GetStatusBadge(string status) => status switch
+    {
+        "Completo" => "bg-success",
+        "A tiempo" => "bg-info",
+        "Incompleto" => "bg-warning text-dark",
+        "Ausente" => "bg-secondary",
+        "Tardía" => "bg-danger",
+        "Tiempo Extra" => "bg-primary",
+        "Sin marca" => "bg-secondary",
+        "Vacaciones" => "bg-info",
+        "Incapacidad" => "bg-warning text-dark",
+        "Permiso" => "bg-info",
+        _ => "bg-secondary"
+    };
 }

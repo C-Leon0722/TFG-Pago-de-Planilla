@@ -183,13 +183,16 @@ namespace Aplicacion.UseCases
             var attendancesByEmployee = attendances.ToDictionary(a => a.EmployeeUuid, a => a);
             var scheduleByEmployee = contracts
                 .GroupBy(c => c.EmployeeUuid)
-                .ToDictionary(g => g.Key, g => g.First().WorkScheduleUu?.DayStart);
+                .ToDictionary(g => g.Key, g => (DayStart: g.First().WorkScheduleUu?.DayStart, DayEnd: g.First().WorkScheduleUu?.DayEnd, DaysOfWeek: g.First().WorkScheduleUu?.DaysOfWeek));
 
             var result = employees
                 .Select(e =>
                 {
                     attendancesByEmployee.TryGetValue(e.Uuid, out var attendance);
-                    scheduleByEmployee.TryGetValue(e.Uuid, out var expectedStartTime);
+                    scheduleByEmployee.TryGetValue(e.Uuid, out var schedule);
+                    var expectedStartTime = schedule.DayStart;
+                    var expectedEndTime = schedule.DayEnd;
+                    var daysOfWeek = schedule.DaysOfWeek;
 
                     var normalizedCheckIn = attendance?.CheckIn.HasValue == true
                         ? NormalizeAsUtc(attendance.CheckIn.Value)
@@ -198,7 +201,35 @@ namespace Aplicacion.UseCases
                         ? NormalizeAsUtc(attendance.CheckOut.Value)
                         : (DateTime?)null;
 
-                    var (isLate, minutesLate) = CalculateLate(normalizedCheckIn, expectedStartTime);
+                    var isScheduledDay = IsScheduledDay(today.DayOfWeek, daysOfWeek);
+                    var (isLate, minutesLate) = CalculateLate(normalizedCheckIn, expectedStartTime, daysOfWeek);
+                    var isOvertime = IsOvertimeCheck(normalizedCheckOut, today, expectedEndTime);
+
+                    string status;
+                    if (attendance is null)
+                    {
+                        status = "Sin marca";
+                    }
+                    else if (!attendance.CheckOut.HasValue)
+                    {
+                        status = isLate ? "Tardía" : "A tiempo";
+                    }
+                    else if (!isScheduledDay)
+                    {
+                        status = "Tiempo Extra";
+                    }
+                    else if (isLate)
+                    {
+                        status = "Tardía";
+                    }
+                    else if (isOvertime)
+                    {
+                        status = "Tiempo Extra";
+                    }
+                    else
+                    {
+                        status = "Completo";
+                    }
 
                     return new TeamAttendanceItemDTO
                     {
@@ -211,13 +242,7 @@ namespace Aplicacion.UseCases
                         ExpectedStartTime = expectedStartTime,
                         IsLate = isLate,
                         MinutesLate = minutesLate,
-                        Status = attendance is null
-                            ? "Sin marca"
-                            : isLate
-                                ? "Tardía"
-                                : attendance.CheckOut.HasValue
-                                    ? "Completo"
-                                    : "Incompleto"
+                        Status = status
                     };
                 })
                 .OrderBy(x => x.EmployeeName)
@@ -264,14 +289,14 @@ namespace Aplicacion.UseCases
 
                     var expected = matchingContract?.WorkScheduleUu != null ? (TimeOnly?)matchingContract.WorkScheduleUu.DayStart : null;
                     var expectedEnd = matchingContract?.WorkScheduleUu != null ? (TimeOnly?)matchingContract.WorkScheduleUu.DayEnd : null;
+                    var daysOfWeek = matchingContract?.WorkScheduleUu?.DaysOfWeek;
 
                     var normalizedCheckIn = a.CheckIn.HasValue ? NormalizeAsUtc(a.CheckIn.Value) : (DateTime?)null;
                     var normalizedCheckOut = a.CheckOut.HasValue ? NormalizeAsUtc(a.CheckOut.Value) : (DateTime?)null;
 
-
-
-
-                    var (isLate, minutesLate) = CalculateLate(normalizedCheckIn, expected);
+                    var isScheduledDay = IsScheduledDay(a.WorkDate.DayOfWeek, daysOfWeek);
+                    var (isLate, minutesLate) = CalculateLate(normalizedCheckIn, expected, daysOfWeek);
+                    var isOvertime = IsOvertimeCheck(normalizedCheckOut, a.WorkDate, expectedEnd);
 
                     return new AttendanceDTO
                     {
@@ -285,7 +310,9 @@ namespace Aplicacion.UseCases
                         ExpectedStartTime = expected,
                         ExpectedEndTime = expectedEnd,
                         IsLate = isLate,
-                        MinutesLate = minutesLate
+                        MinutesLate = minutesLate,
+                        IsScheduledWorkDay = isScheduledDay,
+                        IsOvertime = isOvertime
                     };
                 })
                 .ToList();
@@ -343,13 +370,14 @@ namespace Aplicacion.UseCases
             return targetEmployee.CompanyUuid == directorAccount.EmployeeUu.CompanyUuid;
         }
 
-        private static (bool IsLate, int MinutesLate) CalculateLate(DateTime? checkIn, TimeOnly? expectedStart)
+        private static (bool IsLate, int MinutesLate) CalculateLate(DateTime? checkIn, TimeOnly? expectedStart, string? daysOfWeek = null)
         {
             if (!checkIn.HasValue || !expectedStart.HasValue)
                 return (false, 0);
 
             var localCheckIn = ToBusinessLocalTime(checkIn.Value);
-            if (localCheckIn.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+
+            if (!IsScheduledDay(localCheckIn.DayOfWeek, daysOfWeek))
                 return (false, 0);
 
             var expectedDateTime = localCheckIn.Date + expectedStart.Value.ToTimeSpan();
@@ -359,6 +387,52 @@ namespace Aplicacion.UseCases
                 return (false, 0);
 
             return (true, (int)Math.Round(delay.TotalMinutes));
+        }
+
+        private static bool IsScheduledDay(DayOfWeek day, string? daysOfWeek)
+        {
+            if (string.IsNullOrWhiteSpace(daysOfWeek))
+                return day is not DayOfWeek.Saturday and not DayOfWeek.Sunday;
+
+            var workDays = ParseWorkDays(daysOfWeek);
+            return workDays.Contains(day);
+        }
+
+        private static bool IsOvertimeCheck(DateTime? checkOut, DateOnly workDate, TimeOnly? expectedEnd)
+        {
+            if (!checkOut.HasValue || !expectedEnd.HasValue)
+                return false;
+
+            var localCheckOut = ToBusinessLocalTime(checkOut.Value);
+            var expectedEndDateTime = workDate.ToDateTime(expectedEnd.Value);
+            return (localCheckOut - expectedEndDateTime).TotalMinutes >= 30;
+        }
+
+        private static HashSet<DayOfWeek> ParseWorkDays(string? daysOfWeek)
+        {
+            var result = new HashSet<DayOfWeek>();
+            if (string.IsNullOrWhiteSpace(daysOfWeek))
+                return result;
+
+            var days = daysOfWeek.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            foreach (var day in days)
+            {
+                var normalized = day.ToUpperInvariant();
+                var dayOfWeek = normalized switch
+                {
+                    "L" or "LU" or "LUN" or "LUNES" => DayOfWeek.Monday,
+                    "MA" or "MAR" or "MARTES" => DayOfWeek.Tuesday,
+                    "MI" or "MIE" or "MIÉRCOLES" or "MIERCOLES" => DayOfWeek.Wednesday,
+                    "J" or "JU" or "JUE" or "JUEVES" => DayOfWeek.Thursday,
+                    "V" or "VI" or "VIE" or "VIERNES" => DayOfWeek.Friday,
+                    "S" or "SA" or "SÁB" or "SAB" or "SÁBADO" or "SABADO" => DayOfWeek.Saturday,
+                    "D" or "DO" or "DOM" or "DOMINGO" => DayOfWeek.Sunday,
+                    _ => (DayOfWeek?)null
+                };
+                if (dayOfWeek.HasValue)
+                    result.Add(dayOfWeek.Value);
+            }
+            return result;
         }
 
         private static bool IsWeekend(DateOnly date)

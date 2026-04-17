@@ -62,6 +62,10 @@
       { "UpTo": 2364000, "Rate": 0.15 },
       { "UpTo": 4727000, "Rate": 0.20 },
       { "UpTo": 0, "Rate": 0.25 }
-    ]
+    ],
+    "FamilyCredits": {
+      "PerChildCredit": 1710,
+      "SpouseCredit": 2590
+    }
   }
 }
