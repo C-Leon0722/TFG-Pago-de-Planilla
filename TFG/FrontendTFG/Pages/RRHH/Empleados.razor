@@ -201,7 +201,12 @@ else
                         {
                             <div class="col-12 col-md-6">
                                 <label class="form-label">Contraseña inicial</label>
-                                <input type="password" class="form-control @(IsInvalid("Password") ? "is-invalid" : "")" @bind="_password" placeholder="Mínimo 8 caracteres" />
+                                <div class="input-group">
+                                    <input type="@(_showPassword ? "text" : "password")" class="form-control @(IsInvalid("Password") ? "is-invalid" : "")" @bind="_password" placeholder="Mínimo 8 caracteres" />
+                                    <button type="button" class="btn btn-outline-secondary" @onclick="() => _showPassword = !_showPassword" tabindex="-1">
+                                        @(_showPassword ? "??" : "???")
+                                    </button>
+                                </div>
                             </div>
                         }
 
@@ -220,13 +225,6 @@ else
                                 <input type="date" class="form-control @(IsInvalid("ContractStart") ? "is-invalid" : "")" @bind="_contractStartDate" />
                             </div>
                         }
-
-                        <div class="col-12 col-md-6">
-                            <label class="form-label">Tipo de salario</label>
-                            <select class="form-select" @bind="_salaryType">
-                                <option value="MONTHLY">Mensual</option>
-                            </select>
-                        </div>
 
                         <div class="col-12 col-md-6">
                             <label class="form-label">Frecuencia de pago</label>
@@ -525,6 +523,7 @@ else
     private string _payFrequency = "BIWEEKLY";
     private string _currency = "CRC";
     private string _workScheduleUuid = string.Empty;
+    private bool _showPassword;
     private readonly HashSet<string> _invalidFields = new();
 
     // Ajustes por empleado (deducciones e ingresos)
@@ -1148,6 +1147,7 @@ else
         _identification.Length > 12 || !_identification.All(char.IsDigit)) _invalidFields.Add("NationalId");
         if (string.IsNullOrWhiteSpace(_email) || !_email.Contains('@')) _invalidFields.Add("Email");
         if (!string.IsNullOrWhiteSpace(_phoneNumber) && !_phoneNumber.All(char.IsDigit)) _invalidFields.Add("Phone");
+        if (!string.IsNullOrWhiteSpace(_phoneNumber) && _phoneNumber.Length > 0 && "0139".Contains(_phoneNumber[0])) _invalidFields.Add("PhonePrefix");
         if (string.IsNullOrWhiteSpace(_roleUuid)) _invalidFields.Add("Role");
         if (_baseSalary < 250000 || _baseSalary > 2500000) _invalidFields.Add("BaseSalary");
         if (string.IsNullOrWhiteSpace(_workScheduleUuid)) _invalidFields.Add("WorkSchedule");
@@ -1155,8 +1155,8 @@ else
 
         if (validateEmploymentDates)
         {
-            if (_hireDate.Date < DateTime.Today) _invalidFields.Add("HireDate");
-            if (_contractStartDate.Date < DateTime.Today) _invalidFields.Add("ContractStart");
+            if (_hireDate.Date <= DateTime.Today) _invalidFields.Add("HireDate");
+            if (_contractStartDate.Date <= DateTime.Today) _invalidFields.Add("ContractStart");
         }
 
         if (_invalidFields.Any())
@@ -1167,12 +1167,13 @@ else
             if (_invalidFields.Contains("NationalId")) errors.Add("Cédula inválida (9 a 12 dígitos numéricos).");
             if (_invalidFields.Contains("Email")) errors.Add("Correo electrónico inválido.");
             if (_invalidFields.Contains("Phone")) errors.Add("Teléfono inválido (solo números).");
+            if (_invalidFields.Contains("PhonePrefix")) errors.Add("El número de teléfono no puede iniciar con 0, 1, 3 o 9.");
             if (_invalidFields.Contains("Role")) errors.Add("Debe seleccionar un rol.");
             if (_invalidFields.Contains("BaseSalary")) errors.Add("Salario base fuera de rango (250,000 a 2,500,000).");
             if (_invalidFields.Contains("WorkSchedule")) errors.Add("Debe seleccionar un horario de trabajo.");
             if (_invalidFields.Contains("Password")) errors.Add("Debe ingresar una contraseña inicial.");
-            if (_invalidFields.Contains("HireDate")) errors.Add("La fecha de ingreso no puede ser anterior a hoy.");
-            if (_invalidFields.Contains("ContractStart")) errors.Add("La fecha de inicio de contrato no puede ser anterior a hoy.");
+            if (_invalidFields.Contains("HireDate")) errors.Add("La fecha de ingreso debe ser una fecha futura.");
+            if (_invalidFields.Contains("ContractStart")) errors.Add("La fecha de inicio de contrato debe ser una fecha futura.");
 
             ToastService.Warning(string.Join(" ", errors));
             return false;

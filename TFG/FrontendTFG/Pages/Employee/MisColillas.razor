@@ -435,6 +435,7 @@
     private static IEnumerable<PayslipDeductionItemDTO> GetVisibleDeductions(PayslipDetailDTO detail)
     {
         return detail.Deductions
+            .Where(d => d.Amount > 0)
             .GroupBy(d => new { d.TypeCode, d.TypeName, d.PercentageRate })
             .Select(g => new PayslipDeductionItemDTO
             {
@@ -443,6 +444,7 @@
                 PercentageRate = g.Key.PercentageRate,
                 Amount = g.Sum(x => x.Amount)
             })
+            .Where(d => d.Amount > 0)
             .OrderByDescending(x => x.Amount)
             .ToList();
     }

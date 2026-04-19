@@ -119,6 +119,8 @@ namespace Aplicacion.UseCases
 
             var proportionalBonus = await CalculateProportionalBonus(employee.Uuid, dto.TerminationDate);
 
+            var retirementFund = CalculateRetirementFund(employee.HireDate, dto.TerminationDate, dailySalary);
+
             return new TerminationCalculationDTO
             {
                 EmployeeUuid = employee.Uuid,
@@ -128,7 +130,8 @@ namespace Aplicacion.UseCases
                 UnusedVacationPaid = unusedVacation,
                 SeverancePaid = severancePaid,
                 ProportionalBonusPaid = proportionalBonus,
-                TotalSettlement = noticePaid + unusedVacation + severancePaid + proportionalBonus
+                RetirementFundPaid = retirementFund,
+                TotalSettlement = noticePaid + unusedVacation + severancePaid + proportionalBonus + retirementFund
             };
         }
 
@@ -277,6 +280,20 @@ namespace Aplicacion.UseCases
                 : totalMonths * 1.25m;
 
             return vacationDays * dailySalary;
+        }
+
+        /// <summary>
+        /// Calcula el Fondo de Capitalización Laboral (FCL / jubilación).
+        /// El patrono aporta 3% del salario mensual. Se calcula proporcionalmente
+        /// según los meses trabajados.
+        /// </summary>
+        private static decimal CalculateRetirementFund(DateOnly start, DateOnly end, decimal dailySalary)
+        {
+            var monthlySalary = dailySalary * 30m;
+            var totalMonths = (end.Year - start.Year) * 12 + (end.Month - start.Month);
+            if (totalMonths <= 0) return 0;
+
+            return Math.Round(monthlySalary * 0.03m * totalMonths, 2, MidpointRounding.AwayFromZero);
         }
 
         private async Task<decimal> GetAverageDailySalary(Guid employeeUuid, DateOnly referenceDate)

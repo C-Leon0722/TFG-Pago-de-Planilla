@@ -421,11 +421,40 @@
         }
 
         var today = DateOnly.FromDateTime(DateTime.Today);
-        if (_createModel.StartDate.Value < today)
+        var selectedType = _leaveTypes.FirstOrDefault(x => x.Uuid == _createModel.LeaveTypeUuid);
+        var isIncapacity = selectedType is not null && string.Equals(selectedType.Code, "INC", StringComparison.OrdinalIgnoreCase);
+
+        if (isIncapacity)
         {
-            _invalidFields.Add("StartDate");
-            ToastService.Warning("No se permiten solicitudes con fechas anteriores a hoy");
-            return;
+            // Incapacidades: solo fechas pasadas o hoy, máx 30 días atrás
+            if (_createModel.StartDate.Value > today)
+            {
+                _invalidFields.Add("StartDate");
+                ToastService.Warning("La incapacidad solo puede ser para fechas anteriores o iguales a hoy.");
+                return;
+            }
+            var minDate = today.AddDays(-30);
+            if (_createModel.StartDate.Value < minDate)
+            {
+                _invalidFields.Add("StartDate");
+                ToastService.Warning("La incapacidad no puede ser de más de 30 días anteriores a la fecha actual.");
+                return;
+            }
+            if (_createModel.EndDate.HasValue && _createModel.EndDate.Value > today)
+            {
+                _invalidFields.Add("EndDate");
+                ToastService.Warning("La fecha fin de la incapacidad no puede ser futura.");
+                return;
+            }
+        }
+        else
+        {
+            if (_createModel.StartDate.Value < today)
+            {
+                _invalidFields.Add("StartDate");
+                ToastService.Warning("No se permiten solicitudes con fechas anteriores a hoy");
+                return;
+            }
         }
 
         if (_createModel.DurationType == "DAYS")

@@ -9,5 +9,6 @@ public class TerminationCalculationDTO
     public decimal UnusedVacationPaid { get; set; }
     public decimal SeverancePaid { get; set; }
     public decimal ProportionalBonusPaid { get; set; }
+    public decimal RetirementFundPaid { get; set; }
     public decimal TotalSettlement { get; set; }
 }

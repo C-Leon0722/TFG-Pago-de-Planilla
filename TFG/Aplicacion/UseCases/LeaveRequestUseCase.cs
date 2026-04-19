@@ -34,15 +34,18 @@ namespace Aplicacion.UseCases
 
             // Obtener fecha de hoy sin hora (00:00:00)
             var todayStart = DateTime.Today;
-            var tomorrowStart = DateTime.Today.AddDays(1);
-            
-            // VALIDACIÓN CRÍTICA: No puede ser para el día siguiente o posterior
-            if (dto.StartDate >= tomorrowStart)
-                throw new ArgumentException("La incapacidad no se puede solicitar para el día siguiente. Solo desde hoy en adelante.");
-            
-            // Validación: No en el pasado
-            if (dto.EndDate < todayStart)
-                throw new ArgumentException("No puedes solicitar incapacidad para fechas pasadas.");
+
+            // VALIDACIÓN: Incapacidades solo pueden ser de fechas anteriores o iguales a hoy
+            if (dto.StartDate.Date > todayStart)
+                throw new ArgumentException("La incapacidad solo puede ser para fechas anteriores o iguales a hoy.");
+
+            if (dto.EndDate.Date > todayStart)
+                throw new ArgumentException("La fecha fin de la incapacidad no puede ser futura.");
+
+            // Validación: Máximo 30 días hacia atrás
+            var minDate = todayStart.AddDays(-30);
+            if (dto.StartDate.Date < minDate)
+                throw new ArgumentException("La incapacidad no puede ser de más de 30 días anteriores a la fecha actual.");
 
             // Validar leave type
             var leaveType = await _db.LeaveTypes
@@ -342,21 +345,9 @@ namespace Aplicacion.UseCases
             request.ApprovedAt = DateTime.UtcNow;
             request.ApprovedBy = principal.GetPersonId();
 
-            // 🔴 CRÍTICO: Si es vacaciones, descontar días disponibles
-            // Nota: Requiere implementación de LeaveBalance en BD
-            if (request.LeaveTypeUu?.Code == "VAC" && request.TotalDays > 0)
-            {
-                // TODO: Implementar descuento de días cuando LeaveBalance esté disponible
-                // var leaveBalance = await _db.LeaveBalances
-                //     .FirstOrDefaultAsync(lb => 
-                //         lb.EmployeeUuid == request.EmployeeUuid &&
-                //         lb.LeaveTypeUuid == request.LeaveTypeUuid);
-                // if (leaveBalance != null)
-                // {
-                //     leaveBalance.UsedDays += request.TotalDays;
-                //     leaveBalance.AvailableDays -= request.TotalDays;
-                // }
-            }
+            // Vacaciones: el saldo se calcula dinámicamente en GetVacationBalance()
+            // contando las solicitudes aprobadas, por lo que no es necesario
+            // un descuento explícito aquí.
 
             await _db.SaveChangesAsync();
             return true;
