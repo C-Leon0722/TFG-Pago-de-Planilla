@@ -512,8 +512,6 @@
             return;
         }
 
-        var selectedType = _leaveTypes.FirstOrDefault(x => x.Uuid == _createModel.LeaveTypeUuid);
-        
         if (_createModel.DurationType == "DAYS" && selectedType is not null && selectedType.Code == "VAC")
         {
             var startDate = _createModel.StartDate.Value.ToDateTime(TimeOnly.MinValue);
