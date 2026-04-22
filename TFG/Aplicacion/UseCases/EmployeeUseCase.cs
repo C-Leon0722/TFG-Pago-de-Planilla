@@ -66,12 +66,6 @@ namespace Aplicacion.UseCases
 
         public async Task<bool> UpdateEmployee(Guid uuid, UpsertEmployeeDTO employeeDTO)
         {
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
-            if (employeeDTO.HireDate > today)
-            {
-                throw new ArgumentException("La fecha de ingreso no puede ser una fecha futura.");
-            }
-
             var affected = await _db.Employees
                 .Where(model => model.Uuid == uuid)
                 .ExecuteUpdateAsync(setters => setters

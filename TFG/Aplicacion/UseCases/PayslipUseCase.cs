@@ -680,6 +680,12 @@ namespace Aplicacion.UseCases
         private void ApplyFamilyCredits(PayslipDetailDTO? detail)
         {
             if (detail is null) return;
+
+            var hasRenta = detail.Deductions.Any(d =>
+                string.Equals(d.TypeCode, "RENTA", StringComparison.OrdinalIgnoreCase) && d.Amount > 0);
+
+            if (!hasRenta) return;
+
             var fc = _options.IncomeTax.FamilyCredits;
             detail.ChildrenCreditAmount = detail.ValidChildrenCount * fc.PerChildCredit;
             detail.SpouseCreditAmount = detail.HasSpouseCredit ? fc.SpouseCredit : 0m;

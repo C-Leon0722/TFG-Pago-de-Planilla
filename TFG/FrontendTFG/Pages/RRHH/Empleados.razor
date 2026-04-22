@@ -879,8 +879,8 @@ else
             
             _employeeDeductions.AddRange(allDeductions);
             
-            var visibleDeductions = GetVisibleEmployeeDeductions().ToList();
-            Console.WriteLine($"? Deducciones visibles después del filtro: {visibleDeductions.Count}");
+            var visibleDeducciones = GetVisibleEmployeeDeductions().ToList();
+            Console.WriteLine($"? Deducciones visibles después del filtro: {visibleDeducciones.Count}");
         }
 
         _employeePayslips.Clear();
@@ -1155,8 +1155,8 @@ else
 
         if (validateEmploymentDates)
         {
-            if (_hireDate.Date <= DateTime.Today) _invalidFields.Add("HireDate");
-            if (_contractStartDate.Date <= DateTime.Today) _invalidFields.Add("ContractStart");
+            if (_hireDate.Date > DateTime.Today) _invalidFields.Add("HireDate");
+            if (_contractStartDate.Date > DateTime.Today) _invalidFields.Add("ContractStart");
         }
 
         if (_invalidFields.Any())
@@ -1172,8 +1172,8 @@ else
             if (_invalidFields.Contains("BaseSalary")) errors.Add("Salario base fuera de rango (250,000 a 2,500,000).");
             if (_invalidFields.Contains("WorkSchedule")) errors.Add("Debe seleccionar un horario de trabajo.");
             if (_invalidFields.Contains("Password")) errors.Add("Debe ingresar una contraseña inicial.");
-            if (_invalidFields.Contains("HireDate")) errors.Add("La fecha de ingreso debe ser una fecha futura.");
-            if (_invalidFields.Contains("ContractStart")) errors.Add("La fecha de inicio de contrato debe ser una fecha futura.");
+            if (_invalidFields.Contains("HireDate")) errors.Add("La fecha de ingreso no puede ser una fecha futura.");
+            if (_invalidFields.Contains("ContractStart")) errors.Add("La fecha de inicio de contrato no puede ser una fecha futura.");
 
             ToastService.Warning(string.Join(" ", errors));
             return false;

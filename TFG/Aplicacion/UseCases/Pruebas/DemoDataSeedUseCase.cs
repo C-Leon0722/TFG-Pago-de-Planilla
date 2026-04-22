@@ -366,15 +366,15 @@ namespace Aplicacion.Pruebas
             await SeedOvertimeCurrentPeriodPending(emp9.Employee.Uuid); // Josue tiene 1 solicitud pendiente
 
             // Deducciones voluntarias con variabilidad
-            await SeedEmployeeDeductions(emp1.Employee.Uuid, salaryReference: 2500000m, includeAsoc: true, includeAhorro: true, includeToolLoss: false);
-            await SeedEmployeeDeductions(emp2.Employee.Uuid, salaryReference: 1750000m, includeAsoc: false, includeAhorro: true, includeToolLoss: true);
-            await SeedEmployeeDeductions(emp3.Employee.Uuid, salaryReference: 980000m, includeAsoc: true, includeAhorro: false, includeToolLoss: true);
-            await SeedEmployeeDeductions(emp4.Employee.Uuid, salaryReference: 650000m, includeAsoc: false, includeAhorro: false, includeToolLoss: false);
-            await SeedEmployeeDeductions(emp5.Employee.Uuid, salaryReference: 1250000m, includeAsoc: true, includeAhorro: true, includeToolLoss: true);
-            await SeedEmployeeDeductions(emp6.Employee.Uuid, salaryReference: 2100000m, includeAsoc: true, includeAhorro: true, includeToolLoss: false);
-            await SeedEmployeeDeductions(emp7.Employee.Uuid, salaryReference: 850000m, includeAsoc: false, includeAhorro: true, includeToolLoss: true);
+            await SeedEmployeeDeductions(emp1.Employee.Uuid, salaryReference: 2500000m, includeAsoc: true, includeAhorro: false, includeToolLoss: false);
+            await SeedEmployeeDeductions(emp2.Employee.Uuid, salaryReference: 1750000m, includeAsoc: false, includeAhorro: false, includeToolLoss: false);
+            await SeedEmployeeDeductions(emp3.Employee.Uuid, salaryReference: 980000m, includeAsoc: true, includeAhorro: false, includeToolLoss: false);
+            await SeedEmployeeDeductions(emp4.Employee.Uuid, salaryReference: 650000m, includeAsoc: false, includeAhorro: false, includeToolLoss: true);
+            await SeedEmployeeDeductions(emp5.Employee.Uuid, salaryReference: 1250000m, includeAsoc: true, includeAhorro: false, includeToolLoss: false);
+            await SeedEmployeeDeductions(emp6.Employee.Uuid, salaryReference: 2100000m, includeAsoc: true, includeAhorro: false, includeToolLoss: false);
+            await SeedEmployeeDeductions(emp7.Employee.Uuid, salaryReference: 850000m, includeAsoc: false, includeAhorro: false, includeToolLoss: false);
             await SeedEmployeeDeductions(emp8.Employee.Uuid, salaryReference: 920000m, includeAsoc: true, includeAhorro: false, includeToolLoss: false);
-            await SeedEmployeeDeductions(emp9.Employee.Uuid, salaryReference: 780000m, includeAsoc: true, includeAhorro: true, includeToolLoss: true);
+            await SeedEmployeeDeductions(emp9.Employee.Uuid, salaryReference: 780000m, includeAsoc: true, includeAhorro: false, includeToolLoss: false);
 
             // Feriados (antes de vacaciones para validación correcta)
             await SeedHolidays(company.Uuid);
