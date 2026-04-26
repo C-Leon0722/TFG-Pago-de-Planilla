@@ -48,7 +48,7 @@ namespace Aplicacion.UseCases
 
         public async Task<EmploymentContract> Create(UpsertEmploymentContractDTO dto)
         {
-            await ValidateAsync(dto);
+            await ValidateAsync(dto, isCreation: true);
 
             var active = await _db.EmploymentContracts
                 .FirstOrDefaultAsync(c =>
@@ -169,10 +169,14 @@ namespace Aplicacion.UseCases
             return affected == 1;
         }
 
-        private async Task ValidateAsync(UpsertEmploymentContractDTO dto)
+        private async Task ValidateAsync(UpsertEmploymentContractDTO dto, bool isCreation = false)
         {
             if (dto.BaseSalary <= 0)
                 throw new ArgumentException("El salario base debe ser mayor a 0");
+
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            if (isCreation && dto.StartDate <= today)
+                throw new ArgumentException("La fecha de inicio de contrato debe ser una fecha futura.");
 
             if (dto.EndDate.HasValue && dto.EndDate < dto.StartDate)
                 throw new ArgumentException("La fecha final no puede ser menor a la inicial");

@@ -332,7 +332,7 @@ public static class EmployeeAdminEndpoints
         if (!string.IsNullOrWhiteSpace(request.Phone) && request.Phone.Length > 0 && "0139".Contains(request.Phone[0]))
             return "El número de teléfono no puede iniciar con 0, 1, 3 o 9.";
 
-        if (request.HireDate.HasValue && request.HireDate.Value <= DateOnly.FromDateTime(DateTime.Today))
+        if (currentPersonUuid is null && request.HireDate.HasValue && request.HireDate.Value <= DateOnly.FromDateTime(DateTime.Today))
             return "La fecha de ingreso debe ser una fecha futura.";
 
         if (request.BaseSalary <= 0)

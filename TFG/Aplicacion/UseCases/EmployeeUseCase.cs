@@ -39,9 +39,9 @@ namespace Aplicacion.UseCases
         public async Task<Employee> CreateEmployee(UpsertEmployeeDTO employeeDTO) 
         {
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
-            if (employeeDTO.HireDate > today)
+            if (employeeDTO.HireDate <= today)
             {
-                throw new ArgumentException("La fecha de ingreso no puede ser una fecha futura.");
+                throw new ArgumentException("La fecha de ingreso debe ser una fecha futura.");
             }
 
             var newEmployee = new Employee
