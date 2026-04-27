@@ -36,12 +36,13 @@ namespace Aplicacion.UseCases
                 .FirstOrDefaultAsync(model => model.Uuid == uuid);
         }
 
-        public async Task<Employee> CreateEmployee(UpsertEmployeeDTO employeeDTO) 
+        public async Task<Employee> CreateEmployee(UpsertEmployeeDTO employeeDTO, bool allowPastDates = false)
         {
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
-            if (employeeDTO.HireDate <= today)
+            if (!allowPastDates)
             {
-                throw new ArgumentException("La fecha de ingreso debe ser una fecha futura.");
+                var today = DateOnly.FromDateTime(DateTime.UtcNow);
+                if (employeeDTO.HireDate <= today)
+                    throw new ArgumentException("La fecha de ingreso debe ser una fecha futura.");
             }
 
             var newEmployee = new Employee

@@ -584,7 +584,7 @@ namespace Aplicacion.Pruebas
                     JobPositionUuid = jobPositionUuid,
                     HireDate = hireDate,
                     Status = EntitiesStatus.Active
-                });
+                }, allowPastDates: true);
             }
             else
             {
@@ -618,7 +618,7 @@ namespace Aplicacion.Pruebas
                     StartDate = hireDate,
                     EndDate = null,
                     WorkScheduleUuid = scheduleUuid
-                });
+                }, allowPastDates: true);
             }
 
             var account = await _db.Accounts

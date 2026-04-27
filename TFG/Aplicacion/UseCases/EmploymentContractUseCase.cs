@@ -46,9 +46,9 @@ namespace Aplicacion.UseCases
                 .FirstOrDefaultAsync();
         }
 
-        public async Task<EmploymentContract> Create(UpsertEmploymentContractDTO dto)
+        public async Task<EmploymentContract> Create(UpsertEmploymentContractDTO dto, bool allowPastDates = false)
         {
-            await ValidateAsync(dto, isCreation: true);
+            await ValidateAsync(dto, isCreation: true, allowPastDates: allowPastDates);
 
             var active = await _db.EmploymentContracts
                 .FirstOrDefaultAsync(c =>
@@ -169,14 +169,17 @@ namespace Aplicacion.UseCases
             return affected == 1;
         }
 
-        private async Task ValidateAsync(UpsertEmploymentContractDTO dto, bool isCreation = false)
+        private async Task ValidateAsync(UpsertEmploymentContractDTO dto, bool isCreation = false, bool allowPastDates = false)
         {
             if (dto.BaseSalary <= 0)
                 throw new ArgumentException("El salario base debe ser mayor a 0");
 
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
-            if (isCreation && dto.StartDate <= today)
-                throw new ArgumentException("La fecha de inicio de contrato debe ser una fecha futura.");
+            if (!allowPastDates)
+            {
+                var today = DateOnly.FromDateTime(DateTime.UtcNow);
+                if (isCreation && dto.StartDate <= today)
+                    throw new ArgumentException("La fecha de inicio de contrato debe ser una fecha futura.");
+            }
 
             if (dto.EndDate.HasValue && dto.EndDate < dto.StartDate)
                 throw new ArgumentException("La fecha final no puede ser menor a la inicial");
