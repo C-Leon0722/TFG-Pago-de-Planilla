@@ -210,7 +210,7 @@ namespace Aplicacion.Pruebas
                 18,
                 29,
                 500000m,
-                mixta.Uuid,
+                diurna.Uuid,
                 roleColaborador.Uuid,
                 "Demo123!");
             demoUsers.Add(emp3.Access);
@@ -257,7 +257,6 @@ namespace Aplicacion.Pruebas
             await AssignFamilyData(emp3.Employee.PersonUuid, validChildren: 1, spouseCredit: false);  
             await AssignFamilyData(emp5.Employee.PersonUuid, validChildren: 0, spouseCredit: true);   // Luis: casado, sin hijos
 
-            // emp4 (Wilberth), emp8 (Giacarlo), emp9 (Josue) quedan sin datos familiares
 
             // Seed asistencias para todos con perfiles variados
             await SeedAttendance(emp1.Employee.Uuid, diurna.DayStart, missingEvery: 9999, incompleteEvery: 9999, lateEvery: 9999, daysBack: 1095);
@@ -995,24 +994,6 @@ namespace Aplicacion.Pruebas
                     Amount = 1m,
                     StartDate = DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(-6)),
                     EndDate = null,
-                    Frequency = "BIWEEKLY",
-                    Status = EntitiesStatus.Active
-                });
-            }
-
-            // Deducción fija recurrente: Préstamo mensual
-            if (salaryReference >= 500000m)
-            {
-                await _deductionType.CreateIfNotExists("PRESTAMO_FIJO", "Préstamo Personal", "EMPLOYEE");
-                var prestamo = await _deductionType.GetByCode("PRESTAMO_FIJO");
-
-                await _employeeDeduction.Create(new()
-                {
-                    EmployeeUuid = employeeUuid,
-                    DeductionTypeUuid = prestamo.Uuid,
-                    Amount = 50000m,
-                    StartDate = DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(-8)),
-                    EndDate = DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(4)),
                     Frequency = "BIWEEKLY",
                     Status = EntitiesStatus.Active
                 });
