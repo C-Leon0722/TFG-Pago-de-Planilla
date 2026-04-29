@@ -27,6 +27,7 @@ public class PayslipDetailDTO
     public decimal ChildrenCreditAmount { get; set; }
     public int ValidChildrenCount { get; set; }
     public bool HasSpouseCredit { get; set; }
+    public int PeriodsInMonth { get; set; } = 1;
 
     public List<PayslipEarningItemDTO> Earnings { get; set; } = new();
     public List<PayslipDeductionItemDTO> Deductions { get; set; } = new();

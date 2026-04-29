@@ -146,7 +146,7 @@ namespace Aplicacion.UseCases
                     PayslipUuid = payslip.Uuid,
                     EarningTypeUuid = await GetBaseSalaryEarningType(),
                     Units = totalHoursWorkedInPeriod,
-                    Rate = baseSalaryForPeriod,
+                    Rate = hourlyRate,
                     Amount = gross
                 });
             }

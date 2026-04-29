@@ -242,7 +242,7 @@
                                     <thead>
                                         <tr>
                                             <th>Concepto</th>
-                                            <th class="text-end">Monto mensual</th>
+                                            <th class="text-end">Monto aplicado este período</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -251,7 +251,7 @@
                                             <tr>
                                                 <td>
                                                     Crédito por cónyuge
-                                                    <br/><small class="text-muted">Rebajo aplicado al impuesto de renta</small>
+                                                    <br/><small class="text-muted">Rebajo aplicado al impuesto de renta (@_selectedDetail.PeriodsInMonth período(s) en el mes)</small>
                                                 </td>
                                                 <td class="text-end fw-semibold text-success">-@CurrencyFormatter.Format(_selectedDetail.SpouseCreditAmount)</td>
                                             </tr>
@@ -261,7 +261,7 @@
                                             <tr>
                                                 <td>
                                                     Crédito por hijos (@_selectedDetail.ValidChildrenCount)
-                                                    <br/><small class="text-muted">@CurrencyFormatter.Format(_selectedDetail.ChildrenCreditAmount / _selectedDetail.ValidChildrenCount) por hijo — Rebajo aplicado al impuesto de renta</small>
+                                                    <br/><small class="text-muted">@CurrencyFormatter.Format(_selectedDetail.ChildrenCreditAmount / _selectedDetail.ValidChildrenCount) por hijo — Rebajo aplicado al impuesto de renta (@_selectedDetail.PeriodsInMonth período(s) en el mes)</small>
                                                 </td>
                                                 <td class="text-end fw-semibold text-success">-@CurrencyFormatter.Format(_selectedDetail.ChildrenCreditAmount)</td>
                                             </tr>
@@ -269,7 +269,7 @@
                                     </tbody>
                                     <tfoot>
                                         <tr class="table-info">
-                                            <td class="fw-bold">Total créditos familiares</td>
+                                            <td class="fw-bold">Total créditos familiares este período</td>
                                             <td class="text-end fw-bold text-success">-@CurrencyFormatter.Format(_selectedDetail.SpouseCreditAmount + _selectedDetail.ChildrenCreditAmount)</td>
                                         </tr>
                                     </tfoot>

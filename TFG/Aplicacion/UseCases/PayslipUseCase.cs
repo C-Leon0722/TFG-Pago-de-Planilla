@@ -142,7 +142,8 @@ namespace Aplicacion.UseCases
                 .FirstOrDefaultAsync();
 
             NormalizePayslipDeductions(detail);
-            ApplyFamilyCredits(detail);
+            if (detail is not null)
+                await ApplyFamilyCreditsAsync(detail, payslipUuid);
             return detail;
         }
 
@@ -215,7 +216,8 @@ namespace Aplicacion.UseCases
                 .FirstOrDefaultAsync();
 
             NormalizePayslipDeductions(detail);
-            ApplyFamilyCredits(detail);
+            if (detail is not null)
+                await ApplyFamilyCreditsAsync(detail, payslipUuid);
             return detail;
         }
 
@@ -677,7 +679,7 @@ namespace Aplicacion.UseCases
                 .ToList();
         }
 
-        private void ApplyFamilyCredits(PayslipDetailDTO? detail)
+        private async Task ApplyFamilyCreditsAsync(PayslipDetailDTO? detail, Guid payslipUuid)
         {
             if (detail is null) return;
 
@@ -686,9 +688,42 @@ namespace Aplicacion.UseCases
 
             if (!hasRenta) return;
 
+            // Obtener cantidad de períodos en el mes para prorratear los créditos
+            var periodsInMonth = await GetPeriodsInMonthForPayslip(payslipUuid);
+            detail.PeriodsInMonth = periodsInMonth;
+
             var fc = _options.IncomeTax.FamilyCredits;
-            detail.ChildrenCreditAmount = detail.ValidChildrenCount * fc.PerChildCredit;
-            detail.SpouseCreditAmount = detail.HasSpouseCredit ? fc.SpouseCredit : 0m;
+            detail.ChildrenCreditAmount = Math.Round(detail.ValidChildrenCount * fc.PerChildCredit / periodsInMonth, 2);
+            detail.SpouseCreditAmount = detail.HasSpouseCredit ? Math.Round(fc.SpouseCredit / periodsInMonth, 2) : 0m;
+        }
+
+        private async Task<int> GetPeriodsInMonthForPayslip(Guid payslipUuid)
+        {
+            var periodInfo = await _db.Payslips
+                .AsNoTracking()
+                .Where(p => p.Uuid == payslipUuid)
+                .Select(p => new
+                {
+                    p.PayrollRunUu!.PeriodUu!.StartDate,
+                    p.PayrollRunUu!.PeriodUu!.CalendarUuid
+                })
+                .FirstOrDefaultAsync();
+
+            if (periodInfo is null)
+                return 1;
+
+            var monthStart = new DateOnly(periodInfo.StartDate.Year, periodInfo.StartDate.Month, 1);
+            var monthEnd = monthStart.AddMonths(1).AddDays(-1);
+
+            var count = await _db.PayrollPeriods
+                .AsNoTracking()
+                .CountAsync(p =>
+                    p.CalendarUuid == periodInfo.CalendarUuid &&
+                    p.DeletedAt == null &&
+                    p.StartDate <= monthEnd &&
+                    p.EndDate >= monthStart);
+
+            return Math.Max(count, 1);
         }
     }
 }

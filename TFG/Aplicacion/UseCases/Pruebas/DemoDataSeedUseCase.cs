@@ -243,7 +243,7 @@ namespace Aplicacion.Pruebas
                 "505670890",
                 30,
                 34,
-                1000000m,
+                1400000m,
                 diurna.Uuid,
                 roleAdmin.Uuid,
                 "Demo123!");
@@ -283,9 +283,9 @@ namespace Aplicacion.Pruebas
 
 
             // Horas extra PENDIENTES del período current para simular aprobaciones
-            await SeedOvertimeCurrentPeriodPending(emp1.Employee.Uuid); // Andrea tiene 2 solicitudes pendientes
-            await SeedOvertimeCurrentPeriodPending(emp3.Employee.Uuid); // Maria tiene 3 solicitudes pendientes
-            await SeedOvertimeCurrentPeriodPending(emp5.Employee.Uuid); // Luis tiene 4 solicitudes pendientes (hace muchas)
+            await SeedOvertimeCurrentPeriodPending(emp1.Employee.Uuid); 
+            await SeedOvertimeCurrentPeriodPending(emp3.Employee.Uuid);
+            await SeedOvertimeCurrentPeriodPending(emp5.Employee.Uuid); 
 
 
             // Deducciones voluntarias con variabilidad
@@ -1308,8 +1308,8 @@ namespace Aplicacion.Pruebas
 
                 var daysInMonth = DateTime.DaysInMonth(year, month);
                 var period2Start = new DateOnly(year, month, 15);
-                var period2End = new DateOnly(year, month, Math.Min(28, daysInMonth));
-                var period2Pay = period2End.AddDays(1);
+                var period2End = new DateOnly(year, month, daysInMonth);
+                var period2Pay = new DateOnly(year, month, daysInMonth).AddDays(1);
 
                 if (period2End <= endDate)
                 {
