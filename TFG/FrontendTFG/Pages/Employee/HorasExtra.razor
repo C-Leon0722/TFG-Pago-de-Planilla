@@ -1,5 +1,5 @@
 @page "/horas-extra"
-@attribute [Authorize(Roles = $"{RoleConstants.Colaborador},{RoleConstants.Admin}")]
+@attribute [Authorize(Roles = $"{RoleConstants.Colaborador},{RoleConstants.Admin},{RoleConstants.RRHH},{RoleConstants.Director}")]
 @using FrontendTFG.DTOs.Overtime
 @inject ApiService ApiService
 @inject IToastService ToastService

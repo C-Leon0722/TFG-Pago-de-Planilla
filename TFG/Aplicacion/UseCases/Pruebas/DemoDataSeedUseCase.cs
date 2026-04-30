@@ -261,12 +261,12 @@ namespace Aplicacion.Pruebas
             // Seed asistencias para todos con perfiles variados
             await SeedAttendance(emp1.Employee.Uuid, diurna.DayStart, missingEvery: 9999, incompleteEvery: 9999, lateEvery: 9999, daysBack: 1095);
             await SeedAttendance(emp2.Employee.Uuid, diurna.DayStart, missingEvery: 40, incompleteEvery: 25, lateEvery: 20, daysBack: 900);
-            await SeedAttendance(emp3.Employee.Uuid, mixta.DayStart, missingEvery: 18, incompleteEvery: 15, lateEvery: 10, daysBack: 730);
+            await SeedAttendance(emp3.Employee.Uuid, diurna.DayStart, missingEvery: 18, incompleteEvery: 15, lateEvery: 10, daysBack: 730);
 
             // Asistencia histórica
             await SeedAttendance(emp1.Employee.Uuid, diurna.DayStart, missingEvery: 9999, incompleteEvery: 9999, lateEvery: 9999, daysBack: 730);
             await SeedAttendance(emp2.Employee.Uuid, diurna.DayStart, missingEvery: 30, incompleteEvery: 20, lateEvery: 15, daysBack: 730);
-            await SeedAttendance(emp3.Employee.Uuid, mixta.DayStart, missingEvery: 20, incompleteEvery: 15, lateEvery: 10, daysBack: 540);
+            await SeedAttendance(emp3.Employee.Uuid, diurna.DayStart, missingEvery: 20, incompleteEvery: 15, lateEvery: 10, daysBack: 540);
 
             await SeedAttendance(emp4.Employee.Uuid, diurna.DayStart, missingEvery: 9999, incompleteEvery: 9999, lateEvery: 9999, daysBack: 180);
             await SeedAttendance(emp5.Employee.Uuid, diurna.DayStart, missingEvery: 9999, incompleteEvery: 9999, lateEvery: 9999, daysBack: 730);
@@ -274,7 +274,7 @@ namespace Aplicacion.Pruebas
             // Asistencia perfecta para el período actual
             await SeedPerfectAttendanceForCurrentPeriod(emp1.Employee.Uuid, diurna.DayStart);
             await SeedPerfectAttendanceForCurrentPeriod(emp2.Employee.Uuid, diurna.DayStart);
-            await SeedPerfectAttendanceForCurrentPeriod(emp3.Employee.Uuid, mixta.DayStart);
+            await SeedPerfectAttendanceForCurrentPeriod(emp3.Employee.Uuid, diurna.DayStart);
             await SeedPerfectAttendanceForCurrentPeriod(emp4.Employee.Uuid, diurna.DayStart);
             await SeedPerfectAttendanceForCurrentPeriod(emp5.Employee.Uuid, diurna.DayStart);
 
@@ -285,7 +285,13 @@ namespace Aplicacion.Pruebas
             // Horas extra PENDIENTES del período current para simular aprobaciones
             await SeedOvertimeCurrentPeriodPending(emp1.Employee.Uuid); 
             await SeedOvertimeCurrentPeriodPending(emp3.Employee.Uuid);
-            await SeedOvertimeCurrentPeriodPending(emp5.Employee.Uuid); 
+            await SeedOvertimeCurrentPeriodPending(emp5.Employee.Uuid);
+
+            // Horas extra APROBADAS para emp2 (Carlos) - fecha hace ~35 días, inserción directa
+            await SeedOvertimeApproved(emp2.Employee.Uuid, diurna.DayStart, diurna.DayEnd);
+
+            // Asistencia elegible esta semana para emp2 (Carlos) - checkout con horas extra reales
+            await SeedAttendanceOvertimeEligibleThisWeek(emp2.Employee.Uuid, diurna.DayStart, diurna.DayEnd);
 
 
             // Deducciones voluntarias con variabilidad
@@ -959,6 +965,123 @@ namespace Aplicacion.Pruebas
             {
                 Console.WriteLine($"Error creando hora extra pendiente: {ex.Message}");
             }
+        }
+
+        private async Task SeedOvertimeApproved(Guid employeeUuid, TimeOnly dayStart, TimeOnly dayEnd)
+        {
+            // Inserción directa para fecha hace ~35 días (fuera del límite de 7 días de RequestOvertime)
+            var targetDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-35));
+
+            // Buscar asistencia existente cercana a esa fecha (en rango ±5 días), con track para poder modificarla
+            var attendance = await _db.Attendances
+                .Where(a => a.EmployeeUuid == employeeUuid
+                    && a.DeletedAt == null
+                    && a.CheckIn != null
+                    && a.WorkDate >= targetDate.AddDays(-5)
+                    && a.WorkDate <= targetDate.AddDays(5))
+                .OrderBy(a => a.WorkDate)
+                .FirstOrDefaultAsync();
+
+            if (attendance == null)
+                return;
+
+            // Evitar duplicados
+            var alreadyExists = await _db.OvertimeRequests
+                .AnyAsync(o => o.EmployeeUuid == employeeUuid
+                    && o.RequestDate == attendance.WorkDate
+                    && o.DeletedAt == null);
+            if (alreadyExists)
+                return;
+
+            // Actualizar la asistencia para que refleje entrada puntual y horas extra reales trabajadas
+            var checkInLocal = attendance.WorkDate.ToDateTime(dayStart);
+            var checkOutLocal = attendance.WorkDate.ToDateTime(dayEnd).AddHours(2);
+            attendance.CheckIn = ToUtcFromBusinessLocal(checkInLocal);
+            attendance.CheckOut = ToUtcFromBusinessLocal(checkOutLocal);
+            attendance.HoursWorked = 8.0m;
+            attendance.Status = "OVERTIME_WORKED";
+            attendance.UpdatedAt = DateTime.UtcNow;
+
+            var request = new OvertimeRequest
+            {
+                Uuid = Guid.CreateVersion7(),
+                EmployeeUuid = employeeUuid,
+                RequestDate = attendance.WorkDate,
+                HoursRequested = 2,
+                Status = EntitiesStatus.Approved,
+                CreatedAt = DateTime.UtcNow.AddDays(-35),
+                UpdatedAt = DateTime.UtcNow.AddDays(-34)
+            };
+            _db.OvertimeRequests.Add(request);
+
+            var entry = new OvertimeEntry
+            {
+                Uuid = Guid.CreateVersion7(),
+                OvertimeRequestUuid = request.Uuid,
+                WorkDate = attendance.WorkDate,
+                HoursApproved = 2,
+                RateType = OvertimeRateType.Extra15
+            };
+            _db.OvertimeEntries.Add(entry);
+
+            await _db.SaveChangesAsync();
+            Console.WriteLine($"Hora extra APROBADA (directa) creada para emp2: {attendance.WorkDate:dd/MM/yyyy}, 2 hrs, Extra15%, checkout extendido");
+        }
+
+        private async Task SeedAttendanceOvertimeEligibleThisWeek(Guid employeeUuid, TimeOnly dayStart, TimeOnly dayEnd)
+        {
+            // Buscar el lunes de la semana actual o el primer día laborable disponible
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var monday = today.AddDays(-(int)today.DayOfWeek + (int)DayOfWeek.Monday);
+            if (monday > today) monday = monday.AddDays(-7);
+
+            // Tomar el primer día laborable de la semana que ya haya pasado
+            DateOnly? targetDay = null;
+            for (var d = monday; d <= today; d = d.AddDays(1))
+            {
+                if (d.DayOfWeek == DayOfWeek.Saturday || d.DayOfWeek == DayOfWeek.Sunday)
+                    continue;
+                targetDay = d;
+                break;
+            }
+
+            if (targetDay == null)
+                return;
+
+            var existing = await _db.Attendances
+                .FirstOrDefaultAsync(a => a.EmployeeUuid == employeeUuid
+                    && a.WorkDate == targetDay.Value
+                    && a.DeletedAt == null);
+
+            // CheckIn = hora de inicio de jornada (puntual), CheckOut = fin de jornada + 2h exactas
+            var checkInLocal = targetDay.Value.ToDateTime(dayStart);
+            var checkOutLocal = targetDay.Value.ToDateTime(dayEnd).AddHours(2);
+
+            if (existing != null)
+            {
+                existing.CheckIn = ToUtcFromBusinessLocal(checkInLocal);
+                existing.CheckOut = ToUtcFromBusinessLocal(checkOutLocal);
+                existing.HoursWorked = 8.0m;
+                existing.Status = "OVERTIME_ELIGIBLE";
+                existing.UpdatedAt = DateTime.UtcNow;
+            }
+            else
+            {
+                _db.Attendances.Add(new Attendance
+                {
+                    Uuid = Guid.CreateVersion7(),
+                    EmployeeUuid = employeeUuid,
+                    WorkDate = targetDay.Value,
+                    CheckIn = ToUtcFromBusinessLocal(checkInLocal),
+                    CheckOut = ToUtcFromBusinessLocal(checkOutLocal),
+                    HoursWorked = 8.0m,
+                    Status = "OVERTIME_ELIGIBLE",
+                    CreatedAt = DateTime.UtcNow
+                });
+            }
+
+            await _db.SaveChangesAsync();
+            Console.WriteLine($"Asistencia elegible para horas extra creada: emp2, {targetDay.Value:dd/MM/yyyy}, checkout +2.5h sobre jornada");
         }
 
         private async Task SeedEmployeeDeductions(Guid employeeUuid, decimal salaryReference, bool includeAsoc = true, bool includeAhorro = true, bool includeToolLoss = true)
